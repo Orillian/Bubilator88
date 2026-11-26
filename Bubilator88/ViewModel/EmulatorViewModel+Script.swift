@@ -32,14 +32,14 @@ extension EmulatorViewModel {
   /// "Open With".
   ///
   /// Playback has to wait until the draw loop is up. Otherwise `playScript`'s
-  /// `start()` sets `isRunning` while `metalView` is still nil, the later
-  /// `start()` in `ContentView.onAppear` becomes a no-op through its
-  /// `guard !isRunning`, and the draw loop never starts — the disk mounts but
-  /// nothing boots. So: replay immediately if the draw loop is running,
-  /// otherwise defer to onAppear.
+  /// `start()` sets the machine running while `metalView` is still nil, the
+  /// later `start()` in `ContentView.onAppear` becomes a no-op, and the draw
+  /// loop never starts — the disk mounts but nothing boots. So: replay
+  /// immediately once the machine is up (`isMachineUp`), otherwise defer to
+  /// onAppear.
   func requestScriptPlayback(url: URL) {
     guard checkAllowed(.script) else { return }
-    if isRunning && metalView != nil {
+    if isMachineUp {
       playScript(url: url)
     } else {
       pendingScriptURL = url

@@ -4824,6 +4824,16 @@
         }
       }
     },
+    "Play wave animation on state load" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ステートロード時にウェーブアニメーションを再生"
+          }
+        }
+      }
+    },
     "Play Script…" : {
       "localizations" : {
         "ja" : {

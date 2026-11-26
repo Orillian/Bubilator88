@@ -1,5 +1,5 @@
 {
-  "originHash" : "b8727b2b619fa0580bfbe47f14dc8dfe1c409bcd3ef3ccc93717f55974758d67",
+  "originHash" : "276dc1c38b50a3029a70f0b274076eace936fd47f85277ad4ef055de6e9c3862",
   "pins" : [
     {
       "identity" : "bubilator88core",
@@ -8,6 +8,14 @@
       "state" : {
         "revision" : "cba38fffa277ae2560de81017590d275c7b40740",
         "version" : "1.15.0"
+      }
+    },
+    {
+      "identity" : "libraries.dev",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Jakubantalik/Libraries.dev",
+      "state" : {
+        "revision" : "4604afe95443d6f0e4bd7c513f99829328a8cc1e"
       }
     },
     {

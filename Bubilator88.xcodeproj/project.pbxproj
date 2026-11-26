@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		B616EC4B2F550F2200D819FE /* Bubilator88Core in Frameworks */ = {isa = PBXBuildFile; productRef = B6AA00022F4BF001002BAE55 /* Bubilator88Core */; };
 		B6C3000000000000000000F1 /* Bubilator88Automation in Frameworks */ = {isa = PBXBuildFile; productRef = B6C3000000000000000000F0 /* Bubilator88Automation */; };
+		B6C5000000000000000000F1 /* DistortionWavesKit in Frameworks */ = {isa = PBXBuildFile; productRef = B6C5000000000000000000F0 /* DistortionWavesKit */; };
 		B6C1000000000000000000ED /* Bubilator88QuickLook.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B6C1000000000000000000E2 /* Bubilator88QuickLook.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B6C1000000000000000000F1 /* Bubilator88Core in Frameworks */ = {isa = PBXBuildFile; productRef = B6C1000000000000000000F0 /* Bubilator88Core */; };
 		B6C2000000000000000000ED /* Bubilator88QuickLookPreview.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B6C2000000000000000000E2 /* Bubilator88QuickLookPreview.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -169,6 +170,7 @@
 			files = (
 				B616EC4B2F550F2200D819FE /* Bubilator88Core in Frameworks */,
 				B6C3000000000000000000F1 /* Bubilator88Automation in Frameworks */,
+				B6C5000000000000000000F1 /* DistortionWavesKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -270,6 +272,7 @@
 			packageProductDependencies = (
 				B6AA00022F4BF001002BAE55 /* Bubilator88Core */,
 				B6C3000000000000000000F0 /* Bubilator88Automation */,
+				B6C5000000000000000000F0 /* DistortionWavesKit */,
 			);
 			productName = Bubilator88;
 			productReference = B62EED682F4BE8160011A29B /* Bubilator88.app */;
@@ -437,6 +440,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				B6AA00012F4BF000002BAE55 /* XCRemoteSwiftPackageReference "Bubilator88Core" */,
+				B6C5000000000000000000E0 /* XCRemoteSwiftPackageReference "Libraries.dev" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B62EED692F4BE8160011A29B /* Products */;
@@ -1111,6 +1115,14 @@
 				minimumVersion = 1.15.0;
 			};
 		};
+		B6C5000000000000000000E0 /* XCRemoteSwiftPackageReference "Libraries.dev" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Jakubantalik/Libraries.dev";
+			requirement = {
+				kind = revision;
+				revision = 4604afe95443d6f0e4bd7c513f99829328a8cc1e;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1138,6 +1150,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = B6AA00012F4BF000002BAE55 /* XCRemoteSwiftPackageReference "Bubilator88Core" */;
 			productName = Bubilator88Automation;
+		};
+		B6C5000000000000000000F0 /* DistortionWavesKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B6C5000000000000000000E0 /* XCRemoteSwiftPackageReference "Libraries.dev" */;
+			productName = DistortionWavesKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

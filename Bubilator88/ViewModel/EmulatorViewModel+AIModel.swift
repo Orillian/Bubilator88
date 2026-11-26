@@ -36,7 +36,7 @@ extension EmulatorViewModel {
   func requestAIModelDownload(for filter: VideoFilter) {
     guard aiModelDownload == nil, let model = filter.downloadableModel else { return }
     var session = AIModelDownloadSession(filter: filter, model: model)
-    session.resumeAfterwards = isRunning
+    session.resumeAfterwards = wantsToRun
     pause()
     aiModelDownload = session
   }

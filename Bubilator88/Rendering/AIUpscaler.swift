@@ -218,6 +218,20 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
   /// Whether `rgbaData` matches the frame last submitted to the model. When it
   /// does not, the cache is refreshed so the *next* call compares against this
   /// frame — callers must therefore invoke this once per submitted frame.
+  /// Whether the latest output is the upscale of `rgbaData`: nothing is in
+  /// flight, and the last inference sent was for these exact pixels and has
+  /// landed. A frame submitted while another inference ran was dropped, so it
+  /// does not count. Draw thread only, like `cachedFrame`.
+  func hasOutput(for rgbaData: UnsafeBufferPointer<UInt8>) -> Bool {
+    lock.lock()
+    let settled = !isInferring && hasCompletedFrame
+    let completed = completedCount
+    lock.unlock()
+    guard settled, completed >= cachedFrameCompletion,
+          let src = rgbaData.baseAddress, cachedFrame.count == rgbaData.count else { return false }
+    return cachedFrame.withUnsafeBytes { memcmp($0.baseAddress!, src, rgbaData.count) == 0 }
+  }
+
   private func frameIsUnchanged(_ rgbaData: UnsafeBufferPointer<UInt8>, byteCount: Int) -> Bool {
     guard let src = rgbaData.baseAddress, byteCount > 0 else { return false }
 

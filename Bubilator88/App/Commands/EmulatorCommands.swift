@@ -8,14 +8,14 @@ struct EmulatorCommands: Commands {
     CommandMenu("Emulator") {
       Group {
         Button {
-          if viewModel.isRunning {
+          if viewModel.wantsToRun {
             viewModel.pause()
           } else {
             viewModel.resume()
           }
         } label: {
-          Label(viewModel.isRunning ? "Pause" : "Resume",
-                systemImage: viewModel.isRunning ? "pause.fill" : "play.fill")
+          Label(viewModel.wantsToRun ? "Pause" : "Resume",
+                systemImage: viewModel.wantsToRun ? "pause.fill" : "play.fill")
         }
         .keyboardShortcut("p", modifiers: .command)
 

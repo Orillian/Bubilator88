@@ -344,6 +344,18 @@ struct ContentView: View {
     ZStack {
       MetalScreenViewWrapper(viewModel: viewModel)
       screenActivity
+      if let wave = viewModel.loadWave {
+        GeometryReader { geo in
+          // Aligned with the Metal view's image, as the dissolve below is.
+          let frame = screenFit(for: geo.size).imageFrame
+          LoadWaveView(wave: wave, size: frame.size) {
+            viewModel.finishLoadWave(wave.id)
+          }
+          .offset(x: frame.minX, y: frame.minY)
+        }
+        .id(wave.id)
+        .allowsHitTesting(false)
+      }
       if let session = viewModel.dissolveSession {
         GeometryReader { geo in
           // Match Metal view's aspect-fit (and integer scaling in
@@ -544,7 +556,7 @@ struct ContentView: View {
           .help(fpsTooltip)
         Circle()
           .fill(viewModel.turboMode ? Color.orange :
-            viewModel.isRunning ? Color.green : Color.gray)
+            viewModel.wantsToRun ? Color.green : Color.gray)
           .frame(width: 8, height: 8)
       }
     }

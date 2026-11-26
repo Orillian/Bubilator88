@@ -56,7 +56,7 @@ extension EmulatorViewModel {
   /// started the loop, so it waits for `consumePendingCD()` then.
   func requestCDMount(url: URL) {
     guard checkAllowed(.media) else { return }
-    if isRunning && metalView != nil {
+    if isMachineUp {
       mountCD(url: url)
     } else {
       pendingCDURL = url

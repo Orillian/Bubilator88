@@ -121,7 +121,7 @@ extension EmulatorViewModel {
   func startRewindHold() {
     if isRewinding { return }
     if !allows(.state) { return }
-    if !isRunning { return }  // no draw loop = nothing to rewind into
+    if !isLoopActive { return }  // no draw loop = nothing to rewind into
     if videoRecorder.isRecording || audioRecorder.isRecording { return }
     if rewindSnapshotCount == 0 { return }
     preRewindVolume = volume
@@ -213,7 +213,7 @@ extension EmulatorViewModel {
     // have changed. Refresh under the queue rather than letting the UI read the
     // deck, and rather than waiting on the 4Hz sampler.
     isTapeMounted = emuQueue.sync { pc88.isTapeLoaded }
-    if !isRunning { renderScreen() }
+    if !isLoopActive { renderScreen() }
 
     let fmt = String(localized: "Rewound %.1fs", comment: "")
     showToast(String(format: fmt, secondsBack))

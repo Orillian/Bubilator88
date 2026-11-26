@@ -44,7 +44,7 @@ extension EmulatorViewModel {
   /// `consumePendingLaunch()` in `ContentView.onAppear`.
   func requestLaunch(request: LaunchRequest) {
     guard checkAllowed(.media) else { return }
-    if isRunning && metalView != nil {
+    if isMachineUp {
       performLaunch(request)
     } else {
       pendingLaunchRequest = request
