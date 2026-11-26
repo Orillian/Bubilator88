@@ -345,28 +345,15 @@ struct ContentView: View {
       MetalScreenViewWrapper(viewModel: viewModel)
       screenActivity
       if let wave = viewModel.loadWave {
-        GeometryReader { geo in
-          // Aligned with the Metal view's image, as the dissolve below is.
-          let frame = screenFit(for: geo.size).imageFrame
-          LoadWaveView(wave: wave, size: frame.size) {
+        overScreenImage { size in
+          LoadWaveView(wave: wave, size: size) {
             viewModel.finishLoadWave(wave.id)
           }
-          .offset(x: frame.minX, y: frame.minY)
         }
         .id(wave.id)
-        .allowsHitTesting(false)
       }
       if let session = viewModel.dissolveSession {
-        GeometryReader { geo in
-          // Match Metal view's aspect-fit (and integer scaling in
-          // fullscreen) so the overlay aligns with the actual
-          // displayed image and doesn't stretch into the letterbox.
-          let frame = screenFit(for: geo.size).imageFrame
-          let w = frame.width
-          let h = frame.height
-          let x = frame.minX
-          let y = frame.minY
-
+        overScreenImage { size in
           TimelineView(.animation) { ctx in
             let p = session.progress(at: ctx.date)
             ZStack {
@@ -381,19 +368,32 @@ struct ContentView: View {
                 .interpolation(.none)
                 .layerEffect(
                   ShaderLibrary.thanosDissolve(
-                    .float2(Float(w), Float(h)),
+                    .float2(Float(size.width), Float(size.height)),
                     .float(Float(p))
                   ),
                   maxSampleOffset: CGSize(width: 200, height: 200)
                 )
             }
-            .frame(width: w, height: h)
-            .offset(x: x, y: y)
           }
         }
-        .allowsHitTesting(false)
       }
     }
+  }
+
+  /// Lays `content` exactly over the screen image. It matches the Metal
+  /// view's aspect fit (and integer scaling in fullscreen), so an overlay
+  /// lines up with the displayed image and never stretches into the
+  /// letterbox. `content` gets the image's size.
+  private func overScreenImage(
+    @ViewBuilder _ content: @escaping (CGSize) -> some View
+  ) -> some View {
+    GeometryReader { geo in
+      let frame = screenFit(for: geo.size).imageFrame
+      content(frame.size)
+        .frame(width: frame.width, height: frame.height)
+        .offset(x: frame.minX, y: frame.minY)
+    }
+    .allowsHitTesting(false)
   }
 
   private var statusBar: some View {

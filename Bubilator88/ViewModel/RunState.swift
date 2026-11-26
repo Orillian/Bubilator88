@@ -16,6 +16,11 @@ enum RunState: Equatable {
   case running
   /// A screen animation holds the loop parked and hands it back when it ends.
   case transition(ScreenTransition)
+
+  /// The animation holding the loop, if any.
+  var transition: ScreenTransition? {
+    if case .transition(let transition) = self { transition } else { nil }
+  }
 }
 
 /// A screen animation that parks the run loop while it plays.

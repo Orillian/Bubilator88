@@ -713,12 +713,17 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
   /// offscreen texture and return it as a CGImage. Matches what the user
   /// sees on screen (including CRT phosphor, Enhanced/xBRZ, AI Upscaler).
   ///
+  /// - Parameter phosphor: false draws CRT in its single pass, from the
+  ///   current frame alone. The phosphor trail is accumulated only by
+  ///   presenting, so it still holds the last frame shown; a frame staged but
+  ///   not presented needs this.
+  ///
   /// **Thread safety:** Must be called on the main thread. MTKView's
   /// `draw(in:)` runs on the main thread by default, so this serializes
   /// naturally with on-screen rendering and may share the `filterParamsBuffer`
   /// and intermediate textures without extra locking. Do not call from a
   /// background thread.
-  func captureFilteredImage() -> CGImage? {
+  func captureFilteredImage(phosphor: Bool = true) -> CGImage? {
     guard let device = self.device,
           let commandQueue = commandQueue,
           let vertexBuffer = vertexBuffer,
@@ -792,7 +797,7 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
     // Otherwise fall back to the single-pass `fragmentCRT` pipeline
     // (pipelineState from selectActiveSource()) so the first-frame capture
     // after switching to CRT still looks like CRT, not raw output.
-    let mostRecentPersist = currentFilter == .crt
+    let mostRecentPersist = currentFilter == .crt && phosphor
       ? (persistenceFlip ? texturePersistB : texturePersistA)
       : nil
     if currentFilter == .crt,

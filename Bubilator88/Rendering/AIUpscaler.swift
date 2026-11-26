@@ -215,9 +215,6 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
     }
   }
 
-  /// Whether `rgbaData` matches the frame last submitted to the model. When it
-  /// does not, the cache is refreshed so the *next* call compares against this
-  /// frame — callers must therefore invoke this once per submitted frame.
   /// Whether the latest output is the upscale of `rgbaData`: nothing is in
   /// flight, and the last inference sent was for these exact pixels and has
   /// landed. A frame submitted while another inference ran was dropped, so it
@@ -227,22 +224,30 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
     let settled = !isInferring && hasCompletedFrame
     let completed = completedCount
     lock.unlock()
-    guard settled, completed >= cachedFrameCompletion,
-          let src = rgbaData.baseAddress, cachedFrame.count == rgbaData.count else { return false }
-    return cachedFrame.withUnsafeBytes { memcmp($0.baseAddress!, src, rgbaData.count) == 0 }
+    return settled && completed >= cachedFrameCompletion
+      && cachedFrameMatches(rgbaData, byteCount: rgbaData.count)
   }
 
+  /// Whether `rgbaData` matches the frame last submitted to the model. When it
+  /// does not, the cache is refreshed so the *next* call compares against this
+  /// frame — callers must therefore invoke this once per submitted frame.
   private func frameIsUnchanged(_ rgbaData: UnsafeBufferPointer<UInt8>, byteCount: Int) -> Bool {
     guard let src = rgbaData.baseAddress, byteCount > 0 else { return false }
 
     if cachedFrame.count == byteCount {
-      let same = cachedFrame.withUnsafeBytes { memcmp($0.baseAddress!, src, byteCount) == 0 }
-      if same { return true }
+      if cachedFrameMatches(rgbaData, byteCount: byteCount) { return true }
     } else {
       cachedFrame = [UInt8](repeating: 0, count: byteCount)
     }
     cachedFrame.withUnsafeMutableBytes { _ = memcpy($0.baseAddress!, src, byteCount) }
     return false
+  }
+
+  /// Whether `cachedFrame` holds exactly the first `byteCount` bytes of
+  /// `rgbaData`. Draw thread only, like `cachedFrame`.
+  private func cachedFrameMatches(_ rgbaData: UnsafeBufferPointer<UInt8>, byteCount: Int) -> Bool {
+    guard let src = rgbaData.baseAddress, byteCount > 0, cachedFrame.count == byteCount else { return false }
+    return cachedFrame.withUnsafeBytes { memcmp($0.baseAddress!, src, byteCount) == 0 }
   }
 
   private func runInference(generation: Int) {

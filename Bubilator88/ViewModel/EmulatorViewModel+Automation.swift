@@ -215,6 +215,11 @@ nonisolated final class AppAutomationHost: AutomationHost, @unchecked Sendable {
 
   func loadState(from url: URL) throws {
     try onMain { viewModel in
+      // Settle an animation first, as the user would have it: loading under
+      // it shows the wrong frame, and a pending reset would wipe the load.
+      if viewModel.isInTransition {
+        viewModel.wantsToRun ? viewModel.start() : viewModel.stop()
+      }
       try viewModel.applySaveState(Data(contentsOf: url), from: url)
     }
   }
