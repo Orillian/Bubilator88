@@ -67,10 +67,9 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
   /// the stale drawable would be stretched to the new size.
   private var needsRepresent = false
 
-  /// While set, nothing reaches the screen: an overlay owns it, and whatever
-  /// asks for a draw meanwhile (a resize, `requestRepresent()`) would show a
-  /// frame the overlay has not revealed yet. The request is kept and served
-  /// when the hold is lifted with `releasePresentation()`.
+  /// While set, draws are deferred until `releasePresentation()`, so an
+  /// overlay that owns the screen is not undercut by a resize or
+  /// `requestRepresent()` showing a frame it has not revealed yet.
   private(set) var isPresentationHeld = false
 
   // FPS measurement
@@ -471,9 +470,8 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
     requestRepresent()
   }
 
-  /// Whether presenting now shows the current frame through the active
-  /// filter. The GPU filters always do; AI upscaling only once its inference
-  /// for this frame has landed.
+  /// Whether the active filter's output is of the current frame. Only AI
+  /// upscaling, which runs asynchronously, can lag.
   var isFilteredOutputCurrent: Bool {
     guard currentFilter.requiresAIUpscale, let upscaler = aiUpscaler,
           case .ready = upscaler.state else { return true }
@@ -492,11 +490,8 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
     representNow()
   }
 
-  /// Takes the latest published frame and uploads it — handing it to the AI
-  /// upscaler, too — without presenting it, so `captureFilteredImage()` can
-  /// draw it offscreen while the screen keeps showing what it showed. The
-  /// next draw presents it. Calling it again resubmits a frame the AI
-  /// upscaler dropped because it was busy.
+  /// Uploads the latest published frame, and submits it to the AI upscaler,
+  /// without presenting it. The next draw presents it.
   func stageLatestFrame() {
     if let slot = viewModel.framePublisher.acquireLatest() {
       currentFrame = slot
@@ -507,9 +502,8 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
     needsRepresent = true
   }
 
-  /// Present the current frame again at once, even while the draw loop is
-  /// idle. With AI upscaling this also picks up an inference that finished
-  /// after the last draw, which nothing else would present while paused.
+  /// Presents the current frame again at once, even while the draw loop is
+  /// idle.
   func representNow() {
     needsRepresent = true
     draw()
@@ -713,10 +707,8 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
   /// offscreen texture and return it as a CGImage. Matches what the user
   /// sees on screen (including CRT phosphor, Enhanced/xBRZ, AI Upscaler).
   ///
-  /// - Parameter phosphor: false draws CRT in its single pass, from the
-  ///   current frame alone. The phosphor trail is accumulated only by
-  ///   presenting, so it still holds the last frame shown; a frame staged but
-  ///   not presented needs this.
+  /// - Parameter phosphor: false draws CRT in its single pass, without the
+  ///   trail that only presenting accumulates.
   ///
   /// **Thread safety:** Must be called on the main thread. MTKView's
   /// `draw(in:)` runs on the main thread by default, so this serializes

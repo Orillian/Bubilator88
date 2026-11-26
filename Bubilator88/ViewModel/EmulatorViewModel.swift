@@ -257,8 +257,6 @@ final class EmulatorViewModel {
   var isFullScreen: Bool = false
   var showFullScreenOverlay: Bool = false
 
-  /// Who holds the run loop. Only `start()`, `stop()` and the screen
-  /// transitions change it; read `wantsToRun` or `isLoopActive`.
   private(set) var runState: RunState = .notStarted
 
   /// Whether the host cursor is currently captured (hidden + locked) for
@@ -1120,9 +1118,7 @@ final class EmulatorViewModel {
 
   // MARK: - Run State
 
-  /// Whether the machine is meant to run: running, or in a screen transition
-  /// that hands back to running. This is what Pause/Resume shows, and what
-  /// anything that pauses around its own work must hand back afterwards.
+  /// Running, or in a transition that hands back to running.
   var wantsToRun: Bool {
     switch runState {
     case .running: true
@@ -1131,7 +1127,9 @@ final class EmulatorViewModel {
     }
   }
 
-  /// Whether the run loop is executing frames right now.
+  /// Whether frames are executing right now. Code that only needs the loop
+  /// quiet (a save, a load inside a wave) parks it by this, leaving a
+  /// transition alone.
   var isLoopActive: Bool { runState == .running }
 
   /// Whether a screen transition holds the loop parked.
@@ -1163,9 +1161,9 @@ final class EmulatorViewModel {
     stopLoop()
   }
 
-  /// Parks the loop for a screen animation. The user's intent goes with it and
-  /// comes back when the animation ends. Taking over another animation drops
-  /// that one's screen but not its pending work, which the caller settles.
+  /// Parks the loop for a screen animation, carrying `wantsToRun` over.
+  /// Taking over a load wave takes its overlay off; a dissolve's screen is
+  /// the caller's to carry on.
   func beginTransition(_ kind: ScreenTransition.Kind) {
     let resumesRunning = wantsToRun
     if case .loadWave = runState.transition?.kind { dismissLoadWave() }
@@ -1183,16 +1181,21 @@ final class EmulatorViewModel {
     return transition.resumesRunning
   }
 
-  /// Runs again after an animation, without the "Running" toast that a
-  /// user-facing `start()` shows.
+  /// Runs again after an animation, without `start()`'s toast.
   func resumeAfterTransition() {
     guard runState == .stopped else { return }
     runState = .running
     startLoop()
   }
 
-  /// Something started or stopped the machine during an animation: take the
-  /// animation off screen and settle the work it was holding.
+  /// Ends any animation at once, as if it had played out.
+  func settleTransition() {
+    guard let transition = runState.transition else { return }
+    interruptTransition()
+    if transition.resumesRunning { resumeAfterTransition() }
+  }
+
+  /// Takes the animation off screen and settles the work it was holding.
   private func interruptTransition() {
     guard let transition = runState.transition else { return }
     runState = .stopped
@@ -1202,8 +1205,7 @@ final class EmulatorViewModel {
     case .resetDissolve:
       cancelPendingDissolveTasks()
       dissolveSession = nil
-      // The user asked for a reset; it still happens, but what runs next is
-      // up to the caller that interrupted.
+      // The reset still happens; the interrupting caller decides what runs.
       performReset(resetTranslation: true)
     case .quitDissolve:
       cancelPendingDissolveTasks()
@@ -1327,12 +1329,9 @@ final class EmulatorViewModel {
   /// so we instead derive progress from wall-clock + this session.
   var dissolveSession: DissolveSession?
 
-  /// Save-state load whose distortion wave is on screen, or nil. While it is
-  /// set, `runState` holds a `.loadWave` transition with the same id.
+  /// Save-state load whose distortion wave is on screen.
   var loadWave: LoadWave?
 
-  /// Captures the filtered frame for `loadWave`, then ends the wave should
-  /// its view never do so. Cancelled when the wave goes.
   @ObservationIgnored var loadWaveTask: Task<Void, Never>?
 
   /// Pending `DispatchWorkItem`s scheduled by the active dissolve
@@ -1488,6 +1487,9 @@ final class EmulatorViewModel {
   /// `clock8MHz` overrides the clock setting for this reset only.
   func performReset(resetTranslation: Bool, forceRestart: Bool = false, clock8MHz clockOverride: Bool? = nil) {
     let wasRunning = wantsToRun || forceRestart
+    // This reset is the one a reset dissolve is waiting to run; the dissolve
+    // keeps playing over it.
+    leaveTransition(.resetDissolve)
     cancelScriptPlayback()
     cancelScriptRecording()
     stop()
@@ -1663,8 +1665,6 @@ final class EmulatorViewModel {
   }
 
   private func performSave(to path: URL) {
-    // Only quiescence is needed, so a transition (whose loop is already
-    // parked) plays on undisturbed.
     let wasRunning = isLoopActive
     if wasRunning { stop() }
     try? writeSaveState(to: path)
@@ -1743,9 +1743,8 @@ final class EmulatorViewModel {
       showToast(String(localized: "Save state not found", comment: ""))
       return
     }
-    // Not under an animation: a second load would cut a wave short, and a
-    // reset dissolve's pending reset would wipe the load.
-    guard !isInTransition else { return }
+    // A pending reset would otherwise wipe the load.
+    settleTransition()
     do {
       try withLoadWave { try applySaveState(fileData, from: path) }
       showToast(String(localized: "State loaded", comment: ""))
@@ -1771,7 +1770,6 @@ final class EmulatorViewModel {
     // Loading a save state discards the current disk state, so flush any
     // unsaved disk writes first.
     diskWriteBackScheduler.flushAll()
-    // A load wave has already parked the loop and keeps holding it.
     let wasRunning = isLoopActive
     if wasRunning { stop() }
     var loadError: Error?
@@ -1990,8 +1988,7 @@ final class EmulatorViewModel {
   /// Saves the machine for the next launch. Called from
   /// `applicationWillTerminate`, so it neither restarts the run loop nor
   /// shows a toast. Quitting from the menu does not stop emulation first,
-  /// hence the `stop()` — only of a running loop: interrupting a reset
-  /// dissolve would run its reset and save the machine after it.
+  /// hence the `stop()`.
   func saveResumeState() {
     guard romLoaded else { return }
     if isLoopActive { stop() }

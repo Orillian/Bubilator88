@@ -1,13 +1,8 @@
 import Foundation
 
-/// Who holds the run loop. `EmulatorViewModel.runState` is the single source
-/// of truth for whether the machine runs; only `start()`, `stop()` and the
-/// screen-transition methods change it.
-///
-/// Read it through the two questions callers actually ask:
-/// `wantsToRun` (the user's intent: what Pause/Resume shows, and what anything
-/// that pauses around its own work must hand back) and `isLoopActive` (whether
-/// frames are executing right now).
+/// Who holds the run loop. Only `start()`, `stop()` and the transition
+/// methods change it. Read it as `wantsToRun` (the user's intent: what
+/// Pause/Resume shows) or `isLoopActive` (frames executing now).
 enum RunState: Equatable {
   /// Before `ContentView` brings the machine up for the first time. Requests
   /// that need a live screen are held until then.
@@ -23,11 +18,8 @@ enum RunState: Equatable {
   }
 }
 
-/// A screen animation that parks the run loop while it plays.
-///
-/// Anything that starts or stops the machine meanwhile interrupts it: the
-/// animation is taken off screen, its pending work is settled, and the
-/// interrupting call decides what runs next.
+/// A screen animation that parks the run loop while it plays. `start()` and
+/// `stop()` interrupt it.
 struct ScreenTransition: Equatable {
   enum Kind: Equatable {
     /// A save-state load, carried from the old frame to the new one.

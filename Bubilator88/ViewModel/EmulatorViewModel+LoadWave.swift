@@ -12,9 +12,7 @@ extension EmulatorViewModel {
   }
 
   /// The frames a save-state load's distortion wave carries the screen
-  /// between. `runState` holds a `.loadWave` transition with the same id while
-  /// it plays, so the frame after the load is still the one on screen when the
-  /// wave clears.
+  /// between, while a `.loadWave` transition with the same id holds the loop.
   struct LoadWave: Identifiable {
     let id: UUID
     let before: LoadWaveFrame
@@ -24,18 +22,14 @@ extension EmulatorViewModel {
     var after: LoadWaveFrame
   }
 
-  /// Runs `load` under a wave from the frame on screen to the one it leaves,
-  /// or plainly when the setting or another animation rules a wave out.
+  /// Runs `load` under a wave from the frame on screen to the one it leaves.
   /// `load` must render and publish the new frame, as `applySaveState` does.
   func withLoadWave(_ load: () throws -> Void) rethrows {
-    guard Settings.shared.loadAnimationEnabled, dissolveSession == nil, !isInTransition,
+    guard Settings.shared.loadAnimationEnabled, dissolveSession == nil,
           let before = filteredLoadWaveFrame() ?? rawLoadWaveFrame() else {
       return try load()
     }
     let id = UUID()
-    // Nothing reaches the screen until the wave reveals the new frame: the
-    // overlay's first draw can lag (it compiles shaders), and a frame
-    // presented under it before then would flash. See `dismissLoadWave()`.
     metalView?.holdPresentation()
     beginTransition(.loadWave(id))
     do {
@@ -44,15 +38,14 @@ extension EmulatorViewModel {
       finishLoadWave(id)
       throw error
     }
-    // `load` may have interrupted the wave by starting or stopping the machine.
+    // `load` may have interrupted the wave.
     guard runState.transition?.kind == .loadWave(id), let after = rawLoadWaveFrame() else {
       finishLoadWave(id)
       return
     }
     loadWave = LoadWave(id: id, before: before, after: after)
-    // The view's onFinish ends the wave. The deadline only rescues a held
-    // machine if the view never appears or never finishes, with room for a
-    // slow first shader compile.
+    // A backstop for a view that never finishes, with room for a slow first
+    // shader compile.
     let deadline = ContinuousClock.now + .seconds(DistortionWaveStyle.saveStateLoad.duration + 3)
     loadWaveTask = Task { [weak self] in
       await self?.captureFilteredLoadedFrame()
@@ -70,9 +63,8 @@ extension EmulatorViewModel {
   }
 
   /// Takes the wave off screen. Every way a wave ends comes through here, so
-  /// the Metal view's hold always ends: it presents the loaded frame (and its
-  /// finished AI upscale) before the overlay goes, or removing the overlay
-  /// would uncover the frame from before the load.
+  /// the hold always ends; the loaded frame is presented before the overlay
+  /// goes, or removing it would uncover the old one.
   func dismissLoadWave() {
     loadWaveTask?.cancel()
     loadWaveTask = nil
@@ -80,13 +72,11 @@ extension EmulatorViewModel {
     loadWave = nil
   }
 
-  /// Replaces the wave's raw "after" frame with the filtered one once the
-  /// filter has drawn it, checking every 50 ms for half a second. Each check
-  /// stages the frame again, which resubmits it if the AI upscaler dropped it
-  /// while busy. Keeps the raw frame if the filter does not catch up.
+  /// Replaces the raw "after" frame with the filtered one once the filter
+  /// catches up, checking every 50 ms for half a second. Staging again
+  /// resubmits a frame the busy AI upscaler dropped.
   private func captureFilteredLoadedFrame() async {
     guard videoFilter != .none, let metalView else { return }
-    // `Task.sleep` notices a cancel only while sleeping; check after it too.
     for _ in 0...10 where !Task.isCancelled {
       metalView.stageLatestFrame()
       if metalView.isFilteredOutputCurrent {

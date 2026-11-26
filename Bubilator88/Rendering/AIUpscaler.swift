@@ -215,10 +215,8 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
     }
   }
 
-  /// Whether the latest output is the upscale of `rgbaData`: nothing is in
-  /// flight, and the last inference sent was for these exact pixels and has
-  /// landed. A frame submitted while another inference ran was dropped, so it
-  /// does not count. Draw thread only, like `cachedFrame`.
+  /// Whether the latest output is the upscale of `rgbaData`. Draw thread
+  /// only, like `cachedFrame`.
   func hasOutput(for rgbaData: UnsafeBufferPointer<UInt8>) -> Bool {
     lock.lock()
     let settled = !isInferring && hasCompletedFrame
