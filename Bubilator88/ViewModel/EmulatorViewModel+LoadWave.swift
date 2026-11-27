@@ -30,8 +30,8 @@ extension EmulatorViewModel {
       return try load()
     }
     let id = UUID()
-    metalView?.holdPresentation()
     beginTransition(.loadWave(id))
+    metalView?.holdPresentation()
     do {
       try load()
     } catch {
@@ -73,11 +73,12 @@ extension EmulatorViewModel {
   }
 
   /// Replaces the raw "after" frame with the filtered one once the filter
-  /// catches up, checking every 50 ms for half a second. Staging again
+  /// catches up, checking every 50 ms while the wave plays. Staging again
   /// resubmits a frame the busy AI upscaler dropped.
   private func captureFilteredLoadedFrame() async {
     guard videoFilter != .none, let metalView else { return }
-    for _ in 0...10 where !Task.isCancelled {
+    let checks = Int(DistortionWaveStyle.saveStateLoad.duration / 0.05)
+    for _ in 0..<checks where !Task.isCancelled {
       metalView.stageLatestFrame()
       if metalView.isFilteredOutputCurrent {
         if let frame = filteredLoadWaveFrame(phosphor: false) { loadWave?.after = frame }

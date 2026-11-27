@@ -257,7 +257,17 @@ final class EmulatorViewModel {
   var isFullScreen: Bool = false
   var showFullScreenOverlay: Bool = false
 
-  private(set) var runState: RunState = .notStarted
+  private(set) var runState: RunState = .notStarted {
+    didSet {
+      // However the quit sheet goes away, what it held back runs next.
+      guard oldValue.isQuitting, !runState.isQuitting else { return }
+      Task { [weak self] in
+        self?.consumePendingScript()
+        self?.consumePendingCD()
+        self?.consumePendingLaunch()
+      }
+    }
+  }
 
   /// Whether the host cursor is currently captured (hidden + locked) for
   /// bus-mouse input. UI-facing flag, driven by `KeyEventView`.
@@ -1137,7 +1147,10 @@ final class EmulatorViewModel {
 
   /// Whether a launch, CD or script request can run now rather than wait for
   /// `ContentView.onAppear`. Before that, ROMs and the draw loop are not up.
-  var isMachineUp: Bool { runState != .notStarted && metalView != nil }
+  var isMachineUp: Bool {
+    // Behind the quit sheet too they wait, until it goes.
+    runState != .notStarted && !runState.isQuitting && metalView != nil
+  }
 
   /// Run the machine. Interrupts a screen transition in progress.
   func start() {
@@ -1188,13 +1201,6 @@ final class EmulatorViewModel {
     startLoop()
   }
 
-  /// Ends any animation at once, as if it had played out.
-  func settleTransition() {
-    guard let transition = runState.transition else { return }
-    interruptTransition()
-    if transition.resumesRunning { resumeAfterTransition() }
-  }
-
   /// Takes the animation off screen and settles the work it was holding.
   private func interruptTransition() {
     guard let transition = runState.transition else { return }
@@ -1202,11 +1208,6 @@ final class EmulatorViewModel {
     switch transition.kind {
     case .loadWave:
       dismissLoadWave()
-    case .resetDissolve:
-      cancelPendingDissolveTasks()
-      dissolveSession = nil
-      // The reset still happens; the interrupting caller decides what runs.
-      performReset(resetTranslation: true)
     case .quitDissolve:
       cancelPendingDissolveTasks()
       dissolveSession = nil
@@ -1304,9 +1305,8 @@ final class EmulatorViewModel {
 
   // MARK: - Reset / Quit Dissolve Animation
 
-  /// What the dissolve overlay draws. Whether the machine runs meanwhile is
-  /// `runState`'s business: a quit dissolve and the first part of a reset
-  /// dissolve hold it as a `ScreenTransition`.
+  /// What the dissolve overlay draws. A quit dissolve also holds the machine
+  /// as a `ScreenTransition`; a reset dissolve is only drawn.
   struct DissolveSession {
     enum Mode { case forward, reverse }
     enum Trigger { case reset, quit }
@@ -1327,7 +1327,18 @@ final class EmulatorViewModel {
   /// Read by the SwiftUI overlay each frame via TimelineView; a
   /// `.layerEffect` shader uniform isn't animated by `withAnimation`
   /// so we instead derive progress from wall-clock + this session.
-  var dissolveSession: DissolveSession?
+  var dissolveSession: DissolveSession? {
+    didSet {
+      // The overlay is opaque, but its first draw can lag; holding keeps a
+      // reset's boot screen from showing before it.
+      guard (oldValue == nil) != (dissolveSession == nil) else { return }
+      if dissolveSession == nil {
+        metalView?.releasePresentation()
+      } else {
+        metalView?.holdPresentation()
+      }
+    }
+  }
 
   /// Save-state load whose distortion wave is on screen.
   var loadWave: LoadWave?
@@ -1362,10 +1373,11 @@ final class EmulatorViewModel {
   ///
   /// Freezes emulation even if snapshot capture fails or a prior
   /// animation is taking over — the user pressed Cmd+Q, the machine must
-  /// freeze regardless of overlay state. A reset dissolve that has not reset
-  /// yet is dropped, so cancelling the quit gives back the machine as it was.
+  /// freeze regardless of overlay state.
   func beginQuitDissolve() {
     cancelPendingDissolveTasks()
+    // First, so ending a load wave's hold does not end the dissolve's.
+    beginTransition(.quitDissolve)
 
     let now = Date()
     if var session = dissolveSession {
@@ -1387,7 +1399,6 @@ final class EmulatorViewModel {
         trigger: .quit
       )
     }
-    beginTransition(.quitDissolve)
   }
 
   /// User dismissed the quit/close sheet — reverse the dissolve and,
@@ -1397,11 +1408,8 @@ final class EmulatorViewModel {
     // Only valid while a quit dissolve holds the machine. Ignore stray
     // calls (a cancel arriving after something interrupted it).
     guard runState.transition?.kind == .quitDissolve else { return }
-    guard var session = dissolveSession, session.mode == .forward else {
-      // No snapshot to reverse: hand the machine back at once.
-      if leaveTransition(.quitDissolve) == true { resumeAfterTransition() }
-      return
-    }
+    guard var session = dissolveSession else { return endQuitDissolve() }
+    guard session.mode == .forward else { return }
 
     let now = Date()
     let pCancel = session.progress(at: now)
@@ -1421,10 +1429,15 @@ final class EmulatorViewModel {
     cancelPendingDissolveTasks()
     let remaining = reverseDuration * pCancel
     scheduleDissolveTask(after: remaining + 0.05) { [weak self] in
-      guard let self else { return }
-      self.dissolveSession = nil
-      if self.leaveTransition(.quitDissolve) == true { self.resumeAfterTransition() }
+      self?.endQuitDissolve()
     }
+  }
+
+  /// Hands the machine back after a cancelled quit, then runs what arrived
+  /// while the sheet was up.
+  private func endQuitDissolve() {
+    dissolveSession = nil
+    if leaveTransition(.quitDissolve) == true { resumeAfterTransition() }
   }
 
   func reset() {
@@ -1459,16 +1472,9 @@ final class EmulatorViewModel {
       duration: Self.resetDissolveDuration,
       trigger: .reset
     )
-    beginTransition(.resetDissolve)
-    // Run the actual reset partway through the animation so the
-    // Metal view underneath has already transitioned to the post-reset
-    // frame by the time the dissolve completes (otherwise the user
-    // briefly sees the pre-reset image after the overlay clears). The
-    // machine runs from here on; the rest of the dissolve is only drawn.
-    scheduleDissolveTask(after: Self.resetDissolveDuration * 0.4) { [weak self] in
-      guard let self, self.leaveTransition(.resetDissolve) != nil else { return }
-      self.performReset(resetTranslation: true, forceRestart: true)
-    }
+    // The machine boots under the overlay, so the post-reset frame is on
+    // screen by the time the dissolve clears.
+    performReset(resetTranslation: true, forceRestart: true)
     scheduleDissolveTask(after: Self.resetDissolveDuration + 0.05) { [weak self] in
       self?.dissolveSession = nil
     }
@@ -1487,9 +1493,6 @@ final class EmulatorViewModel {
   /// `clock8MHz` overrides the clock setting for this reset only.
   func performReset(resetTranslation: Bool, forceRestart: Bool = false, clock8MHz clockOverride: Bool? = nil) {
     let wasRunning = wantsToRun || forceRestart
-    // This reset is the one a reset dissolve is waiting to run; the dissolve
-    // keeps playing over it.
-    leaveTransition(.resetDissolve)
     cancelScriptPlayback()
     cancelScriptRecording()
     stop()
@@ -1739,12 +1742,11 @@ final class EmulatorViewModel {
   }
 
   private func performLoad(from path: URL) {
+    guard !runState.isQuitting else { return }
     guard let fileData = try? Data(contentsOf: path) else {
       showToast(String(localized: "Save state not found", comment: ""))
       return
     }
-    // A pending reset would otherwise wipe the load.
-    settleTransition()
     do {
       try withLoadWave { try applySaveState(fileData, from: path) }
       showToast(String(localized: "State loaded", comment: ""))

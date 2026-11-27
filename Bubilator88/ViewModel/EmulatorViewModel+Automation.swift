@@ -215,7 +215,9 @@ nonisolated final class AppAutomationHost: AutomationHost, @unchecked Sendable {
 
   func loadState(from url: URL) throws {
     try onMain { viewModel in
-      viewModel.settleTransition()
+      guard !viewModel.runState.isQuitting else {
+        throw AutomationError("The quit sheet is open.")
+      }
       try viewModel.applySaveState(Data(contentsOf: url), from: url)
     }
   }

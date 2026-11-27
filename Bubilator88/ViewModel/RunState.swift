@@ -16,6 +16,9 @@ enum RunState: Equatable {
   var transition: ScreenTransition? {
     if case .transition(let transition) = self { transition } else { nil }
   }
+
+  /// Whether the quit or close sheet is up.
+  var isQuitting: Bool { transition?.kind == .quitDissolve }
 }
 
 /// A screen animation that parks the run loop while it plays. `start()` and
@@ -24,8 +27,6 @@ struct ScreenTransition: Equatable {
   enum Kind: Equatable {
     /// A save-state load, carried from the old frame to the new one.
     case loadWave(UUID)
-    /// The first part of a reset dissolve, before the reset itself runs.
-    case resetDissolve
     /// The screen dissolving while the quit or close sheet is up.
     case quitDissolve
   }

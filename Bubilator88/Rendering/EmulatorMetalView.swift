@@ -523,22 +523,7 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
   }
 
   func draw(in view: MTKView) {
-    if isPresentationHeld {
-      needsRepresent = true
-      return
-    }
     let now = CACurrentMediaTime()
-
-    // Emulation runs on its own thread and paces itself; this callback only
-    // presents whatever frame is finished. A draw with nothing new to show
-    // (the display refreshes faster than the machine produces frames) does no
-    // GPU work at all.
-    var newFrame = needsRepresent && currentFrame != nil
-    needsRepresent = false
-    if let slot = viewModel.framePublisher.acquireLatest() {
-      currentFrame = slot
-      newFrame = true
-    }
 
     // FPS measurement (every 0.5s). The readout counts *emulated* frames, so
     // it comes from the publisher's counter rather than from draws.
@@ -560,6 +545,22 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
       DispatchQueue.main.async { [weak self] in
         self?.viewModel.fps = measuredFPS
       }
+    }
+
+    if isPresentationHeld {
+      needsRepresent = true
+      return
+    }
+
+    // Emulation runs on its own thread and paces itself; this callback only
+    // presents whatever frame is finished. A draw with nothing new to show
+    // (the display refreshes faster than the machine produces frames) does no
+    // GPU work at all.
+    var newFrame = needsRepresent && currentFrame != nil
+    needsRepresent = false
+    if let slot = viewModel.framePublisher.acquireLatest() {
+      currentFrame = slot
+      newFrame = true
     }
 
     // Skip GPU work if no new frame was produced
