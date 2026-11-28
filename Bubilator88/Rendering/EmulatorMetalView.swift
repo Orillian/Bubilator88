@@ -71,6 +71,10 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
   /// upscaler and the phosphor current but present nothing, so a resize or
   /// `requestRepresent()` cannot show a frame the overlay has not revealed.
   private(set) var isCovered = false
+  /// The AI upscaler's `submissionCount` at the last `cover()`. Until an
+  /// output of a later submission arrives, the AI output may still be of the
+  /// screen the overlay covered, so the plain upscale is shown instead.
+  private var coverSubmission: Int?
 
   // FPS measurement
   private var fpsLastTime: CFTimeInterval = 0
@@ -231,7 +235,9 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
     )
 
     // AI Upscaler (CoreML)
-    let upscaler = AIUpscaler(device: device)
+    let upscaler = AIUpscaler(device: device) { [weak self] in
+      Task { @MainActor in self?.aiOutputArrived() }
+    }
     self.aiUpscaler = upscaler
     if let modelName = currentFilter.aiModelName {
       Task { await upscaler.loadModel(named: modelName) }
@@ -347,12 +353,14 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
     let is400 = currentFrame?.is400LineMode ?? false
     let tex: MTLTexture?
     var pipe: MTLRenderPipelineState?
-    if currentFilter.requiresAIUpscale, let aiTex = aiUpscaler?.latestOutputTexture() {
+    if currentFilter.requiresAIUpscale, let aiTex = aiUpscaler?.latestOutputTexture(),
+       aiOutputIsSinceCover() {
       // AI Upscale: use pre-upscaled texture with passthrough pipeline
       tex = aiTex
       pipe = pipelineStates[currentFilter]
     } else if currentFilter.requiresAIUpscale {
-      // AI not ready yet — fall back to Bicubic on the original texture
+      // AI not ready yet, or its output predates the last cover — fall back
+      // to Bicubic on the original texture
       tex = is400 ? texture : texture200
       pipe = pipelineStates[.bicubic]
     } else if currentFilter != .none && !is400 {
@@ -475,10 +483,12 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
     return frame.pixels.withUnsafeBufferPointer { upscaler.hasOutput(for: $0) }
   }
 
-  /// Hands the screen to an overlay until `uncover()`. The overlay is a cut,
-  /// so the phosphor does not carry the old screen past it.
+  /// Hands the screen to an overlay until `uncover()`. The overlay is a cut:
+  /// nothing it covered is shown again, neither through the phosphor nor
+  /// through an AI output of the old screen.
   func cover() {
     isCovered = true
+    coverSubmission = aiUpscaler?.submissionCount
     resetPhosphor()
   }
 
@@ -486,6 +496,20 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
   func uncover() {
     isCovered = false
     representNow()
+  }
+
+  /// Whether the AI output may be shown: never one of the screen the last
+  /// overlay covered.
+  private func aiOutputIsSinceCover() -> Bool {
+    guard let submission = coverSubmission else { return true }
+    guard aiUpscaler?.hasOutput(submittedAfter: submission) == true else { return false }
+    coverSubmission = nil
+    return true
+  }
+
+  /// An idle draw loop would leave a new AI output unseen.
+  private func aiOutputArrived() {
+    if isPaused { requestRepresent() }
   }
 
   private func resetPhosphor() {

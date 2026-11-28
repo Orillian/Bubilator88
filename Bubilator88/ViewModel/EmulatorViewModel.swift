@@ -1272,8 +1272,6 @@ final class EmulatorViewModel {
   /// loop. No effect when Metal is still running — the normal
   /// draw cycle will pick up the change.
   func renderSingleFrame() {
-    // An overlay would hide what the frame shows.
-    if control.overlay != nil { updateControl { $0.overlay = nil } }
     renderCurrentFrame(into: &pixelBuffer, blinkCursor: false, debugTextLayerEnabled: debugTextLayerEnabled)
     publishFrame(counted: false)
     metalView?.draw()
@@ -1334,7 +1332,7 @@ final class EmulatorViewModel {
     }
     updateControl {
       $0.isQuitSheetUp = true
-      $0.overlay = session.map { .dissolve($0) }
+      if let session { $0.overlay = .dissolve(session) }
     }
   }
 

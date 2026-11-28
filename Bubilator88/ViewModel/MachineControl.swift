@@ -4,6 +4,17 @@ import Foundation
 /// screen, one independent reason per field. `EmulatorViewModel` changes it
 /// only through `updateControl(_:)`, which derives the run loop and the Metal
 /// view's cover from it, so no caller starts or stops either directly.
+///
+/// The rules:
+/// - An overlay is only a picture. Machine changes (reset, load, launch,
+///   step) never wait for one, remove it or edit it; their result shows when
+///   it lifts. Only a newer overlay replaces it, and only its own id ends it.
+/// - The quit sheet is not an overlay. Until it goes it holds the loop and
+///   any launch, CD or script request, and save-state loads are refused.
+/// - Lifting an overlay never shows what it covered; see
+///   `EmulatorMetalView.cover()`.
+/// - `wantsToRun` is the intent that Pause/Resume and automation's real-time
+///   flag read and set; `loopShouldRun` is what runs right now.
 struct MachineControl {
   /// Set by the first `start()`, from `ContentView.onAppear`. Requests that
   /// need a live screen wait for it.

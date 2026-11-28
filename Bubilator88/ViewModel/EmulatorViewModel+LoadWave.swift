@@ -62,7 +62,8 @@ extension EmulatorViewModel {
   private func captureFilteredLoadedFrame(for id: UUID) async {
     guard videoFilter != .none, let metalView else { return }
     let checks = Int(DistortionWaveStyle.saveStateLoad.duration / 0.05)
-    for _ in 0..<checks where control.overlay?.id == id {
+    for _ in 0..<checks {
+      guard control.overlay?.id == id else { return }
       metalView.representNow()
       if metalView.isFilteredOutputCurrent {
         if let frame = filteredLoadWaveFrame(phosphor: false) { updateLoadWave(id) { $0.after = frame } }

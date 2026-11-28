@@ -84,8 +84,28 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
   /// Scale factor (2x)
   static let scaleFactor = 2
 
-  init(device: MTLDevice) {
+  /// - Parameter onOutput: called on the inference queue whenever a new
+  ///   output is ready.
+  init(device: MTLDevice, onOutput: @escaping @Sendable () -> Void = {}) {
     self.device = device
+    self.onOutput = onOutput
+  }
+
+  private let onOutput: @Sendable () -> Void
+
+  /// Frames handed to `submitFrame`. Draw thread only.
+  private(set) var submissionCount = 0
+  /// The latest submission the output is the upscale of: the one inferred, or
+  /// a later identical one that was skipped.
+  private var outputSubmission = 0
+  private var inFlightSubmission = 0
+
+  /// Whether the output is the upscale of a frame submitted after
+  /// `submission`, the `submissionCount` read earlier.
+  func hasOutput(submittedAfter submission: Int) -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    return outputSubmission > submission
   }
 
   // MARK: - Model Loading
@@ -149,6 +169,7 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
   /// (menus, text, static artwork), and at Quality one inference is ~150 ms.
   func submitFrame(rgbaData: UnsafeBufferPointer<UInt8>, width: Int, height: Int) {
     guard case .ready = state, model != nil else { return }
+    submissionCount += 1
 
     lock.lock()
     if isInferring {
@@ -167,6 +188,7 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
     if unchanged && haveOutput && completed >= cachedFrameCompletion {
       lock.lock()
       skippedCount += 1
+      outputSubmission = submissionCount
       isInferring = false
       lock.unlock()
       return
@@ -175,6 +197,9 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
     // From here we are committed to inferring, so the cached frame is only
     // trustworthy once this run lands.
     cachedFrameCompletion = completed + 1
+    lock.lock()
+    inFlightSubmission = submissionCount
+    lock.unlock()
     inferenceCount += 1
 
     // Ensure input CVPixelBuffer matches dimensions
@@ -391,8 +416,10 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
     hasCompletedFrame = true
     inferenceTimeMs = elapsed
     completedCount += 1
+    outputSubmission = inFlightSubmission
     isInferring = false
     lock.unlock()
+    onOutput()
   }
 
   /// Fallback: process CVPixelBuffer output (image type model)
