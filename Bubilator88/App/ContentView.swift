@@ -344,15 +344,15 @@ struct ContentView: View {
     ZStack {
       MetalScreenViewWrapper(viewModel: viewModel)
       screenActivity
-      if let wave = viewModel.loadWave {
+      switch viewModel.control.overlay {
+      case .loadWave(let wave):
         overScreenImage { size in
           LoadWaveView(wave: wave, size: size) {
-            viewModel.finishLoadWave(wave.id)
+            viewModel.endOverlay(wave.id)
           }
         }
         .id(wave.id)
-      }
-      if let session = viewModel.dissolveSession {
+      case .dissolve(let session):
         overScreenImage { size in
           TimelineView(.animation) { ctx in
             let p = session.progress(at: ctx.date)
@@ -376,6 +376,8 @@ struct ContentView: View {
             }
           }
         }
+      case nil:
+        EmptyView()
       }
     }
   }

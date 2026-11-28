@@ -67,10 +67,10 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
   /// the stale drawable would be stretched to the new size.
   private var needsRepresent = false
 
-  /// While set, draws are deferred until `releasePresentation()`, so an
-  /// overlay that owns the screen is not undercut by a resize or
-  /// `requestRepresent()` showing a frame it has not revealed yet.
-  private(set) var isPresentationHeld = false
+  /// While set, an overlay owns the screen: draws keep the frame, the AI
+  /// upscaler and the phosphor current but present nothing, so a resize or
+  /// `requestRepresent()` cannot show a frame the overlay has not revealed.
+  private(set) var isCovered = false
 
   // FPS measurement
   private var fpsLastTime: CFTimeInterval = 0
@@ -117,11 +117,7 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
     }
 
     // Reset phosphor persistence when switching to CRT (avoid stale ghosts)
-    if filter == .crt && previousFilter != .crt {
-      texturePersistA = nil
-      texturePersistB = nil
-      persistenceFlip = false
-    }
+    if filter == .crt && previousFilter != .crt { resetPhosphor() }
 
     // Load appropriate AI model when switching to AI filter
     if let modelName = filter.aiModelName, let upscaler = aiUpscaler {
@@ -479,31 +475,28 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
     return frame.pixels.withUnsafeBufferPointer { upscaler.hasOutput(for: $0) }
   }
 
-  /// Keeps the screen as it is until `releasePresentation()`.
-  func holdPresentation() {
-    isPresentationHeld = true
+  /// Hands the screen to an overlay until `uncover()`. The overlay is a cut,
+  /// so the phosphor does not carry the old screen past it.
+  func cover() {
+    isCovered = true
+    resetPhosphor()
   }
 
-  /// Ends a hold and presents the current frame at once.
-  func releasePresentation() {
-    isPresentationHeld = false
+  /// Takes the screen back and presents the current frame at once.
+  func uncover() {
+    isCovered = false
     representNow()
   }
 
-  /// Uploads the latest published frame, and submits it to the AI upscaler,
-  /// without presenting it. The next draw presents it.
-  func stageLatestFrame() {
-    if let slot = viewModel.framePublisher.acquireLatest() {
-      currentFrame = slot
-    }
-    guard let frame = currentFrame else { return }
-    ensureTexture()
-    uploadPixelBuffer(frame)
-    needsRepresent = true
+  private func resetPhosphor() {
+    texturePersistA = nil
+    texturePersistB = nil
+    persistenceFlip = false
   }
 
   /// Presents the current frame again at once, even while the draw loop is
-  /// idle.
+  /// idle. While covered, this only renders it offscreen, which also
+  /// resubmits it to an AI upscaler that dropped it.
   func representNow() {
     needsRepresent = true
     draw()
@@ -547,11 +540,6 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
       }
     }
 
-    if isPresentationHeld {
-      needsRepresent = true
-      return
-    }
-
     // Emulation runs on its own thread and paces itself; this callback only
     // presents whatever frame is finished. A draw with nothing new to show
     // (the display refreshes faster than the machine produces frames) does no
@@ -570,18 +558,9 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
     ensureTexture()
     uploadPixelBuffer(frame)
 
-    // Select active source texture + pipeline (shared with captureFilteredImage)
-    let is400 = frame.is400LineMode
-    guard let active = selectActiveSource(),
-          let drawable = currentDrawable,
-          let renderPassDescriptor = currentRenderPassDescriptor,
-          let commandBuffer = commandQueue?.makeCommandBuffer() else { return }
-    let texture = active.texture
-    let pipelineState = active.pipeline
-
     // Compute viewport dimensions early (needed by both passes)
-    var vpW = Double(drawable.texture.width)
-    var vpH = Double(drawable.texture.height)
+    var vpW = Double(drawableSize.width)
+    var vpH = Double(drawableSize.height)
     if let window = self.window, window.styleMask.contains(.fullScreen) {
       let drawW = vpW, drawH = vpH
       // Always use 640x400 display aspect regardless of texture resolution
@@ -591,6 +570,23 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
       vpW = Double(size.width)
       vpH = Double(size.height)
     }
+
+    // Select active source texture + pipeline (shared with captureFilteredImage)
+    let is400 = frame.is400LineMode
+    guard let active = selectActiveSource(),
+          let commandBuffer = commandQueue?.makeCommandBuffer() else { return }
+    let texture = active.texture
+    let pipelineState = active.pipeline
+
+    if isCovered {
+      // Never take a drawable that is not presented: that drains the pool.
+      if currentFilter == .crt, encodePhosphorAccumulate(commandBuffer, source: texture, width: vpW, height: vpH) != nil {
+        commandBuffer.commit()
+      }
+      return
+    }
+    guard let drawable = currentDrawable,
+          let renderPassDescriptor = currentRenderPassDescriptor else { return }
 
     // --- Pass 1: for Enhanced, render high-quality (de-dithering) to intermediate texture ---
     let pass2Texture: MTLTexture
@@ -621,31 +617,8 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
 
     // --- CRT with phosphor persistence: 2-pass rendering ---
     if currentFilter == .crt,
-       let accumPipeline = crtAccumulatePipeline,
        let compositePipeline = crtCompositePipeline,
-       let persistPrev = persistenceFlip ? texturePersistB : texturePersistA,
-       let persistTarget = persistenceFlip ? texturePersistA : texturePersistB {
-
-      // Pass 1: CRT accumulate → offscreen persistence texture
-      let pass1Desc = MTLRenderPassDescriptor()
-      pass1Desc.colorAttachments[0].texture = persistTarget
-      pass1Desc.colorAttachments[0].loadAction = .clear
-      pass1Desc.colorAttachments[0].storeAction = .store
-      pass1Desc.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
-
-      guard let enc1 = commandBuffer.makeRenderCommandEncoder(descriptor: pass1Desc) else { return }
-      enc1.setRenderPipelineState(accumPipeline)
-
-      writeFilterParams(source: pass2Texture, outputWidth: Int(vpW), outputHeight: Int(vpH), kind: .crtAccumulate)
-      if let paramsBuffer = filterParamsBuffer {
-        enc1.setFragmentBuffer(paramsBuffer, offset: 0, index: 0)
-      }
-      enc1.setVertexBuffer(vertexBuffer, offset: 0, index: 0)
-      enc1.setFragmentTexture(pass2Texture, index: 0)
-      enc1.setFragmentTexture(persistPrev, index: 1)
-      if let s = samplerNearest { enc1.setFragmentSamplerState(s, index: 0) }
-      enc1.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
-      enc1.endEncoding()
+       let persistTarget = encodePhosphorAccumulate(commandBuffer, source: pass2Texture, width: vpW, height: vpH) {
 
       // Pass 2: Composite persistence texture to screen with vignette
       guard let enc2 = commandBuffer.makeRenderCommandEncoder(descriptor: renderPassDescriptor) else { return }
@@ -665,8 +638,6 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
       if let s = samplerLinear { enc2.setFragmentSamplerState(s, index: 0) }
       enc2.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
       enc2.endEncoding()
-
-      persistenceFlip.toggle()
 
     } else {
       // --- Standard single pass: render to screen ---
@@ -700,6 +671,36 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
 
     commandBuffer.present(drawable)
     commandBuffer.commit()
+  }
+
+  /// CRT pass 1: blends `source` into the phosphor persistence offscreen and
+  /// flips the ping-pong.
+  /// - Returns: the texture it wrote, or nil when CRT is not set up.
+  private func encodePhosphorAccumulate(_ commandBuffer: MTLCommandBuffer, source: MTLTexture,
+                                        width vpW: Double, height vpH: Double) -> MTLTexture? {
+    guard let accumPipeline = crtAccumulatePipeline,
+          let persistPrev = persistenceFlip ? texturePersistB : texturePersistA,
+          let persistTarget = persistenceFlip ? texturePersistA : texturePersistB else { return nil }
+    let pass1Desc = MTLRenderPassDescriptor()
+    pass1Desc.colorAttachments[0].texture = persistTarget
+    pass1Desc.colorAttachments[0].loadAction = .clear
+    pass1Desc.colorAttachments[0].storeAction = .store
+    pass1Desc.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+
+    guard let enc1 = commandBuffer.makeRenderCommandEncoder(descriptor: pass1Desc) else { return nil }
+    enc1.setRenderPipelineState(accumPipeline)
+    writeFilterParams(source: source, outputWidth: Int(vpW), outputHeight: Int(vpH), kind: .crtAccumulate)
+    if let paramsBuffer = filterParamsBuffer {
+      enc1.setFragmentBuffer(paramsBuffer, offset: 0, index: 0)
+    }
+    enc1.setVertexBuffer(vertexBuffer, offset: 0, index: 0)
+    enc1.setFragmentTexture(source, index: 0)
+    enc1.setFragmentTexture(persistPrev, index: 1)
+    if let s = samplerNearest { enc1.setFragmentSamplerState(s, index: 0) }
+    enc1.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+    enc1.endEncoding()
+    persistenceFlip.toggle()
+    return persistTarget
   }
 
   // MARK: - Screenshot (filter-included)

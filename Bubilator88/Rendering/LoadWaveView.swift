@@ -34,7 +34,7 @@ struct LoadWaveView: View {
                    onFinish: onFinish) {
       screen(wave.before)
     } revealed: {
-      screen(wave.after)
+      screen(wave.after ?? wave.before)
     }
     // The wave runs on a change of `isRevealed`, so it has to start false.
     .onAppear { revealed = true }
