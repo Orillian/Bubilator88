@@ -25,7 +25,7 @@ extension EmulatorViewModel {
   /// Runs `load` under a wave from the frame on screen to the one it leaves.
   /// `load` must render and publish the new frame, as `applySaveState` does.
   func withLoadWave(_ load: () throws -> Void) rethrows {
-    guard Settings.shared.loadAnimationEnabled,
+    guard Settings.shared.loadAnimationEnabled, control.overlay == nil,
           let before = filteredLoadWaveFrame() ?? rawLoadWaveFrame() else {
       return try load()
     }

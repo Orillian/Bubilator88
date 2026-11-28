@@ -8,7 +8,9 @@ import Foundation
 /// The rules:
 /// - An overlay is only a picture. Machine changes (reset, load, launch,
 ///   step) never wait for one, remove it or edit it; their result shows when
-///   it lifts. Only a newer overlay replaces it, and only its own id ends it.
+///   it lifts. Overlays do not stack: a reset dissolve or load wave starts
+///   only on an uncovered screen, and only the quit dissolve takes over.
+///   Only its own id ends an overlay.
 /// - The quit sheet is not an overlay. Until it goes it holds the loop and
 ///   any launch, CD or script request, and save-state loads are refused.
 /// - Lifting an overlay never shows what it covered; see
@@ -23,7 +25,7 @@ struct MachineControl {
   var wantsToRun = false
   /// The quit or close sheet is up. The machine waits, whatever covers it.
   var isQuitSheetUp = false
-  /// What covers the screen. Setting one replaces the last.
+  /// What covers the screen.
   var overlay: ScreenOverlay?
 
   var loopShouldRun: Bool {

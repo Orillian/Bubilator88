@@ -1138,9 +1138,15 @@ final class EmulatorViewModel {
   /// requests held behind the quit sheet in line with it.
   func updateControl(_ change: (inout MachineControl) -> Void) {
     let wasQuitSheetUp = control.isQuitSheetUp
+    let previousOverlay = control.overlay?.id
     change(&control)
-    if let metalView, metalView.isCovered != (control.overlay != nil) {
-      if control.overlay != nil { metalView.cover() } else { metalView.uncover() }
+    if let metalView {
+      // Every new overlay is a cut of its own.
+      if control.overlay == nil {
+        if metalView.isCovered { metalView.uncover() }
+      } else if control.overlay?.id != previousOverlay || !metalView.isCovered {
+        metalView.cover()
+      }
     }
     if isLoopStarted != control.loopShouldRun {
       isLoopStarted = control.loopShouldRun
@@ -1374,7 +1380,7 @@ final class EmulatorViewModel {
     // anyone sees it; while paused, nothing ever runs to clear it. So reset
     // always leaves the machine running, the same state a normal running
     // reset does.
-    if Settings.shared.resetAnimationEnabled, !control.isQuitSheetUp,
+    if Settings.shared.resetAnimationEnabled, control.overlay == nil, !control.isQuitSheetUp,
        let snapshot = makeDissolveSnapshot() {
       playResetDissolve(snapshot: snapshot)
     } else {
