@@ -733,15 +733,12 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
   /// offscreen texture and return it as a CGImage. Matches what the user
   /// sees on screen (including CRT phosphor, Enhanced/xBRZ, AI Upscaler).
   ///
-  /// - Parameter phosphor: false draws CRT in its single pass, without the
-  ///   trail that only presenting accumulates.
-  ///
   /// **Thread safety:** Must be called on the main thread. MTKView's
   /// `draw(in:)` runs on the main thread by default, so this serializes
   /// naturally with on-screen rendering and may share the `filterParamsBuffer`
   /// and intermediate textures without extra locking. Do not call from a
   /// background thread.
-  func captureFilteredImage(phosphor: Bool = true) -> CGImage? {
+  func captureFilteredImage() -> CGImage? {
     guard let device = self.device,
           let commandQueue = commandQueue,
           let vertexBuffer = vertexBuffer,
@@ -751,21 +748,19 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
     let pipelineState = active.pipeline
     let is400 = currentFrame?.is400LineMode ?? false
 
-    // Determine capture size. Prefer current drawable (= what's on screen).
-    // In fullscreen, use the content viewport size, not the letterboxed drawable.
+    // Capture at the drawable's size (= what's on screen), without taking a
+    // drawable it would not present. In fullscreen, use the content viewport
+    // size, not the letterboxed drawable.
     var width = 1280
     var height = 800
-    if let d = currentDrawable {
-      let drawW = Double(d.texture.width)
-      let drawH = Double(d.texture.height)
+    if drawableSize.width > 0, drawableSize.height > 0 {
       if let window = self.window, window.styleMask.contains(.fullScreen) {
-        let size = ScreenFit(container: CGSize(width: drawW, height: drawH),
-                             mode: Settings.shared.fullscreenScaling).imageSize
+        let size = ScreenFit(container: drawableSize, mode: Settings.shared.fullscreenScaling).imageSize
         width = max(1, Int(size.width))
         height = max(1, Int(size.height))
       } else {
-        width = d.texture.width
-        height = d.texture.height
+        width = Int(drawableSize.width)
+        height = Int(drawableSize.height)
       }
     }
 
@@ -815,7 +810,7 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
     // Otherwise fall back to the single-pass `fragmentCRT` pipeline
     // (pipelineState from selectActiveSource()) so the first-frame capture
     // after switching to CRT still looks like CRT, not raw output.
-    let mostRecentPersist = currentFilter == .crt && phosphor
+    let mostRecentPersist = currentFilter == .crt
       ? (persistenceFlip ? texturePersistB : texturePersistA)
       : nil
     if currentFilter == .crt,

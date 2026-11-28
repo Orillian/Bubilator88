@@ -66,16 +66,16 @@ extension EmulatorViewModel {
       guard control.overlay?.id == id else { return }
       metalView.representNow()
       if metalView.isFilteredOutputCurrent {
-        if let frame = filteredLoadWaveFrame(phosphor: false) { updateLoadWave(id) { $0.after = frame } }
+        if let frame = filteredLoadWaveFrame() { updateLoadWave(id) { $0.after = frame } }
         return
       }
       try? await Task.sleep(for: .milliseconds(50))
     }
   }
 
-  private func filteredLoadWaveFrame(phosphor: Bool = true) -> LoadWaveFrame? {
+  private func filteredLoadWaveFrame() -> LoadWaveFrame? {
     guard videoFilter != .none,
-          let image = metalView?.captureFilteredImage(phosphor: phosphor) else { return nil }
+          let image = metalView?.captureFilteredImage() else { return nil }
     return LoadWaveFrame(image: NSImage(cgImage: image, size: NSSize(width: 640, height: 400)),
                          isFiltered: true)
   }
