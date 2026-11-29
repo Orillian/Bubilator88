@@ -43,6 +43,7 @@ private let tapeFileTypes: [UTType] = [
 
 struct ContentView: View {
   @Bindable var viewModel: EmulatorViewModel
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(spacing: 0) {
@@ -363,16 +364,18 @@ struct ContentView: View {
               // completes the screen reads as "fully gone"
               // instead of flashing back to the original.
               Color.black
+              // Reduce Motion fades instead of scattering, as the load wave does.
               Image(nsImage: session.snapshot)
                 .resizable()
                 .interpolation(.none)
                 .layerEffect(
                   ShaderLibrary.thanosDissolve(
                     .float2(Float(size.width), Float(size.height)),
-                    .float(Float(p))
+                    .float(Float(reduceMotion ? 0 : p))
                   ),
                   maxSampleOffset: CGSize(width: 200, height: 200)
                 )
+                .opacity(reduceMotion ? 1 - p : 1)
             }
           }
         }
