@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="AppleTitle" content="Audio">
-    <meta name="description" content="Volume, Audio Buffer, FDD/CMT Sound, Output Device, Pseudo Stereo, CD Mix, Immersive Audio, and Recording">
-    <meta name="keywords" content="audio, sound, volume, FM, SSG, ADPCM, Rhythm, YM2608, OPNA, immersive, FDD, buffer, output device, speaker, recording, WAV, ALAC, AAC, chiptune, DAW, CD mix, mastering">
+    <meta name="description" content="Volume, Audio Buffer, FDD/CMT Sound, Output Device, Pseudo Stereo, CD Mix, Immersive Audio, Recording, and VGM">
+    <meta name="keywords" content="audio, sound, volume, FM, SSG, ADPCM, Rhythm, YM2608, OPNA, immersive, FDD, buffer, output device, speaker, recording, WAV, ALAC, AAC, chiptune, DAW, CD mix, mastering, VGM, VGZ, register log">
     <meta name="robots" content="index">
     <title>Audio</title>
     <link rel="stylesheet" href="../../shrd/helpstyle.css">
@@ -83,23 +83,35 @@
         <tr><td>WAV</td><td>.wav</td><td>Uncompressed 16-bit PCM. Best for DAW import.</td></tr>
         <tr><td>Apple Lossless</td><td>.caf</td><td>Lossless compression. Typically 50–70% of WAV size. For Separated (8ch), WAV is recommended.</td></tr>
         <tr><td>AAC</td><td>.m4a</td><td>Lossy compression. Always written as stereo (AAC cannot encode 8 discrete channels).</td></tr>
+        <tr><td>VGM</td><td>.vgm</td><td>The sound chip's performance rather than audio. See <a href="#vgm">VGM Recording</a>.</td></tr>
+        <tr><td>VGZ (compressed VGM)</td><td>.vgz</td><td>The same as VGM, gzip-compressed. Players read either.</td></tr>
     </table>
 
     <h3>Channel Modes</h3>
-    <p>The <strong>Channels</strong> picker chooses the recording layout (AAC is locked to stereo):</p>
+    <p>The <strong>Channels</strong> picker chooses the recording layout (AAC is locked to stereo; VGM and VGZ have no channel layout):</p>
     <ul>
         <li><strong>Separated (8ch)</strong>: FM, SSG, ADPCM, and Rhythm each get their own stereo pair in one 8-channel file (ch0/1 FM, ch2/3 SSG, ch4/5 ADPCM, ch6/7 Rhythm). Intended for DAW workflows (Logic, Audacity) where you want to mix or edit each source independently. Media players such as QuickTime Player may not play these files back correctly — use Stereo (2ch) if you just want to listen. CD audio is not included in Separated (8ch) recordings.</li>
         <li><strong>Stereo (2ch)</strong>: Records the final mix. Plays in any media player. If Pseudo Stereo is enabled, its effect is captured in the file.</li>
     </ul>
     <p>Separated mode internally forces immersive-style per-channel output for the duration of the session, so Pseudo Stereo is not applied to the recording (by design — DAW users want the raw per-source signal).</p>
 
+    <a name="vgm"></a>
+    <h3>VGM Recording</h3>
+    <p>With VGM or VGZ selected as the format, the menu item becomes <strong>Control &gt; Start VGM Recording</strong> (<kbd>&#8679;&#8984;R</kbd>). Instead of sound, it saves the register writes of the YM2608 (FM, SSG, ADPCM and Rhythm), which VGM players play back. The mounted disk's name is stored as the game title in the file's tag.</p>
+    <ul>
+        <li>The beeper and CD audio are not included.</li>
+        <li>It follows emulated time, so emulation speed and pauses do not affect the result. Unlike audio recording, it does not lock the speed to x1, and it can run alongside a video recording.</li>
+        <li>Rewinding during a recording is allowed. The music in the file continues from the point you rewound to.</li>
+        <li>Selecting a <code>.vgm</code> or <code>.vgz</code> file in Finder and pressing Space previews it in Quick Look. Click the Play button to listen.</li>
+    </ul>
+
     <h3>Save Location</h3>
     <p>With <strong>Ask save location every time</strong> enabled, a folder-picker appears when recording starts. Otherwise recordings are written into the folder chosen via <strong>Choose...</strong> (default: <code>~/Music</code>).</p>
 
     <h3>Notes</h3>
     <ul>
-        <li>Audio and video recording are mutually exclusive — one disables the other in the menu while running.</li>
-        <li>While recording, the emulation speed is locked to <strong>x1 (real time)</strong>. Speed changes from the Control menu and turbo (Tab / middle mouse button) are disabled, and the Start Audio Recording menu item is itself disabled until you set the emulation speed back to x1. (Faster emulation speeds desynchronise the sampled output against wall-clock and shift its pitch.)</li>
+        <li>Audio and video recording are mutually exclusive — one disables the other in the menu while running. VGM recording is the exception.</li>
+        <li>While recording audio (not VGM), the emulation speed is locked to <strong>x1 (real time)</strong>. Speed changes from the Control menu and turbo (&#8679;Tab / middle mouse button) are disabled, and the Start Audio Recording menu item is itself disabled until you set the emulation speed back to x1. (Faster emulation speeds desynchronise the sampled output against wall-clock and shift its pitch.)</li>
         <li>Quitting normally (<kbd>&#8984;Q</kbd> or via the menu) during a recording flushes the file automatically. If the app is force-quit or crashes, AAC (<code>.m4a</code>) files may be left without their trailing index atom and cannot be played back.</li>
     </ul>
 

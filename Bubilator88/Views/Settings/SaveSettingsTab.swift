@@ -91,6 +91,20 @@ struct SaveSettingsTab: View {
         }
       }
 
+      Section("Instant Replay") {
+        Toggle("Keep recent play", isOn: $settings.instantReplayEnabled)
+        Picker("Length", selection: $settings.instantReplayDurationSeconds) {
+          ForEach(InstantReplayRecorder.durationChoices, id: \.self) { seconds in
+            Text("\(seconds) seconds").tag(seconds)
+          }
+        }
+        .pickerStyle(.menu)
+        .disabled(!settings.instantReplayEnabled)
+
+        Text("Save Replay (⌥⌘S) saves the last moments of play as an H.264 video in the video recording folder.")
+          .settingsDescriptionStyle()
+      }
+
       Section("Script Recording") {
         Toggle("Ask save location every time", isOn: $settings.scriptRecordingAskEveryTime)
         SaveDirectoryPicker(

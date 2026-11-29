@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="AppleTitle" content="Display">
-    <meta name="description" content="Window scaling, Video Filter, translation overlay, screenshots, and video recording">
-    <meta name="keywords" content="display, window, scale, Video Filter, scanline, xBRZ, CRT, fullscreen, AI Upscale, translation, screenshot, video recording, ProRes, H.264, MP4, MOV">
+    <meta name="description" content="Window scaling, Video Filter, translation overlay, screenshots, video recording, and Instant Replay">
+    <meta name="keywords" content="display, window, scale, Video Filter, scanline, xBRZ, CRT, fullscreen, AI Upscale, translation, screenshot, video recording, ProRes, H.264, MP4, MOV, instant replay, replay, highlight, clip">
     <meta name="robots" content="index">
     <title>Display</title>
     <link rel="stylesheet" href="../../shrd/helpstyle.css">
@@ -98,9 +98,19 @@
 
     <h3>Notes</h3>
     <ul>
-        <li>Audio recording and video recording are mutually exclusive — while one is active, the other's menu item is disabled.</li>
-        <li>Emulation speed is locked to <strong>1× (real-time)</strong> while recording. The Emulation Speed picker and turbo (Tab / middle mouse button) are disabled during a session, and the start button is disabled until emulation speed is set to x1.</li>
+        <li>Audio recording and video recording are mutually exclusive — while one is active, the other's menu item is disabled. VGM recording can run alongside a video recording.</li>
+        <li>Emulation speed is locked to <strong>1× (real-time)</strong> while recording. The Emulation Speed picker and turbo (&#8679;Tab / middle mouse button) are disabled during a session, and the start button is disabled until emulation speed is set to x1.</li>
         <li>Quitting the app normally (<kbd>&#8984;Q</kbd> or the menu) flushes the file. Force-quits or crashes may leave the file's trailing index unwritten and the recording unplayable.</li>
+    </ul>
+
+    <h2>Instant Replay</h2>
+    <p>Instant Replay keeps the last moments of play, so you can save a good moment after it happens. Turn it on with <strong>Settings &gt; Save &gt; Instant Replay &gt; Keep recent play</strong> (off by default), and choose <strong>30 seconds</strong> or <strong>60 seconds</strong> in <strong>Length</strong>.</p>
+    <p>Use <strong>Control &gt; Save Replay</strong> (<kbd>&#8997;&#8984;S</kbd>) to save the last 30 or 60 seconds of screen and audio as an H.264 video (<code>.mp4</code>). The file goes into the video recording folder, with a name such as <code>Ys-replay-2026-04-24-123456.mp4</code>. A message shows the file name when the save finishes.</p>
+    <ul>
+        <li>Only play at x1 is kept. Fast-forwarded and rewound parts are left out, and the clip cuts straight across them.</li>
+        <li>It does not lock the emulation speed, and it can run alongside a video or audio recording.</li>
+        <li>Saved clips may be up to about one second longer than the chosen length.</li>
+        <li>Right after you turn it on, or before 30 or 60 seconds of play, the clip holds only what has been kept so far.</li>
     </ul>
 
     <p><a href="../index.html">Back to Bubilator88 Help</a></p>

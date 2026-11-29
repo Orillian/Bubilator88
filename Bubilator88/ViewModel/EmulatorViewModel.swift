@@ -952,6 +952,10 @@ final class EmulatorViewModel {
   /// Screen + audio video recorder (mutually exclusive with audioRecorder).
   let videoRecorder = VideoRecorder()
 
+  /// Always-on buffer of the last few seconds, saved on demand. Runs
+  /// alongside every other recorder and never locks the speed.
+  let instantReplayRecorder = InstantReplayRecorder()
+
   /// FDD access sound effects
   let fddSound = FDDSound()
 
@@ -1044,6 +1048,8 @@ final class EmulatorViewModel {
     audio.pc88 = pc88
     audio.recorder = audioRecorder
     audio.videoRecorder = videoRecorder
+    audio.instantReplayRecorder = instantReplayRecorder
+    installInstantReplayFailureHandler()
 
     // FDD sounds, played as the drive mechanism events happen.
     pc88.onFDDEvent = { [weak self] drive, event in

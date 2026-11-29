@@ -8,7 +8,7 @@ extension EmulatorViewModel {
   /// True while a video recording session is active.
   var isVideoRecording: Bool { videoRecorder.isRecording }
 
-  private var defaultVideoDirectory: URL {
+  var defaultVideoDirectory: URL {
     if let custom = Settings.shared.videoRecordingDirectory {
       return URL(filePath: custom, directoryHint: .isDirectory)
     }
@@ -16,7 +16,7 @@ extension EmulatorViewModel {
       ?? FileManager.default.homeDirectoryForCurrentUser.appending(component: "Movies")
   }
 
-  private var videoRecordingBaseName: String {
+  var videoRecordingBaseName: String {
     if let fileName = drive0FileName, !fileName.isEmpty {
       return (fileName as NSString).deletingPathExtension
     }
