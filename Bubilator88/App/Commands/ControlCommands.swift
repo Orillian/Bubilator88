@@ -169,6 +169,7 @@ struct ControlCommands: Commands {
         } label: {
           Label("Save State...", systemImage: "tray.and.arrow.down")
         }
+        .keyboardShortcut("s", modifiers: [.command, .shift])
 
         Button {
           viewModel.saveStateSheetMode = .load
@@ -176,6 +177,7 @@ struct ControlCommands: Commands {
         } label: {
           Label("Load State...", systemImage: "tray.and.arrow.up")
         }
+        .keyboardShortcut("l", modifiers: [.command, .shift])
 
         Divider()
 
