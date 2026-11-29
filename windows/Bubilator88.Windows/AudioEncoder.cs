@@ -15,7 +15,8 @@ namespace Bubilator88.Windows;
 /// the emulation thread's audio drain as cheap as a WAV recording.
 ///
 /// <para>The WAV is recorded in the save folder and the encoded file is
-/// written beside it under the same name. Success deletes the WAV; any
+/// written beside it under the same name (as <c>.part</c> until complete).
+/// Success deletes the WAV; any
 /// failure — a missing encoder (Windows N editions, Windows Server), a
 /// cancelled encode, a name already taken — simply leaves it there.</para>
 /// </summary>
@@ -39,14 +40,20 @@ internal static class AudioEncoder
         CancellationToken cancellation = default)
     {
         string output = Path.ChangeExtension(wavPath, RecordingFiles.Extension(format));
+        // Encoded under a .part name and renamed only once complete, so an
+        // encode cut short (the app closing mid-encode) never leaves a
+        // truncated file under the real name.
+        string partial = output + ".part";
         try
         {
-            await EncodeAsync(wavPath, output, format, cancellation).ConfigureAwait(false);
+            await EncodeAsync(wavPath, partial, format, cancellation).ConfigureAwait(false);
+            File.Move(partial, output);
             TryDelete(wavPath);
             return new Outcome(output, null);
         }
         catch (Exception ex)
         {
+            TryDelete(partial);
             return new Outcome(wavPath, ex.Message);
         }
     }
