@@ -1117,7 +1117,7 @@ public sealed partial class MainWindow : Window
         public string ScreenshotFormat { get; set; } = "png";   // png/jpeg/heic
         public bool ScreenshotAutoSave { get; set; } = true;    // matches macOS default (on)
         public string? ScreenshotDirectory { get; set; }        // null = default (~/Pictures)
-        public string RecordingFormat { get; set; } = "vgz";    // vgm/vgz
+        public string RecordingFormat { get; set; } = "wav";    // wav/vgm/vgz; matches macOS default
         public bool RecordingAutoSave { get; set; } = true;     // matches macOS default (on)
         public string? RecordingDirectory { get; set; }         // null = default (~/Music)
         public bool FullscreenIntegerScaling { get; set; }       // legacy; read once for migration
@@ -1179,7 +1179,7 @@ public sealed partial class MainWindow : Window
             _screenshotFormat = NormalizeScreenshotFormat(s.ScreenshotFormat);
             _screenshotAutoSave = s.ScreenshotAutoSave;
             _screenshotDirectory = s.ScreenshotDirectory;
-            _recordingFormat = VgmRecorder.NormalizeFormat(s.RecordingFormat);
+            _recordingFormat = RecordingFiles.NormalizeFormat(s.RecordingFormat);
             _recordingAutoSave = s.RecordingAutoSave;
             _recordingDirectory = s.RecordingDirectory;
             _fullscreenScaling = s.FullscreenScalingMode switch
@@ -2041,8 +2041,10 @@ public sealed partial class MainWindow : Window
         _aiDownloadCancellation?.Cancel();
         _aiDownloadPanel = null;
         CompositionTarget.Rendering -= OnRendering;
-        // Write an unfinished VGM recording before the host goes away.
-        StopVgmRecording(interactive: false);
+        // Finish an unfinished recording before the host goes away.
+        _windowClosed = true;
+        StopRecording(interactive: false);
+        WaitForEncodes();
         // Stop the emulation thread before anything it touches is disposed.
         _loop?.Dispose();
         _loop = null;

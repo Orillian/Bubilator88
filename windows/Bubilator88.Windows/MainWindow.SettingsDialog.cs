@@ -18,8 +18,8 @@ namespace Bubilator88.Windows;
 /// the Emulator menu instead.
 ///
 /// <para>The macOS window has several settings tabs. Most of those settings drive features the Windows native
-/// host doesn't implement yet (immersive audio, translation, audio and video
-/// recording, …), so this dialog mirrors the tab layout but surfaces only the preferences
+/// host doesn't implement yet (immersive audio, translation, video recording,
+/// …), so this dialog mirrors the tab layout but surfaces only the preferences
 /// that have a working Windows backend — Controller included, backed by
 /// Windows.Gaming.Input.Gamepad (see GameController/GameControllerManager.cs).
 /// Each control applies live and persists to settings.json immediately,
@@ -152,11 +152,31 @@ public sealed partial class MainWindow
             "Image format used when saving screenshots. When save location isn't " +
             "asked every time, screenshots are written straight to the folder below."));
 
-        // Windows records only the sound chip log; macOS offers audio formats here too.
+        // macOS also offers Apple Lossless and an 8-channel Separated mode;
+        // Windows writes the stereo mix only, and adds FLAC and MP3.
+        static string RecordingCaption(string format) => format switch
+        {
+            RecordingFiles.FormatVgm or RecordingFiles.FormatVgz =>
+                "Saves the sound chip's performance for VGM players, without the beeper.",
+            RecordingFiles.FormatFlac =>
+                "Records the final 2-channel mix losslessly, at about half the size of WAV.",
+            RecordingFiles.FormatAac or RecordingFiles.FormatMp3 =>
+                "Records the final 2-channel mix as a small, lossy file. It is encoded when recording stops.",
+            _ => "Records the final 2-channel mix that plays in any media player.",
+        };
+        var recordingCaption = Caption(RecordingCaption(_recordingFormat));
         var recordingFormatCombo = LabeledCombo("Format",
-            new[] { ("VGM", VgmRecorder.FormatVgm), ("VGZ (compressed VGM)", VgmRecorder.FormatVgz) },
+            new[] { ("WAV", RecordingFiles.FormatWav), ("FLAC", RecordingFiles.FormatFlac),
+                    ("AAC (.m4a)", RecordingFiles.FormatAac), ("MP3", RecordingFiles.FormatMp3),
+                    ("VGM", RecordingFiles.FormatVgm), ("VGZ (compressed VGM)", RecordingFiles.FormatVgz) },
             _recordingFormat,
-            tag => { _recordingFormat = tag; SaveSettings(); });
+            tag =>
+            {
+                _recordingFormat = tag;
+                recordingCaption.Text = RecordingCaption(tag);
+                UpdateRecordingUi();
+                SaveSettings();
+            });
 
         var recordingAskToggle = Toggle("Ask save location every time", !_recordingAutoSave, askEveryTime =>
         {
@@ -168,9 +188,8 @@ public sealed partial class MainWindow
         var recordingDirRow = DirectoryRow(_recordingDirectory ?? "~\\Music", PickerLocationId.MusicLibrary,
             path => { _recordingDirectory = path; SaveSettings(); });
 
-        panel.Children.Add(Section("Recording",
-            new FrameworkElement[] { recordingFormatCombo, recordingAskToggle, recordingDirRow },
-            "Saves the sound chip's performance for VGM players, without the beeper. " +
+        panel.Children.Add(Section("Audio Recording",
+            new FrameworkElement[] { recordingFormatCombo, recordingAskToggle, recordingDirRow, recordingCaption },
             "When save location isn't asked every time, recordings are written straight to the folder below."));
 
         var monitorCombo = LabeledCombo("Monitor",

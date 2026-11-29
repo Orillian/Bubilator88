@@ -320,6 +320,12 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
     }
 
     /// <summary>
+    /// Receives a copy of every drained sample while set — the mix as played,
+    /// before the sink's volume. Set and cleared from the UI thread.
+    /// </summary>
+    public WavRecorder? AudioRecorder { get; set; }
+
+    /// <summary>
     /// Drain available audio into <paramref name="sink"/>. Returns pairs drained.
     /// </summary>
     public int DrainAudio(XAudioSink sink)
@@ -335,6 +341,7 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
         if (pairs > 0)
         {
             sink.Submit(_audio, pairs * 2);
+            AudioRecorder?.Write(_audio.AsSpan(0, pairs * 2));
 
             float peak = 0f;
             int n = pairs * 2;
