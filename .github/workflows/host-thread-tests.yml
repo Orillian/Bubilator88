@@ -34,25 +34,20 @@ env:
 
 jobs:
   thread-sanitizer:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 40
 
     steps:
       # docs/develop は private submodule なので取得しない (既定で fetch されない)。
       - uses: actions/checkout@v7
 
-      - name: Select latest Xcode 26
-        run: |
-          XCODE_PATH=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          if [ -z "$XCODE_PATH" ]; then
-            XCODE_PATH=/Applications/Xcode.app
-          fi
-          echo "Using: $XCODE_PATH"
-          sudo xcode-select -s "$XCODE_PATH"
-          xcodebuild -version
+      - name: Set up Xcode 27.2
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "27.2"
 
       - name: Install Metal Toolchain
-        # Xcode 26 は Metal コンパイラをオンデマンド配布しており、
+        # Xcode 26 以降は Metal コンパイラをオンデマンド配布しており、
         # ランナーイメージには既定で入っていない。
         run: sudo xcodebuild -downloadComponent MetalToolchain
 
