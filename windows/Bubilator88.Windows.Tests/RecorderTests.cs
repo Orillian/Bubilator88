@@ -29,32 +29,6 @@ public sealed class RecorderTests : IDisposable
         Assert.Equal("Game-2.vgz", Path.GetFileName(RecordingFiles.UnusedPath(_directory, "Game", "vgz")));
     }
 
-    [Fact]
-    public void ReservedNamesCountAsTaken()
-    {
-        Directory.CreateDirectory(_directory);
-        var reserved = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { Path.Combine(_directory, "Game.m4a") };
-        Assert.Equal("Game-1.m4a", Path.GetFileName(RecordingFiles.UnusedPath(_directory, "Game", "m4a", reserved)));
-        Assert.Equal("Game-2026-11-29-090507-1.m4a", Path.GetFileName(RecordingFiles.NewPath(
-            _directory, "Game", Stamp, "m4a",
-            new System.Collections.Generic.HashSet<string> { Path.Combine(_directory, "Game-2026-11-29-090507.m4a") })));
-    }
-
-    [Fact]
-    public async System.Threading.Tasks.Task AnUnreachableSaveFolderLeavesTheWavInPlace()
-    {
-        string wav = ToneWav();
-        // A file where the folder should be: neither the encode nor the move can go there.
-        Directory.CreateDirectory(_directory);
-        string blocker = Path.Combine(_directory, "blocked");
-        File.WriteAllBytes(blocker, Array.Empty<byte>());
-        var outcome = await AudioEncoder.FinishAsync(wav, Path.Combine(blocker, "Game.mp3"), "mp3");
-        Assert.True(outcome.InTempFolder);
-        Assert.Equal(wav, outcome.Path);
-        Assert.True(File.Exists(wav));
-    }
-
     [Theory]
     [InlineData("  Game  ", "Game")]
     [InlineData("a/b\\c:d*e?f\"g<h>i|j", "a_b_c_d_e_f_g_h_i_j")]
@@ -183,84 +157,6 @@ public sealed class RecorderTests : IDisposable
         Assert.Equal(44, new FileInfo(path).Length);
     }
 
-    // MARK: - Encoded formats
-
-    /// <summary>A second of a 440 Hz tone recorded through <see cref="WavRecorder"/>.</summary>
-    private string ToneWav()
-    {
-        var recorder = new WavRecorder();
-        string path = Path.Combine(_directory, "tmp", "tone.wav");
-        recorder.StartFile(path);
-        var samples = new float[WavRecorder.SampleRate * 2];
-        for (int i = 0; i < samples.Length; i++)
-            samples[i] = 0.5f * MathF.Sin(2 * MathF.PI * 440 * (i / 2) / WavRecorder.SampleRate);
-        recorder.Write(samples);
-        return recorder.Finish()!;
-    }
-
-    [Theory]
-    [InlineData("flac", "flac")]
-    [InlineData("aac", "m4a")]
-    [InlineData("mp3", "mp3")]
-    public async System.Threading.Tasks.Task EncodesWithTheWindowsEncoders(string format, string extension)
-    {
-        string wav = ToneWav();
-        string output = Path.Combine(_directory, "Game." + extension);
-        var outcome = await AudioEncoder.FinishAsync(wav, output, format);
-        // Windows N and Server images can lack the encoders; the WAV then stands in.
-        if (outcome.EncodeError is not null)
-        {
-            Assert.Equal(Path.Combine(_directory, "Game.wav"), outcome.Path);
-            Assert.False(File.Exists(output));
-            return;
-        }
-        Assert.Equal(output, outcome.Path);
-        Assert.False(File.Exists(wav));
-        byte[] f = File.ReadAllBytes(output);
-        Assert.True(f.Length > 1000);
-        switch (format)
-        {
-            case "flac": Assert.Equal("fLaC"u8.ToArray(), f[..4]); break;
-            case "aac": Assert.Equal("ftyp"u8.ToArray(), f[4..8]); break;
-            case "mp3": Assert.True(f[..3].AsSpan().SequenceEqual("ID3"u8) || (f[0] == 0xFF && (f[1] & 0xE0) == 0xE0)); break;
-        }
-    }
-
-    [Fact]
-    public async System.Threading.Tasks.Task AFailedEncodeKeepsTheWav()
-    {
-        string wav = ToneWav();
-        Directory.CreateDirectory(_directory);
-        File.WriteAllBytes(Path.Combine(_directory, "Game.wav"), Array.Empty<byte>());
-        var outcome = await AudioEncoder.FinishAsync(wav, Path.Combine(_directory, "Game.flac"), "opus");
-        Assert.NotNull(outcome.EncodeError);
-        Assert.Equal(Path.Combine(_directory, "Game-1.wav"), outcome.Path);
-        Assert.Equal(44 + WavRecorder.SampleRate * 4, new FileInfo(outcome.Path).Length);
-        Assert.False(File.Exists(wav));
-    }
-
-    [Fact]
-    public async System.Threading.Tasks.Task ACancelledEncodeKeepsTheWav()
-    {
-        string wav = ToneWav();
-        string output = Path.Combine(_directory, "Game.flac");
-        var outcome = await AudioEncoder.FinishAsync(wav, output, "flac",
-            new System.Threading.CancellationToken(canceled: true));
-        Assert.NotNull(outcome.EncodeError);
-        Assert.Equal(Path.Combine(_directory, "Game.wav"), outcome.Path);
-        Assert.False(File.Exists(output));
-        Assert.False(File.Exists(wav));
-    }
-
-    [Fact]
-    public void KeepAsWavNumbersATakenName()
-    {
-        string wav = ToneWav();
-        Directory.CreateDirectory(_directory);
-        File.WriteAllBytes(Path.Combine(_directory, "Game.wav"), Array.Empty<byte>());
-        Assert.Equal(Path.Combine(_directory, "Game-1.wav"),
-            AudioEncoder.KeepAsWav(wav, Path.Combine(_directory, "Game.mp3")));
-    }
 
     [Fact]
     public void ManyWritesAllReachTheFileInOrder()
@@ -277,6 +173,95 @@ public sealed class RecorderTests : IDisposable
         for (int i = 0; i < 2000; i += 397)
             Assert.Equal((short)MathF.Round(i / 4000f * 32767),
                 BinaryPrimitives.ReadInt16LittleEndian(f.AsSpan(44 + i * 4)));
+    }
+
+    [Fact]
+    public void AWriteLargerThanAChunkIsKeptWhole()
+    {
+        var recorder = new WavRecorder();
+        recorder.Start(_directory, "Game", Stamp);
+        recorder.Write(new[] { 0.25f, -0.25f });
+        var big = new float[100_000 * 2];               // 400 KB, over the 256 KB chunk
+        for (int i = 0; i < big.Length; i++) big[i] = (i % 7) / 10f;
+        recorder.Write(big);
+        recorder.Write(new[] { -0.5f, 0.5f });
+        string path = recorder.Finish()!;
+        Assert.Null(recorder.LastError);
+        byte[] f = File.ReadAllBytes(path);
+        int pairs = 1 + 100_000 + 1;
+        Assert.Equal(44 + pairs * 4, f.Length);
+        short Sample(int i) => BinaryPrimitives.ReadInt16LittleEndian(f.AsSpan(44 + i * 2));
+        Assert.Equal((short)MathF.Round(0.25f * 32767), Sample(0));
+        Assert.Equal((short)MathF.Round(0.6f * 32767), Sample(2 + 6));
+        Assert.Equal((short)MathF.Round(0.5f * 32767), Sample(pairs * 2 - 1));
+    }
+
+    // MARK: - Encoded formats
+
+    /// <summary>A second of a 440 Hz tone recorded through <see cref="WavRecorder"/>
+    /// as <c>Game-….wav</c>, as a FLAC / AAC / MP3 session records it.</summary>
+    private string ToneWav()
+    {
+        var recorder = new WavRecorder();
+        recorder.Start(_directory, "Game", Stamp);
+        var samples = new float[WavRecorder.SampleRate * 2];
+        for (int i = 0; i < samples.Length; i++)
+            samples[i] = 0.5f * MathF.Sin(2 * MathF.PI * 440 * (i / 2) / WavRecorder.SampleRate);
+        recorder.Write(samples);
+        return recorder.Finish()!;
+    }
+
+    [Theory]
+    [InlineData("flac", "flac")]
+    [InlineData("aac", "m4a")]
+    [InlineData("mp3", "mp3")]
+    public async System.Threading.Tasks.Task EncodesBesideTheWavAndDeletesIt(string format, string extension)
+    {
+        string wav = ToneWav();
+        string output = Path.ChangeExtension(wav, extension);
+        var outcome = await AudioEncoder.FinishAsync(wav, format);
+        // Windows N and Server images can lack the encoders; the WAV then stays.
+        if (outcome.EncodeError is not null)
+        {
+            Assert.Equal(wav, outcome.Path);
+            Assert.True(File.Exists(wav));
+            Assert.False(File.Exists(output));
+            return;
+        }
+        Assert.Equal(output, outcome.Path);
+        Assert.False(File.Exists(wav));
+        byte[] f = File.ReadAllBytes(output);
+        Assert.True(f.Length > 1000);
+        switch (format)
+        {
+            case "flac": Assert.Equal("fLaC"u8.ToArray(), f[..4]); break;
+            case "aac": Assert.Equal("ftyp"u8.ToArray(), f[4..8]); break;
+            case "mp3": Assert.True(f[..3].AsSpan().SequenceEqual("ID3"u8) || (f[0] == 0xFF && (f[1] & 0xE0) == 0xE0)); break;
+        }
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task ACancelledEncodeKeepsTheWav()
+    {
+        string wav = ToneWav();
+        var outcome = await AudioEncoder.FinishAsync(wav, "flac", new System.Threading.CancellationToken(canceled: true));
+        Assert.NotNull(outcome.EncodeError);
+        Assert.Equal(wav, outcome.Path);
+        Assert.Equal(44 + WavRecorder.SampleRate * 4, new FileInfo(wav).Length);
+        Assert.False(File.Exists(Path.ChangeExtension(wav, "flac")));
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task ATakenOutputNameKeepsTheWav()
+    {
+        string wav = ToneWav();
+        string taken = Path.ChangeExtension(wav, "mp3");
+        File.WriteAllBytes(taken, new byte[] { 1, 2, 3 });
+        var outcome = await AudioEncoder.FinishAsync(wav, "mp3");
+        Assert.NotNull(outcome.EncodeError);
+        Assert.Equal(wav, outcome.Path);
+        Assert.True(File.Exists(wav));
+        Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(taken));
     }
 
     [Fact]

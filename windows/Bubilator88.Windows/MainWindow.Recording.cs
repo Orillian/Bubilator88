@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Windows.Storage;
 using Windows.Storage.Pickers;
@@ -15,6 +18,11 @@ namespace Bubilator88.Windows;
 /// <para>Both follow emulated time, so neither needs the x1 speed lock macOS
 /// applies to audio: they keep going across pauses, fast-forward, resets and
 /// state loads. Audio can be up to 0.5% off speed (see <see cref="WavRecorder"/>).</para>
+///
+/// <para>FLAC / AAC / MP3 sessions record a WAV in the save folder and encode
+/// it when they stop (<see cref="AudioEncoder"/>). Whenever that does not
+/// happen — the encode fails, the WAV stops early, the window closes — the
+/// WAV is what the user keeps.</para>
 /// </summary>
 public sealed partial class MainWindow
 {
@@ -22,22 +30,19 @@ public sealed partial class MainWindow
     private readonly WavRecorder _wavRecorder = new();
     private bool _startingRecording;
 
-    /// <summary>For a FLAC / AAC / MP3 session: the format and the file the
-    /// intermediate WAV is encoded to when it stops. Null for a WAV session.</summary>
-    private (string Format, string OutputPath)? _pendingEncode;
+    /// <summary>The format a running WAV session is encoded to when it stops,
+    /// or null for a plain WAV session.</summary>
+    private string? _encodeFormat;
 
-    /// <summary>Output paths of encoded sessions whose file is not written yet,
-    /// so a session started meanwhile — in the same second — names another.</summary>
-    private readonly System.Collections.Generic.HashSet<string> _reservedOutputs = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Encodes still running; the window waits for them when it closes.</summary>
-    private readonly System.Collections.Generic.List<System.Threading.Tasks.Task> _encodes = new();
+    /// <summary>Encodes still running, and what cancels them when the window closes.</summary>
+    private readonly List<Task> _encodes = new();
+    private readonly CancellationTokenSource _encodeCancellation = new();
 
     /// <summary>Set once <c>OnClosed</c> runs, so an encode that finishes
     /// afterwards neither toasts nor opens Explorer.</summary>
     private bool _windowClosed;
 
-    private string _recordingFormat = RecordingFiles.FormatWav; // wav/vgm/vgz
+    private string _recordingFormat = RecordingFiles.FormatWav; // wav/flac/aac/mp3/vgm/vgz
     private bool _recordingAutoSave = true;                     // matches macOS Settings.recordingAutoSave default
     private string? _recordingDirectory;                        // null = default (~/Music)
 
@@ -87,25 +92,13 @@ public sealed partial class MainWindow
                     _host.StartVgm();
                     path = _vgmRecorder.OutputPath;
                 }
-                else if (RecordingFiles.IsEncoded(format))
-                {
-                    // Record a WAV in the temp folder; it is encoded into the
-                    // named file when the session stops.
-                    path = RecordingFiles.NewPath(directory, diskName, DateTime.Now, RecordingFiles.Extension(format),
-                        _reservedOutputs);
-                    string wav = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Bubilator88",
-                        $"recording-{Guid.NewGuid():N}.wav");
-                    _wavRecorder.StartFile(wav);
-                    _pendingEncode = (format, path);
-                    _reservedOutputs.Add(path);
-                    _host.AudioRecorder = _wavRecorder;
-                }
                 else
                 {
                     _wavRecorder.Start(directory, diskName, DateTime.Now);
-                    _pendingEncode = null;
+                    _encodeFormat = RecordingFiles.IsEncoded(format) ? format : null;
                     _host.AudioRecorder = _wavRecorder;
-                    path = _wavRecorder.OutputPath;
+                    path = _encodeFormat is null ? _wavRecorder.OutputPath
+                        : System.IO.Path.ChangeExtension(_wavRecorder.OutputPath, RecordingFiles.Extension(format));
                 }
             }
             catch (Exception ex)
@@ -113,8 +106,7 @@ public sealed partial class MainWindow
                 // Undo a half-made start (StartVgm can fail after the recorder
                 // has started), so the UI does not show a session that isn't running.
                 _host.AudioRecorder = null;
-                if (_pendingEncode is { } pending) _reservedOutputs.Remove(pending.OutputPath);
-                _pendingEncode = null;
+                _encodeFormat = null;
                 _vgmRecorder.Finish(null);
                 if (_wavRecorder.Finish() is { } partial) TryDeleteFile(partial);
                 UpdateRecordingUi();
@@ -128,21 +120,20 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Stop the session and finish its file. When the window closes
-    /// <paramref name="interactive"/> is false: nothing is shown, and a FLAC /
-    /// AAC / MP3 session is kept as a WAV rather than encoded, so closing never
-    /// waits on an encode.</summary>
+    /// <paramref name="interactive"/> is false: nothing is shown, and an
+    /// encoded session keeps its WAV rather than being encoded.</summary>
     private void StopRecording(bool interactive)
     {
         if (!IsRecording || _host is null) return;
         string? written;
         string? writeError = null;
-        var encode = _pendingEncode;
-        _pendingEncode = null;
+        string? encodeFormat = _encodeFormat;
+        _encodeFormat = null;
         try
         {
             if (_vgmRecorder.IsRecording)
             {
-                encode = null;
+                encodeFormat = null;
                 written = _vgmRecorder.Finish(_host.StopVgm(_vgmRecorder.GameName));
             }
             else
@@ -150,34 +141,12 @@ public sealed partial class MainWindow
                 // Detach under the host's lock so no drain is mid-write when the file closes.
                 lock (_host.SyncRoot) _host.AudioRecorder = null;
                 written = _wavRecorder.Finish();
-                // A write error (a full disk) leaves a shorter but valid WAV:
-                // keep it, and say it stops early.
                 writeError = _wavRecorder.LastError?.Message;
             }
         }
         catch (Exception ex)
         {
-            if (encode is { } failed) _reservedOutputs.Remove(failed.OutputPath);
             if (interactive) { UpdateRecordingUi(); ShowToast($"Recording failed: {ex.Message}"); }
-            return;
-        }
-        if (written is null && encode is { } unwritten) _reservedOutputs.Remove(unwritten.OutputPath);
-        if (written is not null && encode is { } e)
-        {
-            if (!interactive)
-            {
-                try { AudioEncoder.KeepAsWav(written, e.OutputPath); }
-                catch { /* the WAV stays in the temp folder */ }
-                _reservedOutputs.Remove(e.OutputPath);
-                return;
-            }
-            // On the thread pool, so no part of the encode runs on the UI thread.
-            string wav = written;
-            var task = System.Threading.Tasks.Task.Run(
-                () => AudioEncoder.FinishAsync(wav, e.OutputPath, e.Format, _encodeCancellation.Token));
-            UpdateRecordingUi();
-            ShowToast($"Saving {System.IO.Path.GetFileName(e.OutputPath)}…");
-            TrackEncode(task, e.OutputPath, writeError);
             return;
         }
         if (!interactive) return;
@@ -185,56 +154,37 @@ public sealed partial class MainWindow
         // No log means the core's session was gone and no file was written;
         // saying "stopped" would imply the file named at start exists.
         if (written is null) { ShowToast("Recording failed"); return; }
+        // A WAV that stopped early (or may be incomplete) is kept as it is.
+        if (encodeFormat is not null && writeError is null)
+        {
+            string wav = written;
+            var task = Task.Run(() => AudioEncoder.FinishAsync(wav, encodeFormat, _encodeCancellation.Token));
+            ShowToast("Saving recording…");
+            TrackEncode(task);
+            return;
+        }
         RevealInExplorer(written);
         ShowToast(writeError is null ? "Recording stopped" : $"Recording stopped early: {writeError}");
     }
 
-    private async void TrackEncode(System.Threading.Tasks.Task<AudioEncoder.Outcome> task,
-        string outputPath, string? writeError)
+    private async void TrackEncode(Task<AudioEncoder.Outcome> task)
     {
         _encodes.Add(task);
-        try
-        {
-            AudioEncoder.Outcome outcome;
-            try { outcome = await task; }
-            catch (Exception ex)
-            {
-                // FinishAsync reports its failures in the outcome; this is unexpected.
-                if (!_windowClosed) ShowToast($"Recording failed: {ex.Message}");
-                return;
-            }
-            // The window closed while this ran (OnClosed cancelled it and kept
-            // the WAV): there is nothing left to show the result on.
-            if (_windowClosed) return;
-            // Revealed even when it is the intermediate WAV in the temp folder,
-            // so the user can still find a recording the save folder refused.
-            RevealInExplorer(outcome.Path);
-            ShowToast(outcome.InTempFolder
-                    ? $"Couldn't save to the recording folder ({outcome.EncodeError}); the WAV is at {outcome.Path}"
-                : outcome.EncodeError is not null ? $"Encoding failed, saved as WAV: {outcome.EncodeError}"
-                : writeError is not null ? $"Recording saved, but it stops early: {writeError}"
-                : "Recording saved");
-        }
-        finally
-        {
-            _encodes.Remove(task);
-            _reservedOutputs.Remove(outputPath);
-        }
+        AudioEncoder.Outcome outcome = await task; // FinishAsync reports failures in the outcome
+        _encodes.Remove(task);
+        if (_windowClosed) return;
+        RevealInExplorer(outcome.Path);
+        ShowToast(outcome.EncodeError is null ? "Recording saved"
+            : $"Encoding failed, kept the WAV: {outcome.EncodeError}");
     }
 
-    /// <summary>Cancels encodes when the window closes.</summary>
-    private readonly System.Threading.CancellationTokenSource _encodeCancellation = new();
-
-    /// <summary>Cancel encodes still running when the window closes, and wait
-    /// while each keeps its recording as a WAV — quick, unlike finishing the
-    /// encode, so the process does not exit with the WAV in the temp folder.</summary>
+    /// <summary>When the window closes: cancel running encodes (each keeps its
+    /// WAV) and give them a moment to remove their partial output.</summary>
     private void WaitForEncodes()
     {
         _encodeCancellation.Cancel();
-        foreach (var task in _encodes.ToArray())
-        {
-            try { task.GetAwaiter().GetResult(); } catch { /* reported nowhere: the window is gone */ }
-        }
+        try { Task.WaitAll(_encodes.ToArray(), TimeSpan.FromSeconds(3)); }
+        catch { /* reported nowhere: the window is gone */ }
     }
 
     private static void TryDeleteFile(string path)

@@ -1117,7 +1117,7 @@ public sealed partial class MainWindow : Window
         public string ScreenshotFormat { get; set; } = "png";   // png/jpeg/heic
         public bool ScreenshotAutoSave { get; set; } = true;    // matches macOS default (on)
         public string? ScreenshotDirectory { get; set; }        // null = default (~/Pictures)
-        public string RecordingFormat { get; set; } = "wav";    // wav/vgm/vgz; matches macOS default
+        public string RecordingFormat { get; set; } = "wav";    // wav/flac/aac/mp3/vgm/vgz; matches macOS default
         public bool RecordingAutoSave { get; set; } = true;     // matches macOS default (on)
         public string? RecordingDirectory { get; set; }         // null = default (~/Music)
         public bool FullscreenIntegerScaling { get; set; }       // legacy; read once for migration
