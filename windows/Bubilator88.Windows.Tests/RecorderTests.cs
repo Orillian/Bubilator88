@@ -29,6 +29,32 @@ public sealed class RecorderTests : IDisposable
         Assert.Equal("Game-2.vgz", Path.GetFileName(RecordingFiles.UnusedPath(_directory, "Game", "vgz")));
     }
 
+    [Fact]
+    public void ReservedNamesCountAsTaken()
+    {
+        Directory.CreateDirectory(_directory);
+        var reserved = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { Path.Combine(_directory, "Game.m4a") };
+        Assert.Equal("Game-1.m4a", Path.GetFileName(RecordingFiles.UnusedPath(_directory, "Game", "m4a", reserved)));
+        Assert.Equal("Game-2026-11-29-090507-1.m4a", Path.GetFileName(RecordingFiles.NewPath(
+            _directory, "Game", Stamp, "m4a",
+            new System.Collections.Generic.HashSet<string> { Path.Combine(_directory, "Game-2026-11-29-090507.m4a") })));
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task AnUnreachableSaveFolderLeavesTheWavInPlace()
+    {
+        string wav = ToneWav();
+        // A file where the folder should be: neither the encode nor the move can go there.
+        Directory.CreateDirectory(_directory);
+        string blocker = Path.Combine(_directory, "blocked");
+        File.WriteAllBytes(blocker, Array.Empty<byte>());
+        var outcome = await AudioEncoder.FinishAsync(wav, Path.Combine(blocker, "Game.mp3"), "mp3");
+        Assert.True(outcome.InTempFolder);
+        Assert.Equal(wav, outcome.Path);
+        Assert.True(File.Exists(wav));
+    }
+
     [Theory]
     [InlineData("  Game  ", "Game")]
     [InlineData("a/b\\c:d*e?f\"g<h>i|j", "a_b_c_d_e_f_g_h_i_j")]

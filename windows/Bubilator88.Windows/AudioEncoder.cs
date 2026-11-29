@@ -29,15 +29,18 @@ internal static class AudioEncoder
     public const uint Mp3BitRate = 320_000;
 
     /// <summary>The result of <see cref="FinishAsync"/>: the file the recording
-    /// ended up in, and why it is a WAV instead when encoding failed.</summary>
-    public readonly record struct Outcome(string Path, string? EncodeError);
+    /// ended up in, and why it is a WAV instead when encoding failed.
+    /// <paramref name="InTempFolder"/> is true when not even the WAV could be
+    /// moved to the save folder (a drive that went away), so
+    /// <paramref name="Path"/> is the intermediate WAV itself.</summary>
+    public readonly record struct Outcome(string Path, string? EncodeError, bool InTempFolder = false);
 
     /// <summary>Encode <paramref name="wavPath"/> to <paramref name="outputPath"/>
     /// and delete the WAV. When encoding fails the WAV is moved beside
     /// <paramref name="outputPath"/> with a <c>.wav</c> extension instead, as
-    /// when <paramref name="cancellation"/> fires. Continuations stay off the
-    /// caller's thread, so a blocking wait on the UI thread (while the window
-    /// closes) does not deadlock.</summary>
+    /// when <paramref name="cancellation"/> fires; when that fails too it stays
+    /// where it is. Continuations stay off the caller's thread, so a blocking
+    /// wait on the UI thread (while the window closes) does not deadlock.</summary>
     public static async Task<Outcome> FinishAsync(string wavPath, string outputPath, string format,
         CancellationToken cancellation = default)
     {
@@ -49,7 +52,8 @@ internal static class AudioEncoder
         }
         catch (Exception ex)
         {
-            return new Outcome(KeepAsWav(wavPath, outputPath), ex.Message);
+            try { return new Outcome(KeepAsWav(wavPath, outputPath), ex.Message); }
+            catch (Exception moveError) { return new Outcome(wavPath, moveError.Message, InTempFolder: true); }
         }
     }
 
@@ -62,8 +66,27 @@ internal static class AudioEncoder
         Directory.CreateDirectory(directory);
         string kept = RecordingFiles.UnusedPath(directory,
             Path.GetFileNameWithoutExtension(outputPath), RecordingFiles.FormatWav);
-        File.Move(wavPath, kept);
+        WhileInUse(() => File.Move(wavPath, kept));
         return kept;
+    }
+
+    /// <summary>Run <paramref name="action"/>, retrying for up to about two
+    /// seconds while the file is in use: a cancelled transcode can hold its
+    /// source and destination open for a moment after it returns.</summary>
+    private static void WhileInUse(Action action)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try { action(); return; }
+            catch (IOException ex) when (attempt < 20 && ex is not FileNotFoundException and not DirectoryNotFoundException)
+            {
+                Thread.Sleep(100);
+            }
+            catch (UnauthorizedAccessException) when (attempt < 20)
+            {
+                Thread.Sleep(100);
+            }
+        }
     }
 
     /// <summary>Encode a 44.1 kHz stereo WAV as <paramref name="format"/>.
@@ -122,6 +145,6 @@ internal static class AudioEncoder
 
     private static void TryDelete(string path)
     {
-        try { File.Delete(path); } catch { /* a leftover file is harmless */ }
+        try { WhileInUse(() => File.Delete(path)); } catch { /* a leftover file is harmless */ }
     }
 }

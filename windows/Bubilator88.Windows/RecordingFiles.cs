@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 
@@ -38,19 +39,23 @@ internal static class RecordingFiles
 
     /// <summary>A free path for a new recording in <paramref name="directory"/>:
     /// <c>name-yyyy-MM-dd-HHmmss.ext</c>, numbered when taken. Creates the directory.</summary>
-    public static string NewPath(string directory, string baseName, DateTime now, string extension)
+    public static string NewPath(string directory, string baseName, DateTime now, string extension,
+        ICollection<string>? reserved = null)
     {
         Directory.CreateDirectory(directory);
         string stem = $"{Sanitize(baseName)}-{now.ToString("yyyy-MM-dd-HHmmss", CultureInfo.InvariantCulture)}";
-        return UnusedPath(directory, stem, extension);
+        return UnusedPath(directory, stem, extension, reserved);
     }
 
     /// <summary><c>stem.ext</c>, or <c>stem-1.ext</c>, <c>stem-2.ext</c>… when it
-    /// is taken: the name only has one-second resolution, so two sessions can share it.</summary>
-    public static string UnusedPath(string directory, string stem, string extension)
+    /// is taken: the name only has one-second resolution, so two sessions can
+    /// share it. A path in <paramref name="reserved"/> counts as taken — an
+    /// earlier session's encoded file that is not written yet.</summary>
+    public static string UnusedPath(string directory, string stem, string extension,
+        ICollection<string>? reserved = null)
     {
         string path = Path.Combine(directory, $"{stem}.{extension}");
-        for (int n = 1; File.Exists(path); n++)
+        for (int n = 1; File.Exists(path) || reserved?.Contains(path) == true; n++)
             path = Path.Combine(directory, $"{stem}-{n}.{extension}");
         return path;
     }
