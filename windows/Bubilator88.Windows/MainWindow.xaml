@@ -111,6 +111,9 @@
                 </MenuFlyoutSubItem>
                 <MenuFlyoutSeparator />
                 <MenuFlyoutItem Text="Save Screenshot…" Click="OnSaveScreenshot" />
+                <!-- Text follows the recording state (MainWindow.Recording.cs). -->
+                <MenuFlyoutItem x:Name="RecordItem" Text="Start VGM Recording" Click="OnToggleRecording"
+                                KeyboardAcceleratorTextOverride="Ctrl+Shift+R" />
                 <MenuFlyoutSeparator />
                 <MenuFlyoutItem Text="Quick Save" Click="OnQuickSave"
                                 KeyboardAcceleratorTextOverride="Ctrl+S" />
@@ -180,6 +183,14 @@
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <!-- Shown only while recording; clicking it stops (macOS record.circle.fill). -->
+                <Button x:Name="RecordingIndicator" Visibility="Collapsed" Click="OnToggleRecording"
+                        IsTabStop="False" Padding="2" MinWidth="0" MinHeight="0"
+                        Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
+                        AutomationProperties.Name="Stop VGM recording"
+                        ToolTipService.ToolTip="Stop VGM recording">
+                    <FontIcon Glyph="&#xE7C8;" FontSize="12" Foreground="Red" />
+                </Button>
                 <Viewbox x:Name="MouseCaptureIcon" Width="14" Height="18" Visibility="Collapsed"
                          AutomationProperties.Name="Mouse captured — press Shift+Esc to release"
                          ToolTipService.ToolTip="Mouse captured — press Shift+Esc to release">

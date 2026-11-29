@@ -17,6 +17,7 @@ namespace Bubilator88.Windows
         public readonly object SyncRoot = new();
         private IntPtr _handle = NativeApi.b88_create();
         public void Dispose() => NativeApi.b88_destroy(_handle);
+        public IntPtr HandleForTests => _handle;
     }
 }
 
@@ -62,6 +63,26 @@ namespace Bubilator88.Windows.Tests
                 NativeApi.b88_set_mouse_enabled(handle, 0);
             }
             finally { NativeApi.b88_destroy(handle); }
+        }
+
+        [NativeMcpFact]
+        public void Vgm_StopReturnsAFileWithTheGameNameOnlyWhileLogging()
+        {
+            using var host = new EmulatorHost();
+            Assert.Null(host.StopVgm("Unused"));
+
+            host.StartVgm();
+            for (int i = 0; i < 3; i++) NativeApi.b88_run_frame(host.HandleForTests);
+            byte[] file = host.StopVgm("ザナドゥ")!;
+            Assert.NotNull(file);
+            Assert.Equal("Vgm "u8.ToArray(), file[..4]);
+            Assert.Equal(file.Length - 4, BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(0x04)));
+            int gd3 = 0x14 + BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(0x14));
+            Assert.Equal("Gd3 "u8.ToArray(), file[gd3..(gd3 + 4)]);
+            Assert.Contains("ザナドゥ", Encoding.Unicode.GetString(file, gd3 + 12, file.Length - gd3 - 12));
+
+            // The session ended with the stop.
+            Assert.Null(host.StopVgm("Unused"));
         }
 
         [NativeMcpFact]

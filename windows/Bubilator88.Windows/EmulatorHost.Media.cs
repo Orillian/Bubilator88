@@ -163,6 +163,33 @@ internal sealed unsafe partial class EmulatorHost : IDiskWriteBackMachine
         return blob;
     }
 
+    /// <summary>Start logging the sound chip's register writes as VGM. Restarts
+    /// a running log.</summary>
+    public void StartVgm()
+    {
+        lock (SyncRoot) NativeApi.b88_vgm_start(_handle);
+    }
+
+    /// <summary>Stop the VGM log and return the uncompressed file, with
+    /// <paramref name="gameName"/> in its GD3 tag. Null when no log was running.</summary>
+    public byte[]? StopVgm(string gameName)
+    {
+        byte[] name = System.Text.Encoding.UTF8.GetBytes(gameName + "\0");
+        lock (SyncRoot)
+        {
+            int len;
+            fixed (byte* p = name) len = NativeApi.b88_vgm_stop(_handle, p);
+            if (len <= 0) return null;
+            var file = new byte[len];
+            fixed (byte* p = file)
+            {
+                int n = NativeApi.b88_vgm_read(_handle, p, len);
+                if (n != len) return null;
+            }
+            return file;
+        }
+    }
+
     /// <summary>Restore machine state from a .b88s blob. Returns false on failure.</summary>
     public bool LoadState(byte[] blob)
     {

@@ -272,6 +272,7 @@ public sealed partial class MainWindow : Window
             }
             SyncVideoFilterMenu();
             ApplyVideoFilter();
+            UpdateRecordingUi();
 
             // Last, once everything the loop touches exists.
             _loop = new EmulationLoop(RunEmulationStep);
@@ -1116,6 +1117,9 @@ public sealed partial class MainWindow : Window
         public string ScreenshotFormat { get; set; } = "png";   // png/jpeg/heic
         public bool ScreenshotAutoSave { get; set; } = true;    // matches macOS default (on)
         public string? ScreenshotDirectory { get; set; }        // null = default (~/Pictures)
+        public string RecordingFormat { get; set; } = "vgz";    // vgm/vgz
+        public bool RecordingAutoSave { get; set; } = true;     // matches macOS default (on)
+        public string? RecordingDirectory { get; set; }         // null = default (~/Music)
         public bool FullscreenIntegerScaling { get; set; }       // legacy; read once for migration
         public string? FullscreenScalingMode { get; set; }       // fit/integer/aspect43; null = legacy file
         public int AudioBufferMs { get; set; } = 100;            // matches macOS default
@@ -1175,6 +1179,9 @@ public sealed partial class MainWindow : Window
             _screenshotFormat = NormalizeScreenshotFormat(s.ScreenshotFormat);
             _screenshotAutoSave = s.ScreenshotAutoSave;
             _screenshotDirectory = s.ScreenshotDirectory;
+            _recordingFormat = VgmRecorder.NormalizeFormat(s.RecordingFormat);
+            _recordingAutoSave = s.RecordingAutoSave;
+            _recordingDirectory = s.RecordingDirectory;
             _fullscreenScaling = s.FullscreenScalingMode switch
             {
                 "fit" => FullscreenScaling.Fit,
@@ -1231,6 +1238,9 @@ public sealed partial class MainWindow : Window
                 ScreenshotFormat = _screenshotFormat,
                 ScreenshotAutoSave = _screenshotAutoSave,
                 ScreenshotDirectory = _screenshotDirectory,
+                RecordingFormat = _recordingFormat,
+                RecordingAutoSave = _recordingAutoSave,
+                RecordingDirectory = _recordingDirectory,
                 FullscreenScalingMode = _fullscreenScaling switch
                 {
                     FullscreenScaling.Integer => "integer",
@@ -1983,6 +1993,12 @@ public sealed partial class MainWindow : Window
             _ = CreateBlankDiskAsync();
             return true;
         }
+        // Checked before the plain Ctrl+R (Reset) below; macOS uses Cmd+Shift+R.
+        if (key == VirtualKey.R && KeyHeld(0x10)) // VK_SHIFT
+        {
+            OnToggleRecording(this, EmptyArgs);
+            return true;
+        }
 
         switch (key)
         {
@@ -2025,6 +2041,8 @@ public sealed partial class MainWindow : Window
         _aiDownloadCancellation?.Cancel();
         _aiDownloadPanel = null;
         CompositionTarget.Rendering -= OnRendering;
+        // Write an unfinished VGM recording before the host goes away.
+        StopVgmRecording(interactive: false);
         // Stop the emulation thread before anything it touches is disposed.
         _loop?.Dispose();
         _loop = null;

@@ -187,6 +187,19 @@ internal static unsafe partial class NativeApi
     [LibraryImport(Dll)]
     public static partial int b88_load_state(IntPtr handle, byte* ptr, int len);
 
+    // VGM logging of the OPNA's register writes (core 1.14.0+). b88_vgm_stop
+    // ends the log, stashes the uncompressed file and returns its length (0 when
+    // no log was running); b88_vgm_read copies it out. gameNameUtf8 is
+    // NUL-terminated UTF-8 for the GD3 tag.
+    [LibraryImport(Dll)]
+    public static partial void b88_vgm_start(IntPtr handle);
+
+    [LibraryImport(Dll)]
+    public static partial int b88_vgm_stop(IntPtr handle, byte* gameNameUtf8);
+
+    [LibraryImport(Dll)]
+    public static partial int b88_vgm_read(IntPtr handle, byte* outPtr, int outCap);
+
     [LibraryImport(Dll)]
     public static partial int b88_run_frame(IntPtr handle);
 
