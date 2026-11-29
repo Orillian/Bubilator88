@@ -107,7 +107,7 @@
         "Authentic floppy drive seek and access sounds, plus cassette motor and relay clicks. Togglable in settings.",
       "features.audiorec.title": "Audio Recording",
       "features.audiorec.body":
-        "Capture emulator audio to WAV, Apple Lossless or AAC — as a stereo mix, or with FM, SSG, ADPCM and Rhythm on separate channels for your DAW.",
+        "Capture emulator audio to WAV, Apple Lossless or AAC — as a stereo mix, or with FM, SSG, ADPCM and Rhythm on separate channels for your DAW. Or log the sound chip itself to VGM / VGZ for VGM players.",
       "features.videorec.title": "Video Recording",
       "features.videorec.body":
         "Record gameplay to ProRes 4444 or H.264 with synced audio.",
@@ -119,10 +119,19 @@
         "88PAR cheat codes (.pat). Pick from 69 bundled games or import your own, then switch groups on from the Cheats menu.",
       "features.quicklook.title": "Quick Look",
       "features.quicklook.body":
-        "Finder shows D88 disks with their title screen and save states with the screen they were saved on. Press Space to preview a save state.",
+        "Finder shows D88 disks with their title screen and save states with the screen they were saved on. Press Space to preview a save state, or to play a VGM / VGZ file.",
       "features.cd.title": "CD-ROM",
       "features.cd.body":
         "PC-8801MC CD-ROM drive. Boot CD titles from .cue / .ccd images, with CD-DA music. Requires the CD BIOS.",
+      "features.replay.title": "Instant Replay",
+      "features.replay.body":
+        "Always keeps the last 30 or 60 seconds of play. Pulled off something great? Press ⌥⌘S and save it as an H.264 video, after the fact.",
+      "features.mcp.title": "Control from AI Tools (MCP)",
+      "features.mcp.body":
+        "AI tools that support MCP can boot disks, press keys, read the screen, check the sound and save states — just ask in plain words.",
+      "features.discord.title": "Discord",
+      "features.discord.body":
+        "Show the game you're playing on your Discord profile, with how long you've been playing. No sign-in needed.",
 
       "req.title": "Requirements",
       "req.os": "macOS 26.0 (Tahoe) or later",
@@ -274,7 +283,7 @@
         "フロッピーのシーク音・アクセス音に、カセットのモーター音・リレー音までちゃんと再現。設定でオフにもできます。",
       "features.audiorec.title": "録音",
       "features.audiorec.body":
-        "エミュレータの音声を WAV / Apple Lossless / AAC で保存。ステレオのミックスのほか、FM・SSG・ADPCM・リズムを別チャンネルに分けて録って DAW で編集することもできます。",
+        "エミュレータの音声を WAV / Apple Lossless / AAC で保存。ステレオのミックスのほか、FM・SSG・ADPCM・リズムを別チャンネルに分けて録って DAW で編集することもできます。音源チップの演奏そのものを VGM / VGZ で保存して、VGM プレーヤーで聴くことも。",
       "features.videorec.title": "録画",
       "features.videorec.body":
         "プレイ画面を ProRes 4444 / H.264 で音声同期付きで録画。",
@@ -286,10 +295,19 @@
         "88PAR 形式のチートコード (.pat) に対応。同梱の 69 本から選ぶか手持ちのファイルを読み込んで、チートメニューからオン・オフ。",
       "features.quicklook.title": "Quick Look",
       "features.quicklook.body":
-        "Finder で D88 ディスクはタイトル画面、セーブステートは保存したときの画面をサムネイル表示。セーブステートはスペースキーでプレビューもできます。",
+        "Finder で D88 ディスクはタイトル画面、セーブステートは保存したときの画面をサムネイル表示。セーブステートはスペースキーでプレビュー、VGM / VGZ ファイルはその場で再生もできます。",
       "features.cd.title": "CD-ROM",
       "features.cd.body":
         "PC-8801MC の CD-ROM ドライブに対応。.cue / .ccd イメージから CD 版のソフトを起動し、CD の音楽も鳴ります。CD BIOS が必要です。",
+      "features.replay.title": "インスタントリプレイ",
+      "features.replay.body":
+        "直近 30 秒か 60 秒のプレイを常に記録。「今のよかった！」と思ったら ⌥⌘S で、あとから H.264 の動画として保存できます。",
+      "features.mcp.title": "AI ツールから操作 (MCP)",
+      "features.mcp.body":
+        "MCP 対応の AI ツールから、ディスクの起動、キー入力、画面の読み取り、音の確認、ステートセーブまで。ふつうの言葉で頼むだけ。",
+      "features.discord.title": "Discord 連携",
+      "features.discord.body":
+        "プレイ中のゲームとプレイ時間を Discord のプロフィールに表示。サインインは不要です。",
 
       "req.title": "動作環境",
       "req.os": "macOS 26.0 (Tahoe) 以降",
