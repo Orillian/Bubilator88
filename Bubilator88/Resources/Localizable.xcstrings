@@ -1,6 +1,110 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Instant replay was turned off because recording failed" : {
+      "comment" : "Toast when the video encoder for instant replay fails to start or stops working",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画できなかったため、インスタントリプレイをオフにしました"
+          }
+        }
+      }
+    },
+    "%lld seconds" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 秒"
+          }
+        }
+      }
+    },
+    "Instant Replay" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インスタントリプレイ"
+          }
+        }
+      }
+    },
+    "Replay could not be saved" : {
+      "comment" : "Instant replay save error toast",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リプレイを保存できませんでした"
+          }
+        }
+      }
+    },
+    "Keep recent play" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直近のプレイを残す"
+          }
+        }
+      }
+    },
+    "Length" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長さ"
+          }
+        }
+      }
+    },
+    "Nothing to save yet" : {
+      "comment" : "Instant replay save toast when the buffer is empty",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ保存できる映像がありません"
+          }
+        }
+      }
+    },
+    "Save Replay" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リプレイを保存"
+          }
+        }
+      }
+    },
+    "Save Replay (⌥⌘S) saves the last moments of play as an H.264 video in the video recording folder." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「リプレイを保存」(⌥⌘S) で、直前のプレイを H.264 動画として動画録画の保存先に保存します。"
+          }
+        }
+      }
+    },
+    "Saved replay to %@" : {
+      "comment" : "Instant replay saved toast",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リプレイを「%@」に保存しました"
+          }
+        }
+      }
+    },
     "" : {
 
     },

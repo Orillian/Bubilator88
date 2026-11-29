@@ -68,6 +68,12 @@ struct ContentView: View {
         .onChange(of: Settings.shared.mouseJoyMode, initial: true) { _, newValue in
           viewModel.mouseJoyMode = newValue
         }
+        .onChange(of: Settings.shared.instantReplayEnabled, initial: true) {
+          viewModel.syncInstantReplaySettings()
+        }
+        .onChange(of: Settings.shared.instantReplayDurationSeconds) {
+          viewModel.syncInstantReplaySettings()
+        }
         if viewModel.clickZonesAvailable || viewModel.isEditingClickZones {
           GeometryReader { geo in
             ClickZoneOverlayView(viewModel: viewModel, fit: screenFit(for: geo.size))

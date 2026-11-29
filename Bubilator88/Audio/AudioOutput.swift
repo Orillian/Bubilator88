@@ -54,6 +54,9 @@ final class AudioOutput {
   /// Video recorder tap (audio side). When set and actively recording,
   /// drainSamples() forwards the stereo mix as the audio track of the video.
   nonisolated(unsafe) weak var videoRecorder: VideoRecorder?
+  /// drainSamples() forwards the stereo mix to the instant replay buffer, which
+  /// decides itself whether this tick may feed it.
+  nonisolated(unsafe) weak var instantReplayRecorder: InstantReplayRecorder?
 
   /// Lock for thread-safe buffer access (audio thread pulls, emu thread pushes).
   private let bufferLock = NSLock()
@@ -587,6 +590,7 @@ final class AudioOutput {
     if let video = videoRecorder, video.isRecordingFlag {
       video.appendStereo(samples.stereo)
     }
+    instantReplayRecorder?.appendAudio(samples.stereo)
 
     if spatialEnabled {
       drainSpatialSamples(samples, from: pc88)

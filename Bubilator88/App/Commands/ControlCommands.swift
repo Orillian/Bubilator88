@@ -120,6 +120,14 @@ struct ControlCommands: Commands {
           && viewModel.emulationSpeed != .x1))
       .disabled(!viewModel.allows(.recording))
 
+      Button {
+        viewModel.saveReplay()
+      } label: {
+        Label("Save Replay", systemImage: "film.stack")
+      }
+      .keyboardShortcut("s", modifiers: [.command, .option])
+      .disabled(!viewModel.canSaveReplay)
+
       Divider()
 
       // ⌘Z is handled exclusively by AppDelegate's local NSEvent

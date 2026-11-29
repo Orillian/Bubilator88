@@ -81,6 +81,8 @@ final class Settings {
     static let videoRecordingFormat      = "videoRecordingFormat"
     static let videoRecordingAutoSave    = "videoRecordingAutoSave"
     static let videoRecordingDirectory   = "videoRecordingDirectory"
+    static let instantReplayEnabled = "instantReplayEnabled"
+    static let instantReplayDurationSeconds  = "instantReplayDurationSeconds"
     static let scriptRecordingAutoSave   = "scriptRecordingAutoSave"
     static let scriptRecordingDirectory  = "scriptRecordingDirectory"
 
@@ -397,6 +399,18 @@ final class Settings {
   var videoRecordingAskEveryTime: Bool {
     get { !videoRecordingAutoSave }
     set { videoRecordingAutoSave = !newValue }
+  }
+
+  /// Keep the last `instantReplayDurationSeconds` of play in memory so it can be
+  /// saved after the fact (`InstantReplayRecorder`). Off by default: it runs the
+  /// hardware encoder for as long as the machine runs.
+  var instantReplayEnabled: Bool = false {
+    didSet { UserDefaults.standard.set(instantReplayEnabled, forKey: Keys.instantReplayEnabled) }
+  }
+
+  /// Length of a saved replay, one of `InstantReplayRecorder.durationChoices`.
+  var instantReplayDurationSeconds: Int = 60 {
+    didSet { UserDefaults.standard.set(instantReplayDurationSeconds, forKey: Keys.instantReplayDurationSeconds) }
   }
 
   /// Directory for auto-saved video recordings (absolute path). Nil means
@@ -862,6 +876,13 @@ final class Settings {
       videoRecordingAutoSave = v
     }
     videoRecordingDirectory = UserDefaults.standard.string(forKey: Keys.videoRecordingDirectory)
+    if let v = UserDefaults.standard.object(forKey: Keys.instantReplayEnabled) as? Bool {
+      instantReplayEnabled = v
+    }
+    if let v = UserDefaults.standard.object(forKey: Keys.instantReplayDurationSeconds) as? Int,
+       InstantReplayRecorder.durationChoices.contains(v) {
+      instantReplayDurationSeconds = v
+    }
     if let v = UserDefaults.standard.object(forKey: Keys.scriptRecordingAutoSave) as? Bool {
       scriptRecordingAutoSave = v
     }

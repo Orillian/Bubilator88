@@ -48,6 +48,9 @@ extension EmulatorViewModel {
       // next write, so a smaller write is what lets a 20ms buffer hold. Fast
       // forward and rewind keep whole frames: latency doesn't matter there.
       let sliced = frameCount == 1 && !rewindActive
+      // Only real-time ticks feed the instant replay buffer; fast-forward and
+      // rewind would otherwise splice sped-up or reversed time into it.
+      instantReplayRecorder.beginTick(open: sliced)
       if sliced {
         runFrameSliceForMetal()
       } else {
@@ -193,6 +196,7 @@ extension EmulatorViewModel {
     if videoRecorder.isRecordingFlag {
       videoRecorder.appendFrame(pixelBuffer, width: 640, height: 400)
     }
+    instantReplayRecorder.appendFrame(pixelBuffer, width: 640, height: 400)
 
     #if DEBUG
     dumpTextDMASnapshotIfRequested()

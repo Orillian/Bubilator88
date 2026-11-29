@@ -401,7 +401,7 @@ final class VideoRecorder {
     }
   }
 
-  private static func sanitize(_ s: String) -> String {
+  static func sanitize(_ s: String) -> String {
     let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return "Bubilator88" }
     let bad = CharacterSet(charactersIn: "/\\:*?\"<>|")
