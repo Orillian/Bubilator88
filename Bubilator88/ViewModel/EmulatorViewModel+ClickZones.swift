@@ -119,8 +119,8 @@ extension EmulatorViewModel {
     clickZoneEditingLayout = layout
     selectedClickZoneID = nil
     cancelClickZonePlayer()
-    clickZoneEditPausedEmulation = isRunning
-    if isRunning { stop() }
+    clickZoneEditPausedEmulation = wantsToRun
+    if wantsToRun { stop() }
     return true
   }
 

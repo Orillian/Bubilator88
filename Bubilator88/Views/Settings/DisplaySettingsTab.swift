@@ -57,6 +57,7 @@ struct DisplaySettingsTab: View {
 
       Section {
         Toggle("Play dissolve animation on reset", isOn: $settings.resetAnimationEnabled)
+        Toggle("Play wave animation on state load", isOn: $settings.loadAnimationEnabled)
       }
     }
     .formStyle(.grouped)

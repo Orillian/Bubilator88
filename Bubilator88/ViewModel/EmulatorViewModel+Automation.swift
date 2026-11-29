@@ -117,7 +117,7 @@ nonisolated final class AppAutomationHost: AutomationHost, @unchecked Sendable {
     // The AI takes the machine over: real-time running stops and stays
     // stopped, so the next look at the screen shows what these frames did.
     let viewModel = try onMain { viewModel in
-      if viewModel.isRunning { viewModel.pause() }
+      if viewModel.wantsToRun { viewModel.pause() }
       return viewModel
     }
     // One frame per turn on the queue, so the user's menu actions, which
@@ -151,7 +151,7 @@ nonisolated final class AppAutomationHost: AutomationHost, @unchecked Sendable {
   }
 
   var isRunningInRealTime: Bool {
-    (try? onMain { $0.isRunning }) ?? false
+    (try? onMain { $0.wantsToRun }) ?? false
   }
 
   func setRunningInRealTime(_ running: Bool) throws {
@@ -205,7 +205,7 @@ nonisolated final class AppAutomationHost: AutomationHost, @unchecked Sendable {
 
   func saveState(to url: URL) throws {
     try onMain { viewModel in
-      let wasRunning = viewModel.isRunning
+      let wasRunning = viewModel.isLoopActive
       if wasRunning { viewModel.stop() }
       defer { if wasRunning { viewModel.start() } }
       try viewModel.writeSaveState(to: url)
@@ -215,6 +215,9 @@ nonisolated final class AppAutomationHost: AutomationHost, @unchecked Sendable {
 
   func loadState(from url: URL) throws {
     try onMain { viewModel in
+      guard !viewModel.control.isQuitSheetUp else {
+        throw AutomationError("The quit sheet is open.")
+      }
       try viewModel.applySaveState(Data(contentsOf: url), from: url)
     }
   }

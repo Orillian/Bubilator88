@@ -43,6 +43,7 @@ private let tapeFileTypes: [UTType] = [
 
 struct ContentView: View {
   @Bindable var viewModel: EmulatorViewModel
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(spacing: 0) {
@@ -344,17 +345,16 @@ struct ContentView: View {
     ZStack {
       MetalScreenViewWrapper(viewModel: viewModel)
       screenActivity
-      if let session = viewModel.dissolveSession {
-        GeometryReader { geo in
-          // Match Metal view's aspect-fit (and integer scaling in
-          // fullscreen) so the overlay aligns with the actual
-          // displayed image and doesn't stretch into the letterbox.
-          let frame = screenFit(for: geo.size).imageFrame
-          let w = frame.width
-          let h = frame.height
-          let x = frame.minX
-          let y = frame.minY
-
+      switch viewModel.control.overlay {
+      case .loadWave(let wave):
+        overScreenImage { size in
+          LoadWaveView(wave: wave, size: size) {
+            viewModel.endOverlay(wave.id)
+          }
+        }
+        .id(wave.id)
+      case .dissolve(let session):
+        overScreenImage { size in
           TimelineView(.animation) { ctx in
             let p = session.progress(at: ctx.date)
             ZStack {
@@ -364,24 +364,41 @@ struct ContentView: View {
               // completes the screen reads as "fully gone"
               // instead of flashing back to the original.
               Color.black
+              // Reduce Motion fades instead of scattering, as the load wave does.
               Image(nsImage: session.snapshot)
                 .resizable()
                 .interpolation(.none)
                 .layerEffect(
                   ShaderLibrary.thanosDissolve(
-                    .float2(Float(w), Float(h)),
-                    .float(Float(p))
+                    .float2(Float(size.width), Float(size.height)),
+                    .float(Float(reduceMotion ? 0 : p))
                   ),
                   maxSampleOffset: CGSize(width: 200, height: 200)
                 )
+                .opacity(reduceMotion ? 1 - p : 1)
             }
-            .frame(width: w, height: h)
-            .offset(x: x, y: y)
           }
         }
-        .allowsHitTesting(false)
+      case nil:
+        EmptyView()
       }
     }
+  }
+
+  /// Lays `content` exactly over the screen image. It matches the Metal
+  /// view's aspect fit (and integer scaling in fullscreen), so an overlay
+  /// lines up with the displayed image and never stretches into the
+  /// letterbox. `content` gets the image's size.
+  private func overScreenImage(
+    @ViewBuilder _ content: @escaping (CGSize) -> some View
+  ) -> some View {
+    GeometryReader { geo in
+      let frame = screenFit(for: geo.size).imageFrame
+      content(frame.size)
+        .frame(width: frame.width, height: frame.height)
+        .offset(x: frame.minX, y: frame.minY)
+    }
+    .allowsHitTesting(false)
   }
 
   private var statusBar: some View {
@@ -544,7 +561,7 @@ struct ContentView: View {
           .help(fpsTooltip)
         Circle()
           .fill(viewModel.turboMode ? Color.orange :
-            viewModel.isRunning ? Color.green : Color.gray)
+            viewModel.wantsToRun ? Color.green : Color.gray)
           .frame(width: 8, height: 8)
       }
     }

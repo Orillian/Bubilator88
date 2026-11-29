@@ -331,7 +331,7 @@ final class DebugSession {
     disasmFollowsPC = true
     // Ensure the emulator is halted before stepping. If the user
     // hit Step while running, treat it as "pause then step".
-    if viewModel.isRunning {
+    if viewModel.wantsToRun {
       viewModel.pause()
     }
     let vm = viewModel
@@ -350,7 +350,7 @@ final class DebugSession {
   /// instruction boundary once at least one instruction has run.
   func stepSub() {
     disasmFollowsPC = true
-    if viewModel.isRunning {
+    if viewModel.wantsToRun {
       viewModel.pause()
     }
     let vm = viewModel

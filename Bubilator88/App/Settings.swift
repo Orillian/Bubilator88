@@ -42,6 +42,7 @@ final class Settings {
     static let showDebugMenu             = "showDebugMenu"
     static let tapeAutoBoot              = "tapeAutoBoot"
     static let resetAnimationEnabled     = "resetAnimationEnabled"
+    static let loadAnimationEnabled      = "loadAnimationEnabled"
     static let showTapeInStatusBar       = "showTapeInStatusBar"
     static let showCDInStatusBar         = "showCDInStatusBar"
     static let diskThumbnails            = DiskThumbnailSetting.key
@@ -193,6 +194,12 @@ final class Settings {
   /// Play a Thanos-style dissolve animation when the user resets the machine.
   var resetAnimationEnabled: Bool = true {
     didSet { UserDefaults.standard.set(resetAnimationEnabled, forKey: Keys.resetAnimationEnabled) }
+  }
+
+  /// Play a distortion wave from the old screen to the new one when the user
+  /// loads a save state (Quick Load or a slot).
+  var loadAnimationEnabled: Bool = true {
+    didSet { UserDefaults.standard.set(loadAnimationEnabled, forKey: Keys.loadAnimationEnabled) }
   }
 
   /// Let Finder boot `.d88` images to draw their thumbnails. Read by the
@@ -710,6 +717,9 @@ final class Settings {
     }
     if let v = UserDefaults.standard.object(forKey: Keys.resetAnimationEnabled) as? Bool {
       resetAnimationEnabled = v
+    }
+    if let v = UserDefaults.standard.object(forKey: Keys.loadAnimationEnabled) as? Bool {
+      loadAnimationEnabled = v
     }
     if let v = UserDefaults.standard.object(forKey: Keys.diskThumbnails) as? Bool {
       diskThumbnails = v

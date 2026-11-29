@@ -70,6 +70,30 @@ struct AIUpscalerSkipTests {
     #expect(upscaler.skippedCount == 1)
   }
 
+  @Test("an output counts as after a mark only once a later submission lands or is skipped")
+  func outputTracksItsSubmission() async throws {
+    guard let upscaler = await Self.makeReadyUpscaler() else {
+      Issue.record("Fast model unavailable — cannot exercise the skip path")
+      return
+    }
+
+    let a = Self.frame(seed: 4)
+    Self.submit(upscaler, a)
+    #expect(await Self.waitForCompletion(upscaler, target: 1))
+    let mark = upscaler.submissionCount
+    #expect(!upscaler.hasOutput(submittedAfter: mark))
+
+    // A skipped identical frame vouches for the output as it stands.
+    Self.submit(upscaler, a)
+    #expect(upscaler.hasOutput(submittedAfter: mark))
+
+    // So does an inferred one, once it lands.
+    let next = upscaler.submissionCount
+    Self.submit(upscaler, Self.frame(seed: 6))
+    #expect(await Self.waitForCompletion(upscaler, target: 2))
+    #expect(upscaler.hasOutput(submittedAfter: next))
+  }
+
   @Test("a static screen still gets upscaled before any output exists")
   func firstFrameIsNeverSkipped() async throws {
     guard let upscaler = await Self.makeReadyUpscaler() else {

@@ -67,7 +67,10 @@ def main():
             if len(descriptions) != 1:
                 raise ValueError("expected one SwiftPM build description")
             modules = check_swiftpm(descriptions[0], mode)
-            check_checkouts(scratch / "checkouts", {key: value for key, value in expected.items() if key != "bubilator88core"})
+            # The app also pins packages only it depends on; check the core's.
+            checkouts = scratch / "checkouts"
+            resolved = {path.name.lower() for path in checkouts.iterdir()}
+            check_checkouts(checkouts, {key: value for key, value in expected.items() if key in resolved})
             match = re.search(r"Test run with ([1-9]\d*) tests?\b.*passed", log.read_text())
             if not match:
                 raise ValueError(f"no successful nonempty Swift Testing run in {log}")

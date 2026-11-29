@@ -257,8 +257,10 @@ final class EmulatorViewModel {
   var isFullScreen: Bool = false
   var showFullScreenOverlay: Bool = false
 
-  /// Emulation running state
-  var isRunning: Bool = false
+  private(set) var control = MachineControl()
+  /// Whether the run loop is started, which `updateControl(_:)` keeps equal
+  /// to `control.loopShouldRun`.
+  @ObservationIgnored private var isLoopStarted = false
 
   /// Whether the host cursor is currently captured (hidden + locked) for
   /// bus-mouse input. UI-facing flag, driven by `KeyEventView`.
@@ -739,7 +741,7 @@ final class EmulatorViewModel {
   var debugTextLayerEnabled: Bool = true {
     didSet {
       syncLoopSettings()
-      guard !isRunning else { return }
+      guard !isLoopActive else { return }
       renderScreen()
     }
   }
@@ -1117,11 +1119,82 @@ final class EmulatorViewModel {
     }
   }
 
-  func start() {
-    guard !isRunning else { return }
-    isRunning = true
-    showToast("Running")
+  // MARK: - Run State
 
+  /// The user's intent: what Pause/Resume shows.
+  var wantsToRun: Bool { control.wantsToRun }
+
+  /// Whether frames are executing right now.
+  var isLoopActive: Bool { control.loopShouldRun }
+
+  /// Whether a launch, CD or script request can run now rather than wait for
+  /// `ContentView.onAppear`. Before that, ROMs and the draw loop are not up.
+  /// Behind the quit sheet too they wait, until it goes.
+  var isMachineUp: Bool {
+    control.hasStarted && !control.isQuitSheetUp && metalView != nil
+  }
+
+  /// Changes `control`, then brings the run loop, the screen's cover and the
+  /// requests held behind the quit sheet in line with it.
+  func updateControl(_ change: (inout MachineControl) -> Void) {
+    let wasQuitSheetUp = control.isQuitSheetUp
+    let previousOverlay = control.overlay?.id
+    change(&control)
+    if let metalView {
+      // Every new overlay is a cut of its own.
+      if control.overlay == nil {
+        if metalView.isCovered { metalView.uncover() }
+      } else if control.overlay?.id != previousOverlay || !metalView.isCovered {
+        metalView.cover()
+      }
+    }
+    if isLoopStarted != control.loopShouldRun {
+      isLoopStarted = control.loopShouldRun
+      if isLoopStarted { startLoop() } else { stopLoop() }
+    }
+    if wasQuitSheetUp, !control.isQuitSheetUp {
+      // Deferred: a held launch resets the machine, which comes back here.
+      Task { [weak self] in
+        self?.consumePendingScript()
+        self?.consumePendingCD()
+        self?.consumePendingLaunch()
+      }
+    }
+  }
+
+  /// Run the machine, once nothing else holds it.
+  func start() {
+    guard !control.wantsToRun else { return }
+    updateControl {
+      $0.hasStarted = true
+      $0.wantsToRun = true
+    }
+    showToast("Running")
+  }
+
+  /// Internal tear-down of the run loop. Stops Metal, audio, FDD
+  /// sound, and game controller, but preserves all emulator state
+  /// (CPU registers, memory, CRTC, YM2608) so the next `start()`
+  /// resumes from exactly where we left off. The loop is quiet when it
+  /// returns. Callers that need user-visible "pause" semantics should go
+  /// through `pause()` instead, which also handles translation OCR and the
+  /// toast.
+  func stop() {
+    updateControl { $0.wantsToRun = false }
+  }
+
+  func endOverlay(_ id: UUID) {
+    updateControl { $0.endOverlay(id) }
+  }
+
+  func endOverlay(_ id: UUID, after delay: Duration) {
+    Task { [weak self] in
+      try? await Task.sleep(for: delay)
+      self?.endOverlay(id)
+    }
+  }
+
+  private func startLoop() {
     audio.start(spatial: Settings.shared.immersiveAudio)
     applyVolume()
     audio.setRate(emulationSpeed.audioRate)
@@ -1144,23 +1217,7 @@ final class EmulatorViewModel {
     metalView?.startEmulation()
   }
 
-  /// Restart audio engine to apply new settings (buffer size, spatial mode).
-  func restartAudio() {
-    guard isRunning else { return }
-    audio.stop()
-    audio.start(spatial: Settings.shared.immersiveAudio)
-    applyVolume()
-    audio.setRate(emulationSpeed.audioRate)
-  }
-
-  /// Internal tear-down of the run loop. Stops Metal, audio, FDD
-  /// sound, and game controller, but preserves all emulator state
-  /// (CPU registers, memory, CRTC, YM2608) so the next `start()`
-  /// resumes from exactly where we left off. Callers that need
-  /// user-visible "pause" semantics should go through `pause()`
-  /// instead, which also handles translation OCR and the toast.
-  func stop() {
-    isRunning = false
+  private func stopLoop() {
     // Park the emulation thread and wait for the in-flight frame. Callers
     // depend on quiescence: `captureThumbnail()` reads `pixelBuffer`
     // directly, save/load and reset replace machine state wholesale.
@@ -1171,6 +1228,15 @@ final class EmulatorViewModel {
     gameController.stop()
 
     fps = 0.0
+  }
+
+  /// Restart audio engine to apply new settings (buffer size, spatial mode).
+  func restartAudio() {
+    guard isLoopActive else { return }
+    audio.stop()
+    audio.start(spatial: Settings.shared.immersiveAudio)
+    applyVolume()
+    audio.setRate(emulationSpeed.audioRate)
   }
 
   /// User-facing pause. Same preserved-state semantics as `stop()`
@@ -1187,7 +1253,7 @@ final class EmulatorViewModel {
   /// of a larger operation (reset, save-state load/save) should
   /// still call `stop()` directly to skip the toast and OCR.
   func pause() {
-    guard isRunning else { return }
+    guard wantsToRun else { return }
     stop()
     showToast("Paused")
     if translationManager.isSessionActive {
@@ -1200,13 +1266,13 @@ final class EmulatorViewModel {
   /// both the Emulator menu Resume button and the Debug Window's
   /// Run button.
   func resume() {
-    guard !isRunning else { return }
+    guard !wantsToRun else { return }
     start()
   }
 
   /// Render one frame synchronously into the pixel buffer and
   /// force the Metal view to upload + draw it once, even while
-  /// `isRunning == false`. Used by the debugger's Step button so
+  /// `isLoopActive == false`. Used by the debugger's Step button so
   /// the visual effect of executing a single instruction (e.g., a
   /// write to VRAM) becomes visible without resuming the render
   /// loop. No effect when Metal is still running — the normal
@@ -1219,25 +1285,19 @@ final class EmulatorViewModel {
 
   // MARK: - Reset / Quit Dissolve Animation
 
-  /// Self-contained record of an active dissolve animation. Bundling
-  /// these fields into one optional value (replacing the half-dozen
-  /// parallel `var`s the earlier draft used) lets the SwiftUI overlay
-  /// guard on a single optional and makes "no dissolve in flight"
-  /// representable as `nil` instead of by-convention.
+  /// What the dissolve overlay draws.
   struct DissolveSession {
     enum Mode { case forward, reverse }
     enum Trigger { case reset, quit }
 
+    /// Renewed on every change of course, so a completion scheduled for the
+    /// old course clears nothing.
+    var id = UUID()
     var snapshot: NSImage
     var start: Date
     var mode: Mode
     var duration: TimeInterval
     var trigger: Trigger
-    /// Whether emulation was running at the moment the *original*
-    /// dissolve started (before any subsequent `stop()` calls).
-    /// Survives a takeover (reset → quit) so cancel can resume the
-    /// machine to the user's pre-reset state.
-    var preWasRunning: Bool
 
     func progress(at now: Date) -> Double {
       let raw = max(0.0, min(1.0, now.timeIntervalSince(start) / duration))
@@ -1245,82 +1305,51 @@ final class EmulatorViewModel {
     }
   }
 
-  /// Currently-active dissolve, or nil if no animation is running.
-  /// Read by the SwiftUI overlay each frame via TimelineView; a
-  /// `.layerEffect` shader uniform isn't animated by `withAnimation`
-  /// so we instead derive progress from wall-clock + this session.
-  var dissolveSession: DissolveSession?
-
-  /// Pending `DispatchWorkItem`s scheduled by the active dissolve
-  /// (deferred reset, cleanup). We keep handles so a new dissolve
-  /// taking over can cancel them explicitly — clearer than the
-  /// generation-counter approach the earlier draft used.
-  private var pendingDissolveTasks: [DispatchWorkItem] = []
-
   static let resetDissolveDuration: TimeInterval = 1.6
   static let quitDissolveDuration: TimeInterval = 3.2
-
-  private func cancelPendingDissolveTasks() {
-    for item in pendingDissolveTasks { item.cancel() }
-    pendingDissolveTasks.removeAll()
-  }
-
-  private func scheduleDissolveTask(after delay: TimeInterval,
-                                    _ block: @escaping () -> Void) {
-    let item = DispatchWorkItem(block: block)
-    pendingDissolveTasks.append(item)
-    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
-  }
 
   /// Start a forward dissolve and freeze emulation. Used when the
   /// user hits Cmd+Q or Cmd+W — the AppDelegate calls this just
   /// before presenting the confirmation sheet so the screen visibly
   /// disintegrates while the dialog is up.
   ///
-  /// Stops emulation unconditionally, even if snapshot capture fails
-  /// or a prior dissolve is taking over — the user pressed Cmd+Q,
-  /// the machine must freeze regardless of overlay state.
+  /// Freezes emulation even if snapshot capture fails or a prior
+  /// animation is taking over — the user pressed Cmd+Q, the machine must
+  /// freeze regardless of overlay state.
   func beginQuitDissolve() {
-    let wasRunning = isRunning
-    stop()
-    cancelPendingDissolveTasks()
-
     let now = Date()
-    if var session = dissolveSession {
+    let session: DissolveSession?
+    if case .dissolve(var current) = control.overlay {
       // Take over an existing animation: keep the on-screen image
       // and current progress, but re-anchor the start so the new
       // (slower) quit duration produces the same `pNow` at `now`.
-      // `preWasRunning` carries over so cancel resumes the user's
-      // original pre-reset state.
-      let pNow = session.progress(at: now)
-      session.mode = .forward
-      session.duration = Self.quitDissolveDuration
-      session.trigger = .quit
-      session.start = now.addingTimeInterval(-Self.quitDissolveDuration * pNow)
-      dissolveSession = session
-      return
+      let pNow = current.progress(at: now)
+      current.id = UUID()
+      current.mode = .forward
+      current.duration = Self.quitDissolveDuration
+      current.trigger = .quit
+      current.start = now.addingTimeInterval(-Self.quitDissolveDuration * pNow)
+      session = current
+    } else {
+      session = makeDissolveSnapshot().map {
+        DissolveSession(snapshot: $0, start: now, mode: .forward,
+                        duration: Self.quitDissolveDuration, trigger: .quit)
+      }
     }
-    guard let snapshot = makeDissolveSnapshot() else { return }
-    dissolveSession = DissolveSession(
-      snapshot: snapshot,
-      start: now,
-      mode: .forward,
-      duration: Self.quitDissolveDuration,
-      trigger: .quit,
-      preWasRunning: wasRunning
-    )
+    updateControl {
+      $0.isQuitSheetUp = true
+      if let session { $0.overlay = .dissolve(session) }
+    }
   }
 
   /// User dismissed the quit/close sheet — reverse the dissolve and,
   /// once particles have reassembled, resume emulation if it was
   /// running.
   func cancelQuitDissolve() {
-    // Only valid for a forward quit dissolve. Ignore stray calls
-    // (e.g. a reset dissolve in flight, or a cancel arriving after
-    // cleanup already ran).
-    guard var session = dissolveSession,
-          session.trigger == .quit,
-          session.mode == .forward else { return }
+    guard control.isQuitSheetUp else { return }
+    guard case .dissolve(var session) = control.overlay else {
+      return updateControl { $0.isQuitSheetUp = false }
+    }
 
     let now = Date()
     let pCancel = session.progress(at: now)
@@ -1332,19 +1361,15 @@ final class EmulatorViewModel {
     // Pick `start` so progress(now) == pCancel and progress reaches 0
     // after `duration * pCancel` more seconds.
     let elapsedNeeded = reverseDuration * (1.0 - pCancel)
+    session.id = UUID()
     session.mode = .reverse
     session.duration = reverseDuration
     session.start = now.addingTimeInterval(-elapsedNeeded)
-    dissolveSession = session
-
-    cancelPendingDissolveTasks()
-    let remaining = reverseDuration * pCancel
-    let restart = session.preWasRunning
-    scheduleDissolveTask(after: remaining + 0.05) { [weak self] in
-      guard let self else { return }
-      self.dissolveSession = nil
-      if restart { self.start() }
+    updateControl {
+      $0.isQuitSheetUp = false
+      $0.overlay = .dissolve(session)
     }
+    endOverlay(session.id, after: .seconds(reverseDuration * pCancel + 0.05))
   }
 
   func reset() {
@@ -1352,48 +1377,31 @@ final class EmulatorViewModel {
     // instant-post-reset VRAM/CRTC state — raw, uninitialized-looking
     // garbage that the boot ROM only clears once the CPU actually runs.
     // While running, that instant flashes by within a frame or two before
-    // anyone sees it; while paused, nothing ever runs to clear it. Forcing
-    // the post-reset restart (without physically starting/stopping audio
-    // twice in the process — see forceRun below) means reset always leaves
-    // the machine in the same state a normal running reset does.
-    let forceRun = !isRunning
-    if Settings.shared.resetAnimationEnabled,
-       dissolveSession == nil,
+    // anyone sees it; while paused, nothing ever runs to clear it. So reset
+    // always leaves the machine running, the same state a normal running
+    // reset does.
+    if Settings.shared.resetAnimationEnabled, control.overlay == nil, !control.isQuitSheetUp,
        let snapshot = makeDissolveSnapshot() {
-      playResetDissolve(snapshot: snapshot, forceRun: forceRun)
+      playResetDissolve(snapshot: snapshot)
     } else {
-      performReset(resetTranslation: true, forceRestart: forceRun)
+      performReset(resetTranslation: true, forceRestart: true)
     }
   }
 
-  private func makeDissolveSnapshot() -> NSImage? {
+  func makeDissolveSnapshot() -> NSImage? {
     let buf = emuQueue.sync { Array(pixelBuffer) }
     guard let cg = createCGImage(from: buf) else { return nil }
     return NSImage(cgImage: cg, size: NSSize(width: 640, height: 400))
   }
 
-  private func playResetDissolve(snapshot: NSImage, forceRun: Bool) {
-    let wasRunning = isRunning || forceRun
-    stop()
-    cancelPendingDissolveTasks()
-    dissolveSession = DissolveSession(
-      snapshot: snapshot,
-      start: Date(),
-      mode: .forward,
-      duration: Self.resetDissolveDuration,
-      trigger: .reset,
-      preWasRunning: wasRunning
-    )
-    // Run the actual reset partway through the animation so the
-    // Metal view underneath has already transitioned to the post-reset
-    // frame by the time the dissolve completes (otherwise the user
-    // briefly sees the pre-reset image after the overlay clears).
-    scheduleDissolveTask(after: Self.resetDissolveDuration * 0.4) { [weak self] in
-      self?.performReset(resetTranslation: true, forceRestart: wasRunning)
-    }
-    scheduleDissolveTask(after: Self.resetDissolveDuration + 0.05) { [weak self] in
-      self?.dissolveSession = nil
-    }
+  private func playResetDissolve(snapshot: NSImage) {
+    let session = DissolveSession(snapshot: snapshot, start: Date(), mode: .forward,
+                                  duration: Self.resetDissolveDuration, trigger: .reset)
+    updateControl { $0.overlay = .dissolve(session) }
+    // The machine boots under the overlay, so the post-reset frame is on
+    // screen by the time the dissolve clears.
+    performReset(resetTranslation: true, forceRestart: true)
+    endOverlay(session.id, after: .seconds(Self.resetDissolveDuration + 0.05))
   }
 
   private func applyBootMode() {
@@ -1408,7 +1416,7 @@ final class EmulatorViewModel {
   ///
   /// `clock8MHz` overrides the clock setting for this reset only.
   func performReset(resetTranslation: Bool, forceRestart: Bool = false, clock8MHz clockOverride: Bool? = nil) {
-    let wasRunning = isRunning || forceRestart
+    let wasRunning = wantsToRun || forceRestart
     cancelScriptPlayback()
     cancelScriptRecording()
     stop()
@@ -1584,7 +1592,7 @@ final class EmulatorViewModel {
   }
 
   private func performSave(to path: URL) {
-    let wasRunning = isRunning
+    let wasRunning = isLoopActive
     if wasRunning { stop() }
     try? writeSaveState(to: path)
     saveStateRevision += 1
@@ -1595,7 +1603,7 @@ final class EmulatorViewModel {
   /// Quick save that reports failure instead of swallowing it, for callers
   /// that must tell the user whether it worked (App Intents).
   func quickSaveReportingErrors() throws {
-    let wasRunning = isRunning
+    let wasRunning = isLoopActive
     if wasRunning { stop() }
     let result = Result { try writeSaveState(to: quickSavePath) }
     // Restart before the toast, as `performSave` does: `start()` shows its
@@ -1658,12 +1666,13 @@ final class EmulatorViewModel {
   }
 
   private func performLoad(from path: URL) {
+    guard !control.isQuitSheetUp else { return }
     guard let fileData = try? Data(contentsOf: path) else {
       showToast(String(localized: "Save state not found", comment: ""))
       return
     }
     do {
-      try applySaveState(fileData, from: path)
+      try withLoadWave { try applySaveState(fileData, from: path) }
       showToast(String(localized: "State loaded", comment: ""))
     } catch {
       showToast(saveStateLoadErrorMessage(error))
@@ -1672,7 +1681,8 @@ final class EmulatorViewModel {
 
   /// Replaces the machine with the state in `fileData` and brings the UI and
   /// Settings in line with it. Restarts the run loop if it was running, also
-  /// when the load throws. On a throw the machine may be partly restored.
+  /// when the load throws; an overlay the machine waits for keeps it waiting. On
+  /// a throw the machine may be partly restored.
   func applySaveState(_ fileData: Data, from path: URL) throws {
     // Loading replaces the whole machine state, so a live script player /
     // recorder would be operating on a different machine than it began on
@@ -1686,7 +1696,7 @@ final class EmulatorViewModel {
     // Loading a save state discards the current disk state, so flush any
     // unsaved disk writes first.
     diskWriteBackScheduler.flushAll()
-    let wasRunning = isRunning
+    let wasRunning = isLoopActive
     if wasRunning { stop() }
     var loadError: Error?
     emuQueue.sync {
@@ -1907,7 +1917,7 @@ final class EmulatorViewModel {
   /// hence the `stop()`.
   func saveResumeState() {
     guard romLoaded else { return }
-    if isRunning { stop() }
+    if isLoopActive { stop() }
     try? writeSaveState(to: resumeStatePath)
   }
 
@@ -2186,11 +2196,11 @@ final class EmulatorViewModel {
     }
     inputQueue.post(event)
     // Draining inline is only safe when nothing else is touching the machine.
-    // `isRunning` alone does not establish that: `stop()` clears it *before*
+    // `isLoopActive` alone does not establish that: `stop()` clears it *before*
     // joining, so a keystroke landing in that window would mutate the matrix
     // while the final frame is still running. Taking the queue is correct
     // whatever the flag says, and free when the loop really is parked.
-    if !isRunning {
+    if !isLoopActive {
       emuQueue.sync { applyPendingInput() }
     }
   }

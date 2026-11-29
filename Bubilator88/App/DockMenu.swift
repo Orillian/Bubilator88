@@ -13,11 +13,11 @@ enum DockMenu {
     menu.autoenablesItems = false
 
     let canEmulate = viewModel.allows(.emulation)
-    let pauseTitle = viewModel.isRunning
+    let pauseTitle = viewModel.wantsToRun
       ? String(localized: "Pause")
       : String(localized: "Resume")
     menu.addItem(actionItem(title: pauseTitle, enabled: canEmulate) {
-      if viewModel.isRunning {
+      if viewModel.wantsToRun {
         viewModel.pause()
       } else {
         viewModel.resume()
