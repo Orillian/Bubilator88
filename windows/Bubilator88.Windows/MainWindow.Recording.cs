@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
@@ -163,8 +162,10 @@ public sealed partial class MainWindow
             TrackEncode(task);
             return;
         }
-        RevealInExplorer(written);
-        ShowToast(writeError is null ? "Recording stopped" : $"Recording stopped early: {writeError}");
+        // Named in the toast rather than revealed in Explorer, which would take
+        // the focus (and cover a fullscreen game) on every stop.
+        string name = System.IO.Path.GetFileName(written);
+        ShowToast(writeError is null ? $"Saved {name}" : $"Recording stopped early: {writeError} ({name})");
     }
 
     private async void TrackEncode(Task<AudioEncoder.Outcome> task)
@@ -173,9 +174,9 @@ public sealed partial class MainWindow
         AudioEncoder.Outcome outcome = await task; // FinishAsync reports failures in the outcome
         _encodes.Remove(task);
         if (_windowClosed) return;
-        RevealInExplorer(outcome.Path);
-        ShowToast(outcome.EncodeError is null ? "Recording saved"
-            : $"Encoding failed, kept the WAV: {outcome.EncodeError}");
+        string name = System.IO.Path.GetFileName(outcome.Path);
+        ShowToast(outcome.EncodeError is null ? $"Saved {name}"
+            : $"Encoding failed, kept {name}: {outcome.EncodeError}");
     }
 
     /// <summary>When the window closes: cancel running encodes (each keeps its
@@ -190,15 +191,6 @@ public sealed partial class MainWindow
     private static void TryDeleteFile(string path)
     {
         try { System.IO.File.Delete(path); } catch { /* a leftover file is harmless */ }
-    }
-
-    private static void RevealInExplorer(string path)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
-        }
-        catch { /* revealing the file is a convenience */ }
     }
 
     /// <summary>Sync the Control menu item and the status-bar indicator with the
