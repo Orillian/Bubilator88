@@ -52,6 +52,10 @@
     <Compile Include="..\Bubilator88.Windows\AutomationUiDispatcher.cs" Link="Linked\AutomationUiDispatcher.cs" />
     <Compile Include="..\Bubilator88.Windows\PausedMachineOperation.cs" Link="Linked\PausedMachineOperation.cs" />
     <Compile Include="..\Bubilator88.Windows\AtomicStateFile.cs" Link="Linked\AtomicStateFile.cs" />
+    <Compile Include="..\Bubilator88.Windows\RecordingFiles.cs" Link="Linked\RecordingFiles.cs" />
+    <Compile Include="..\Bubilator88.Windows\VgmRecorder.cs" Link="Linked\VgmRecorder.cs" />
+    <Compile Include="..\Bubilator88.Windows\WavRecorder.cs" Link="Linked\WavRecorder.cs" />
+    <Compile Include="..\Bubilator88.Windows\AudioEncoder.cs" Link="Linked\AudioEncoder.cs" />
     <Compile Include="..\Bubilator88.Windows\AppStateMetadata.cs" Link="Linked\AppStateMetadata.cs" />
     <Compile Include="..\Bubilator88.Windows\WinSaveState.cs" Link="Linked\WinSaveState.cs" />
     <Compile Include="..\Bubilator88.Windows\StateSections.cs" Link="Linked\StateSections.cs" />

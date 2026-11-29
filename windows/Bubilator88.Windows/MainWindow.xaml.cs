@@ -272,6 +272,7 @@ public sealed partial class MainWindow : Window
             }
             SyncVideoFilterMenu();
             ApplyVideoFilter();
+            UpdateRecordingUi();
 
             // Last, once everything the loop touches exists.
             _loop = new EmulationLoop(RunEmulationStep);
@@ -1116,6 +1117,9 @@ public sealed partial class MainWindow : Window
         public string ScreenshotFormat { get; set; } = "png";   // png/jpeg/heic
         public bool ScreenshotAutoSave { get; set; } = true;    // matches macOS default (on)
         public string? ScreenshotDirectory { get; set; }        // null = default (~/Pictures)
+        public string RecordingFormat { get; set; } = "wav";    // wav/flac/aac/mp3/vgm/vgz; matches macOS default
+        public bool RecordingAutoSave { get; set; } = true;     // matches macOS default (on)
+        public string? RecordingDirectory { get; set; }         // null = default (~/Music)
         public bool FullscreenIntegerScaling { get; set; }       // legacy; read once for migration
         public string? FullscreenScalingMode { get; set; }       // fit/integer/aspect43; null = legacy file
         public int AudioBufferMs { get; set; } = 100;            // matches macOS default
@@ -1175,6 +1179,9 @@ public sealed partial class MainWindow : Window
             _screenshotFormat = NormalizeScreenshotFormat(s.ScreenshotFormat);
             _screenshotAutoSave = s.ScreenshotAutoSave;
             _screenshotDirectory = s.ScreenshotDirectory;
+            _recordingFormat = RecordingFiles.NormalizeFormat(s.RecordingFormat);
+            _recordingAutoSave = s.RecordingAutoSave;
+            _recordingDirectory = s.RecordingDirectory;
             _fullscreenScaling = s.FullscreenScalingMode switch
             {
                 "fit" => FullscreenScaling.Fit,
@@ -1231,6 +1238,9 @@ public sealed partial class MainWindow : Window
                 ScreenshotFormat = _screenshotFormat,
                 ScreenshotAutoSave = _screenshotAutoSave,
                 ScreenshotDirectory = _screenshotDirectory,
+                RecordingFormat = _recordingFormat,
+                RecordingAutoSave = _recordingAutoSave,
+                RecordingDirectory = _recordingDirectory,
                 FullscreenScalingMode = _fullscreenScaling switch
                 {
                     FullscreenScaling.Integer => "integer",
@@ -1962,7 +1972,15 @@ public sealed partial class MainWindow : Window
         // pre-empts the menu's accelerators, so the chords are dispatched here;
         // the menu shows them via KeyboardAcceleratorTextOverride (hint only, no
         // double-fire). Modifier state is read from the live keyboard.
-        if (TryHandleMenuShortcut(e.Key)) { e.Handled = true; return; }
+        // A held chord auto-repeats; act on the first press only, or holding
+        // Ctrl+Shift+R would toggle recording on and off (and Ctrl+R reset)
+        // over and over. Repeats are still swallowed, not typed into the machine.
+        if (MenuShortcut(e.Key) is { } shortcut)
+        {
+            if (!e.KeyStatus.WasKeyDown) shortcut();
+            e.Handled = true;
+            return;
+        }
 
         // Only swallow keys the emulator actually consumes, so system
         // accelerators (Alt+F4 etc.) and unmapped keys keep working.
@@ -1970,31 +1988,31 @@ public sealed partial class MainWindow : Window
             e.Handled = true;
     }
 
-    /// Dispatch the menu keyboard shortcuts (the chords shown as hints on the menu
-    /// items). Returns true when the key was a shortcut and was handled.
-    private bool TryHandleMenuShortcut(VirtualKey key)
+    /// The menu keyboard shortcut (the chords shown as hints on the menu items)
+    /// for <paramref name="key"/> with the live modifiers, or null when it is none.
+    private Action? MenuShortcut(VirtualKey key)
     {
-        if (key == VirtualKey.F11) { OnToggleFullscreen(this, EmptyArgs); return true; }
+        if (key == VirtualKey.F11) return () => OnToggleFullscreen(this, EmptyArgs);
 
-        if (!KeyHeld(VkControl)) return false;
+        if (!KeyHeld(VkControl)) return null;
 
         if (key == VirtualKey.N && KeyHeld(0x10)) // VK_SHIFT
-        {
-            _ = CreateBlankDiskAsync();
-            return true;
-        }
+            return () => _ = CreateBlankDiskAsync();
+        // Checked before the plain Ctrl+R (Reset) below; macOS uses Cmd+Shift+R.
+        if (key == VirtualKey.R && KeyHeld(0x10)) // VK_SHIFT
+            return () => OnToggleRecording(this, EmptyArgs);
 
-        switch (key)
+        return key switch
         {
-            case VirtualKey.R: OnReset(this, EmptyArgs); return true;
-            case VirtualKey.P: OnPauseResume(this, EmptyArgs); return true;
-            case VirtualKey.S: OnQuickSave(this, EmptyArgs); return true;
-            case VirtualKey.L: OnQuickLoad(this, EmptyArgs); return true;
-            case VirtualKey.Number1: _ = MountDriveAsync(0); return true;
-            case VirtualKey.Number2: _ = MountDriveAsync(1); return true;
-            case VirtualKey.Number3: _ = MountBothAsync(); return true;
-            default: return false;
-        }
+            VirtualKey.R => () => OnReset(this, EmptyArgs),
+            VirtualKey.P => () => OnPauseResume(this, EmptyArgs),
+            VirtualKey.S => () => OnQuickSave(this, EmptyArgs),
+            VirtualKey.L => () => OnQuickLoad(this, EmptyArgs),
+            VirtualKey.Number1 => () => _ = MountDriveAsync(0),
+            VirtualKey.Number2 => () => _ = MountDriveAsync(1),
+            VirtualKey.Number3 => () => _ = MountBothAsync(),
+            _ => null,
+        };
     }
 
     private void OnKeyUp(object sender, KeyRoutedEventArgs e)
@@ -2025,6 +2043,10 @@ public sealed partial class MainWindow : Window
         _aiDownloadCancellation?.Cancel();
         _aiDownloadPanel = null;
         CompositionTarget.Rendering -= OnRendering;
+        // Finish an unfinished recording before the host goes away.
+        _windowClosed = true;
+        StopRecording(interactive: false);
+        WaitForEncodes();
         // Stop the emulation thread before anything it touches is disposed.
         _loop?.Dispose();
         _loop = null;

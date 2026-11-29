@@ -18,7 +18,7 @@ namespace Bubilator88.Windows;
 /// the Emulator menu instead.
 ///
 /// <para>The macOS window has several settings tabs. Most of those settings drive features the Windows native
-/// host doesn't implement yet (immersive audio, translation, recording,
+/// host doesn't implement yet (immersive audio, translation, video recording,
 /// …), so this dialog mirrors the tab layout but surfaces only the preferences
 /// that have a working Windows backend — Controller included, backed by
 /// Windows.Gaming.Input.Gamepad (see GameController/GameControllerManager.cs).
@@ -144,38 +144,53 @@ public sealed partial class MainWindow
             SaveSettings();
         });
 
-        var dirLabel = new TextBlock
-        {
-            Text = _screenshotDirectory ?? "~\\Pictures",
-            Opacity = 0.6,
-            FontSize = 12,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var chooseButton = new Button { Content = "Choose..." };
-        chooseButton.Click += async (_, _) =>
-        {
-            var picker = new FolderPicker { SuggestedStartLocation = PickerLocationId.PicturesLibrary };
-            picker.FileTypeFilter.Add("*");
-            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
-            StorageFolder? folder = await picker.PickSingleFolderAsync();
-            if (folder is null) return;
-            _screenshotDirectory = folder.Path;
-            dirLabel.Text = folder.Path;
-            SaveSettings();
-        };
-        var dirRow = new Grid { ColumnSpacing = 10 };
-        dirRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        dirRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(dirLabel, 0);
-        Grid.SetColumn(chooseButton, 1);
-        dirRow.Children.Add(dirLabel);
-        dirRow.Children.Add(chooseButton);
+        var dirRow = DirectoryRow(_screenshotDirectory ?? "~\\Pictures", PickerLocationId.PicturesLibrary,
+            path => { _screenshotDirectory = path; SaveSettings(); });
 
         panel.Children.Add(Section("Screenshot",
             new FrameworkElement[] { formatCombo, askToggle, dirRow },
             "Image format used when saving screenshots. When save location isn't " +
             "asked every time, screenshots are written straight to the folder below."));
+
+        // macOS also offers Apple Lossless and an 8-channel Separated mode;
+        // Windows writes the stereo mix only, and adds FLAC and MP3.
+        static string RecordingCaption(string format) => format switch
+        {
+            RecordingFiles.FormatVgm or RecordingFiles.FormatVgz =>
+                "Saves the sound chip's performance for VGM players, without the beeper.",
+            RecordingFiles.FormatFlac =>
+                "Records the final 2-channel mix losslessly, at about half the size of WAV.",
+            RecordingFiles.FormatAac or RecordingFiles.FormatMp3 =>
+                "Records the final 2-channel mix as a small, lossy file. It is encoded when recording stops.",
+            _ => "Records the final 2-channel mix that plays in any media player.",
+        };
+        var recordingCaption = Caption(RecordingCaption(_recordingFormat));
+        var recordingFormatCombo = LabeledCombo("Format",
+            new[] { ("WAV", RecordingFiles.FormatWav), ("FLAC", RecordingFiles.FormatFlac),
+                    ("AAC (.m4a)", RecordingFiles.FormatAac), ("MP3", RecordingFiles.FormatMp3),
+                    ("VGM", RecordingFiles.FormatVgm), ("VGZ (compressed VGM)", RecordingFiles.FormatVgz) },
+            _recordingFormat,
+            tag =>
+            {
+                _recordingFormat = tag;
+                recordingCaption.Text = RecordingCaption(tag);
+                UpdateRecordingUi();
+                SaveSettings();
+            });
+
+        var recordingAskToggle = Toggle("Ask save location every time", !_recordingAutoSave, askEveryTime =>
+        {
+            _recordingAutoSave = !askEveryTime;
+            UpdateRecordingUi();
+            SaveSettings();
+        });
+
+        var recordingDirRow = DirectoryRow(_recordingDirectory ?? "~\\Music", PickerLocationId.MusicLibrary,
+            path => { _recordingDirectory = path; SaveSettings(); });
+
+        panel.Children.Add(Section("Audio Recording",
+            new FrameworkElement[] { recordingFormatCombo, recordingAskToggle, recordingDirRow, recordingCaption },
+            "When save location isn't asked every time, recordings are written straight to the folder below."));
 
         var monitorCombo = LabeledCombo("Monitor",
             new[] { ("24 kHz (Dedicated)", NativeApi.Monitor24kHz.ToString()),
@@ -597,6 +612,40 @@ public sealed partial class MainWindow
         check.Checked += (_, _) => onToggle(true);
         check.Unchecked += (_, _) => onToggle(false);
         return check;
+    }
+
+    /// A save folder's path with a Choose... button that opens a folder picker
+    /// at <paramref name="start"/> and reports the chosen path.
+    private Grid DirectoryRow(string path, PickerLocationId start, Action<string> onChoose)
+    {
+        var dirLabel = new TextBlock
+        {
+            Text = path,
+            Opacity = 0.6,
+            FontSize = 12,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var chooseButton = new Button { Content = "Choose..." };
+        chooseButton.Click += async (_, _) =>
+        {
+            var picker = new FolderPicker { SuggestedStartLocation = start };
+            picker.FileTypeFilter.Add("*");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            StorageFolder? folder = await picker.PickSingleFolderAsync();
+            // A library or other virtual location has no file system path.
+            if (string.IsNullOrEmpty(folder?.Path)) return;
+            dirLabel.Text = folder.Path;
+            onChoose(folder.Path);
+        };
+        var dirRow = new Grid { ColumnSpacing = 10 };
+        dirRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        dirRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(dirLabel, 0);
+        Grid.SetColumn(chooseButton, 1);
+        dirRow.Children.Add(dirLabel);
+        dirRow.Children.Add(chooseButton);
+        return dirRow;
     }
 
     /// A checkbox + caption pair for the numpad-emulation toggles.
