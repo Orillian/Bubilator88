@@ -633,7 +633,8 @@ public sealed partial class MainWindow
             picker.FileTypeFilter.Add("*");
             InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
             StorageFolder? folder = await picker.PickSingleFolderAsync();
-            if (folder is null) return;
+            // A library or other virtual location has no file system path.
+            if (string.IsNullOrEmpty(folder?.Path)) return;
             dirLabel.Text = folder.Path;
             onChoose(folder.Path);
         };

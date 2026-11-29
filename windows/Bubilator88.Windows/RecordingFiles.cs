@@ -38,19 +38,24 @@ internal static class RecordingFiles
 
     /// <summary>A free path for a new recording in <paramref name="directory"/>:
     /// <c>name-yyyy-MM-dd-HHmmss.ext</c>, numbered when taken. Creates the directory.</summary>
-    public static string NewPath(string directory, string baseName, DateTime now, string extension)
+    public static string NewPath(string directory, string baseName, DateTime now, string extension,
+        string? alsoFreeAs = null)
     {
         Directory.CreateDirectory(directory);
         string stem = $"{Sanitize(baseName)}-{now.ToString("yyyy-MM-dd-HHmmss", CultureInfo.InvariantCulture)}";
-        return UnusedPath(directory, stem, extension);
+        return UnusedPath(directory, stem, extension, alsoFreeAs);
     }
 
     /// <summary><c>stem.ext</c>, or <c>stem-1.ext</c>, <c>stem-2.ext</c>… when it
-    /// is taken: the name only has one-second resolution, so two sessions can share it.</summary>
-    public static string UnusedPath(string directory, string stem, string extension)
+    /// is taken: the name only has one-second resolution, so two sessions can
+    /// share it. With <paramref name="alsoFreeAs"/>, the name must be free with
+    /// that extension too — the file a WAV is encoded to.</summary>
+    public static string UnusedPath(string directory, string stem, string extension, string? alsoFreeAs = null)
     {
+        bool Taken(string path) => File.Exists(path)
+            || (alsoFreeAs is not null && File.Exists(Path.ChangeExtension(path, alsoFreeAs)));
         string path = Path.Combine(directory, $"{stem}.{extension}");
-        for (int n = 1; File.Exists(path); n++)
+        for (int n = 1; Taken(path); n++)
             path = Path.Combine(directory, $"{stem}-{n}.{extension}");
         return path;
     }

@@ -73,13 +73,15 @@ internal sealed class WavRecorder
     /// incomplete, or null when it holds everything. Set by <see cref="Finish"/>.</summary>
     public Exception? LastError { get; private set; }
 
-    /// <summary>Create the session's file and start accepting samples.</summary>
-    public void Start(string directory, string baseName, DateTime now)
+    /// <summary>Create the session's file and start accepting samples. With
+    /// <paramref name="encodedExtension"/>, the name is also free for the file
+    /// the WAV will be encoded to.</summary>
+    public void Start(string directory, string baseName, DateTime now, string? encodedExtension = null)
     {
         lock (_lock)
         {
             if (IsRecording) return;
-            string path = RecordingFiles.NewPath(directory, baseName, now, RecordingFiles.FormatWav);
+            string path = RecordingFiles.NewPath(directory, baseName, now, RecordingFiles.FormatWav, encodedExtension);
             // Unbuffered: the writer batches writes itself, so a failed write
             // leaves nothing in a FileStream buffer to fail again on close.
             var file = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read,

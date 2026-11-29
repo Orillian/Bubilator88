@@ -75,7 +75,8 @@ public sealed partial class MainWindow
                 directory = folder?.Path;
             }
             // The window may have closed, or the host gone, while the picker was up.
-            if (directory is null || _host is null || _automationClosing) return;
+            // (A library or other virtual location has no path.)
+            if (string.IsNullOrEmpty(directory) || _host is null || _automationClosing) return;
 
             // The mounted disk's name names the file and the GD3 title. With no
             // disk the file still needs a name, but the title stays empty rather
@@ -93,8 +94,9 @@ public sealed partial class MainWindow
                 }
                 else
                 {
-                    _wavRecorder.Start(directory, diskName, DateTime.Now);
                     _encodeFormat = RecordingFiles.IsEncoded(format) ? format : null;
+                    _wavRecorder.Start(directory, diskName, DateTime.Now,
+                        _encodeFormat is null ? null : RecordingFiles.Extension(_encodeFormat));
                     _host.AudioRecorder = _wavRecorder;
                     path = _encodeFormat is null ? _wavRecorder.OutputPath
                         : System.IO.Path.ChangeExtension(_wavRecorder.OutputPath, RecordingFiles.Extension(format));

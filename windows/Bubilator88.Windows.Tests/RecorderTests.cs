@@ -29,6 +29,15 @@ public sealed class RecorderTests : IDisposable
         Assert.Equal("Game-2.vgz", Path.GetFileName(RecordingFiles.UnusedPath(_directory, "Game", "vgz")));
     }
 
+    [Fact]
+    public void AnEncodedSessionAvoidsANameItsOutputWouldTake()
+    {
+        Directory.CreateDirectory(_directory);
+        File.WriteAllBytes(Path.Combine(_directory, "Game.flac"), Array.Empty<byte>());
+        Assert.Equal("Game.wav", Path.GetFileName(RecordingFiles.UnusedPath(_directory, "Game", "wav")));
+        Assert.Equal("Game-1.wav", Path.GetFileName(RecordingFiles.UnusedPath(_directory, "Game", "wav", "flac")));
+    }
+
     [Theory]
     [InlineData("  Game  ", "Game")]
     [InlineData("a/b\\c:d*e?f\"g<h>i|j", "a_b_c_d_e_f_g_h_i_j")]
