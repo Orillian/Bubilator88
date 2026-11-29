@@ -12,6 +12,10 @@ import os
 from pathlib import Path
 import subprocess
 
+from check_exclusivity import compiler_commands
+
+MODULES = {"BootTester", "Bubilator88Core", "FMSynthesis", "PC88Types", "Peripherals", "Z80", "Logging"}
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -52,27 +56,37 @@ def main():
                 "pio-irq": ("pio", "irq"), "final": ("pio", "irq", "ssg")}
     env = os.environ.copy()
     env["CLANG_MODULE_CACHE_PATH"] = str((args.output / "module-cache").resolve())
-    command = ["swift", "build", "--package-path", str(scratch), "-c", "release",
+    # -v puts each swiftc command line in the log, which is where the flags
+    # are read from: the default build system (Swift Build) writes no
+    # description.json.
+    command = ["swift", "build", "-v", "--package-path", str(scratch), "-c", "release",
                "--product", "BootTester", "--disable-sandbox"]
+    # A clean keeps the dependency checkouts but makes every module compile,
+    # so each variant's log has every module's command line.
+    clean = ["swift", "package", "--package-path", str(scratch), "clean"]
+    bin_path = Path(subprocess.check_output(
+        ["swift", "build", "--package-path", str(scratch), "-c", "release", "--show-bin-path"],
+        env=env, text=True).strip().splitlines()[-1])
     records = []
     for name, enabled in variants.items():
         for key, path in paths.items():
             contents = after[key] if key in enabled else before[key]
             if (scratch / path).read_bytes() != contents:
                 (scratch / path).write_bytes(contents)
-        with (args.output / f"{name}.build.log").open("w") as log:
+        log_path = args.output / f"{name}.build.log"
+        subprocess.run(clean, env=env, check=True)
+        with log_path.open("w") as log:
             subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
-        binary = (scratch / ".build/release/BootTester").read_bytes()
+        binary = (bin_path / "BootTester").read_bytes()
         destination = args.output / name
         destination.write_bytes(binary)
         destination.chmod(0o755)
-        description = json.loads((scratch / ".build/arm64-apple-macosx/release/description.json").read_text())
-        modules = {"BootTester", "Bubilator88Core", "FMSynthesis", "PC88Types", "Peripherals", "Z80", "Logging"}
-        flags = {key: value["otherArguments"] for key, value in description["swiftCommands"].items()
-                 if value["moduleName"] in modules}
-        assert len(flags) == len(modules)
-        assert all("-enable-testing" not in values for values in flags.values())
-        assert all(not any("enforce-exclusivity" in flag for flag in values) for values in flags.values())
+        flags = {}
+        for module, arguments in compiler_commands(log_path, MODULES):
+            assert "-enable-testing" not in arguments, module
+            assert not any("enforce-exclusivity" in flag for flag in arguments), module
+            flags[module] = arguments
+        assert set(flags) == MODULES, sorted(MODULES - set(flags))
         records.append(dict(variant=name, binary_sha256=hashlib.sha256(binary).hexdigest(),
                             source_sha256={key: hashlib.sha256(after[key] if key in enabled else before[key]).hexdigest()
                                            for key in paths}, swift_flags=flags))

@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 import sys
 import tempfile
@@ -21,15 +20,14 @@ class ExclusivityGateTests(unittest.TestCase):
         check_arguments(["-enforce-exclusivity", "checked"], "checked")
         check_arguments(["-O", "-enforce-exclusivity=unchecked"], "unchecked")
 
-    def test_swiftpm_missing_module_fails(self):
+    def test_swiftpm_log_missing_module_fails(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "description.json"
-            commands = {name: dict(moduleName=name, otherArguments=["-enforce-exclusivity=checked"])
-                        for name in CORE_MODULES}
-            path.write_text(json.dumps(dict(swiftCommands=commands)))
+            path = Path(directory) / "test.log"
+            lines = [f"/tool/swiftc -module-name {name} -O -enforce-exclusivity\\=checked"
+                     for name in sorted(CORE_MODULES)]
+            path.write_text("\n".join(lines))
             self.assertEqual(set(check_swiftpm(path, "checked")), CORE_MODULES)
-            commands.pop("Z80")
-            path.write_text(json.dumps(dict(swiftCommands=commands)))
+            path.write_text("\n".join(line for line in lines if "Z80" not in line))
             with self.assertRaises(ValueError):
                 check_swiftpm(path, "checked")
 

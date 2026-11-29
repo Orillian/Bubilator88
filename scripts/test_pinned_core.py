@@ -57,16 +57,16 @@ def main():
         for mode in args.mode:
             scratch = output / f"{configuration}-{mode}"
             log = output / f"{configuration}-{mode}.log"
-            command = ["swift", "test", "--package-path", str(core), "--scratch-path", str(scratch),
+            # -v puts each swiftc command line in the log, which is how the
+            # flags are verified: the default build system (Swift Build) writes
+            # no description.json.
+            command = ["swift", "test", "-v", "--package-path", str(core), "--scratch-path", str(scratch),
                        "--force-resolved-versions", "-c", configuration,
                        "-Xswiftc", f"-enforce-exclusivity={mode}"]
             print(f"Testing pinned core: {configuration}, {mode}", flush=True)
             with log.open("w") as stream:
                 subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, check=True)
-            descriptions = list(scratch.glob(f"*/{configuration}/description.json"))
-            if len(descriptions) != 1:
-                raise ValueError("expected one SwiftPM build description")
-            modules = check_swiftpm(descriptions[0], mode)
+            modules = check_swiftpm(log, mode)
             # The app also pins packages only it depends on; check the core's.
             checkouts = scratch / "checkouts"
             resolved = {path.name.lower() for path in checkouts.iterdir()}
