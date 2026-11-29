@@ -474,12 +474,12 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
     requestRepresent()
   }
 
-  /// Whether the active filter's output is of the current frame. Only AI
-  /// upscaling, which runs asynchronously, can lag.
+  /// Whether the active filter's output is of the current frame and is what a
+  /// draw would show. Only AI upscaling, which runs asynchronously, can lag.
   var isFilteredOutputCurrent: Bool {
     guard currentFilter.requiresAIUpscale, let upscaler = aiUpscaler,
           case .ready = upscaler.state else { return true }
-    guard let frame = currentFrame else { return false }
+    guard let frame = currentFrame, aiOutputIsSinceCover() else { return false }
     return frame.pixels.withUnsafeBufferPointer { upscaler.hasOutput(for: $0) }
   }
 
@@ -563,6 +563,10 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
         self?.viewModel.fps = measuredFPS
       }
     }
+
+    // A window not laid out yet has nothing to draw into, and a zero-sized
+    // viewport would fill the phosphor with NaN.
+    guard drawableSize.width > 0, drawableSize.height > 0 else { return }
 
     // Emulation runs on its own thread and paces itself; this callback only
     // presents whatever frame is finished. A draw with nothing new to show
