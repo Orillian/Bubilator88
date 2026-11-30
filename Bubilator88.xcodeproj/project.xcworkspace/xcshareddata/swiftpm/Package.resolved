@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/bubio/Bubilator88Core.git",
       "state" : {
-        "revision" : "bba4233bf24f8307e066dad8a0880ecf076a6084",
-        "version" : "1.15.1"
+        "revision" : "9d40cc8785886cc820c047780b26217c27fd22fb",
+        "version" : "1.15.2"
       }
     },
     {
