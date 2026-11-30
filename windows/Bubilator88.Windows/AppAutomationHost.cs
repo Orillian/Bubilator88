@@ -12,7 +12,7 @@ internal interface IEmulatorAppCommands
     bool IsRunning { get; }
     void SetRunning(bool running);
     void PublishFrame();
-    void Reset(EmulatorBootMode? mode, bool? clock8MHz);
+    void Reset(EmulatorBootMode? mode, bool? clock8MHz, bool cold);
     string MountDisk(int drive, string path, int imageIndex, bool writeProtected);
     void EjectDisk(int drive);
     void SetWriteProtect(int drive, bool protectedFlag);
@@ -49,7 +49,7 @@ internal sealed class AppAutomationHost
     public void SetDebuggerAttached(bool attached, Action action, CancellationToken token) =>
         _ui.Invoke(() => _withMachine(action), token);
     public void Reset(bool cold, EmulatorBootMode? mode, bool? clock8MHz, CancellationToken token) =>
-        _ui.Invoke(() => _commands.Reset(mode, clock8MHz), token);
+        _ui.Invoke(() => _commands.Reset(mode, clock8MHz, cold), token);
     public string MountDisk(int drive, string path, int imageIndex, bool writeProtected, CancellationToken token) =>
         _ui.Invoke(() => _commands.MountDisk(drive, path, imageIndex, writeProtected), token);
     public void EjectDisk(int drive, CancellationToken token) => _ui.Invoke(() => _commands.EjectDisk(drive), token);

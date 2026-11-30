@@ -25,6 +25,14 @@ struct EmulatorCommands: Commands {
           Label("Reset", systemImage: "arrow.counterclockwise")
         }
         .keyboardShortcut("r", modifiers: .command)
+        // Holding Option turns Reset into Power Cycle (⌥⌘R).
+        .modifierKeyAlternate(.option) {
+          Button {
+            viewModel.reset(cold: true)
+          } label: {
+            Label("Power Cycle", systemImage: "power")
+          }
+        }
 
         Divider()
 

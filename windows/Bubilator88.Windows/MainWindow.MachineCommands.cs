@@ -10,7 +10,8 @@ public sealed partial class MainWindow : IEmulatorAppCommands
     bool IEmulatorAppCommands.IsRunning => !_paused;
     void IEmulatorAppCommands.SetRunning(bool running) => SetEmulatorRunning(running);
     void IEmulatorAppCommands.PublishFrame() => PublishCurrentFrame();
-    void IEmulatorAppCommands.Reset(EmulatorBootMode? mode, bool? clock8MHz) => ResetMachine(mode, clock8MHz);
+    void IEmulatorAppCommands.Reset(EmulatorBootMode? mode, bool? clock8MHz, bool cold) =>
+        ResetMachine(mode, clock8MHz, cold);
     string IEmulatorAppCommands.MountDisk(int drive, string path, int imageIndex, bool writeProtected) =>
         MountDiskFile(drive, path, imageIndex, writeProtected);
     void IEmulatorAppCommands.EjectDisk(int drive) => EjectDrive(drive);
@@ -20,14 +21,16 @@ public sealed partial class MainWindow : IEmulatorAppCommands
 
     private PausedMachineOperation PausedOperation => new(() => !_paused, SetEmulatorRunning);
 
-    private void ResetMachine(EmulatorBootMode? mode = null, bool? clockOverride = null)
+    /// <summary>The front-panel RESET, or a power cycle when <paramref name="cold"/>
+    /// is set: RAM returns to its power-on contents instead of surviving.</summary>
+    private void ResetMachine(EmulatorBootMode? mode = null, bool? clockOverride = null, bool cold = false)
     {
         if (_host is null) return;
         ReleaseMouse();
         PausedOperation.Run(() =>
         {
             if (mode is not null) _bootModeIndex = (int)mode;
-            ApplyBootConfig(preserveRam: true, clockOverride: clockOverride);
+            ApplyBootConfig(preserveRam: !cold, clockOverride: clockOverride);
             _sliceIndex = 0;
             (_bootModeIndex switch { 1 => BootN88V1H, 2 => BootN88V1S, 3 => BootNBasic, _ => BootN88V2 }).IsChecked = true;
             SaveSettings();

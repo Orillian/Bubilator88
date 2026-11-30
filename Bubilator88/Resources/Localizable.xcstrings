@@ -4991,6 +4991,16 @@
         }
       }
     },
+    "Power Cycle" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電源を入れ直す"
+          }
+        }
+      }
+    },
     "Preserve Pitch at Fast Speeds" : {
       "localizations" : {
         "ja" : {

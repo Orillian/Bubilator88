@@ -624,9 +624,13 @@ public sealed partial class MainWindow : Window
             _ocr.TriggerImmediate(_lastFrame.Pixels);
     }
 
-    private void OnReset(object sender, RoutedEventArgs e)
+    private void OnReset(object sender, RoutedEventArgs e) => ResetFromMenu(cold: false);
+
+    private void OnPowerCycle(object sender, RoutedEventArgs e) => ResetFromMenu(cold: true);
+
+    private void ResetFromMenu(bool cold)
     {
-        ResetMachine();
+        ResetMachine(cold: cold);
         // Resetting while paused would otherwise freeze the display on the
         // instant-post-reset VRAM/CRTC state — garbage the boot ROM only clears
         // once the CPU runs. Mirrors macOS reset(), which forces the restart so

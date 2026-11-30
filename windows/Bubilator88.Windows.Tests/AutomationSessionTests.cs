@@ -31,7 +31,7 @@ public sealed class AutomationSessionTests
         public int Publishes;
         public void SetRunning(bool running) => IsRunning = running;
         public void PublishFrame() => Publishes++;
-        public void Reset(EmulatorBootMode? mode, bool? clock8MHz) => throw new InvalidOperationException("Host command refused for testing.");
+        public void Reset(EmulatorBootMode? mode, bool? clock8MHz, bool cold) => throw new InvalidOperationException("Host command refused for testing.");
         public string MountDisk(int drive, string path, int imageIndex, bool writeProtected) => "Disk name";
         public void EjectDisk(int drive) { }
         public (int Drive, bool Protected)? WriteProtect;
