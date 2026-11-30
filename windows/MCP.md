@@ -63,9 +63,10 @@ invocation even when the session is canceled.
 ## Application operations
 
 Pause/resume use the existing app command and update the menu and run LED.
-Reset uses the app's hardware settings and preserves RAM, matching the macOS
-app's single front-panel reset operation. A requested clock override applies
-to that reset without changing the saved clock preference.
+Reset uses the app's hardware settings. A warm reset is the Reset menu item
+and preserves RAM; a cold reset is Power Cycle and returns RAM to its power-on
+contents, as on macOS. A requested clock override applies to that reset without
+changing the saved clock preference.
 
 Normal menus and MCP both call `IEmulatorAppCommands`, implemented in
 `MainWindow.MachineCommands.cs`. Disk mount/eject and write protection (`set_write_protect`, through

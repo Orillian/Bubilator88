@@ -26,6 +26,7 @@
                      render the hint text next to the item. -->
                 <MenuFlyoutItem Text="Reset" Click="OnReset"
                                 KeyboardAcceleratorTextOverride="Ctrl+R" />
+                <MenuFlyoutItem Text="Power Cycle" Click="OnPowerCycle" />
                 <MenuFlyoutItem x:Name="PauseResumeItem" Text="Pause" Click="OnPauseResume"
                                 KeyboardAcceleratorTextOverride="Ctrl+P" />
                 <MenuFlyoutSeparator />

@@ -160,9 +160,9 @@ nonisolated final class AppAutomationHost: AutomationHost, @unchecked Sendable {
     }
   }
 
-  /// The app has one reset, the front-panel RESET with the DIP switches
-  /// applied; `cold` makes no difference here. A clock given here lasts
-  /// until the user's next reset, leaving their setting alone.
+  /// The DIP switches are applied as at the user's Reset; `cold` makes it a
+  /// Power Cycle. A clock given here lasts until the user's next reset,
+  /// leaving their setting alone.
   func reset(cold: Bool, mode: BootMode?, clock8MHz: Bool?) throws {
     try onMain { viewModel in
       if let mode {
@@ -173,7 +173,7 @@ nonisolated final class AppAutomationHost: AutomationHost, @unchecked Sendable {
         case .nbasic: .n
         }
       }
-      viewModel.performReset(resetTranslation: true, clock8MHz: clock8MHz)
+      viewModel.performReset(resetTranslation: true, clock8MHz: clock8MHz, cold: cold)
     }
   }
 

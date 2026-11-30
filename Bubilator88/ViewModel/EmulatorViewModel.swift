@@ -1378,7 +1378,9 @@ final class EmulatorViewModel {
     endOverlay(session.id, after: .seconds(reverseDuration * pCancel + 0.05))
   }
 
-  func reset() {
+  /// Resets the machine. `cold` is a power cycle: RAM returns to its
+  /// power-on contents instead of surviving like it does across the RESET key.
+  func reset(cold: Bool = false) {
     // Resetting while paused would otherwise freeze the display on the
     // instant-post-reset VRAM/CRTC state — raw, uninitialized-looking
     // garbage that the boot ROM only clears once the CPU actually runs.
@@ -1388,9 +1390,9 @@ final class EmulatorViewModel {
     // reset does.
     if Settings.shared.resetAnimationEnabled, control.overlay == nil, !control.isQuitSheetUp,
        let snapshot = makeDissolveSnapshot() {
-      playResetDissolve(snapshot: snapshot)
+      playResetDissolve(snapshot: snapshot, cold: cold)
     } else {
-      performReset(resetTranslation: true, forceRestart: true)
+      performReset(resetTranslation: true, forceRestart: true, cold: cold)
     }
   }
 
@@ -1400,13 +1402,13 @@ final class EmulatorViewModel {
     return NSImage(cgImage: cg, size: NSSize(width: 640, height: 400))
   }
 
-  private func playResetDissolve(snapshot: NSImage) {
+  private func playResetDissolve(snapshot: NSImage, cold: Bool) {
     let session = DissolveSession(snapshot: snapshot, start: Date(), mode: .forward,
                                   duration: Self.resetDissolveDuration, trigger: .reset)
     updateControl { $0.overlay = .dissolve(session) }
     // The machine boots under the overlay, so the post-reset frame is on
     // screen by the time the dissolve clears.
-    performReset(resetTranslation: true, forceRestart: true)
+    performReset(resetTranslation: true, forceRestart: true, cold: cold)
     endOverlay(session.id, after: .seconds(Self.resetDissolveDuration + 0.05))
   }
 
@@ -1420,8 +1422,10 @@ final class EmulatorViewModel {
   /// drift — even if Settings.dipSw1/dipSw2Base were left stale by a
   /// previous save-state load or another unusual path.
   ///
-  /// `clock8MHz` overrides the clock setting for this reset only.
-  func performReset(resetTranslation: Bool, forceRestart: Bool = false, clock8MHz clockOverride: Bool? = nil) {
+  /// `clock8MHz` overrides the clock setting for this reset only. `cold`
+  /// makes it a power cycle instead of the front-panel RESET.
+  func performReset(resetTranslation: Bool, forceRestart: Bool = false,
+                    clock8MHz clockOverride: Bool? = nil, cold: Bool = false) {
     let wasRunning = wantsToRun || forceRestart
     cancelScriptPlayback()
     cancelScriptRecording()
@@ -1456,7 +1460,7 @@ final class EmulatorViewModel {
       // Like the DIP switches, the monitor type only takes effect on reset.
       pc88.monitorType = monitorType
       pc88.memoryWaitDip = memoryWaitDip
-      pc88.reset(preserveRAM: true)
+      pc88.reset(preserveRAM: !cold)
       pc88.clock8MHz = use8MHz
       pc88.cpuOverclock = cpuOverclock
     }

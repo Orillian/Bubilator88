@@ -44,8 +44,12 @@ extension EmulatorViewModel {
       )
     }
 
-    // Install extended RAM (capacity from Settings; default 128KB).
-    pc88.installExtRAM(cards: Settings.shared.extramCards, banksPerCard: 4)
+    // Install extended RAM (capacity from Settings; default 128KB) only when
+    // the capacity changes: installing replaces the contents, which the RESET
+    // key keeps on real hardware. A power cycle clears them in the core.
+    if pc88.extRAMCards != Settings.shared.extramCards {
+      pc88.installExtRAM(cards: Settings.shared.extramCards, banksPerCard: 4)
+    }
 
     // YM2608 rhythm WAV samples: Application Support first, else bundled.
     for rhythm in RhythmSamples.load(userDirectory: forceBuiltInRhythm ? nil : appSupport) {

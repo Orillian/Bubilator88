@@ -176,19 +176,20 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
         // (and so the frame rate) — same ordering as macOS performReset.
         NativeApi.b88_set_monitor_type(_handle, monitorType);
         NativeApi.b88_set_memory_wait_dip(_handle, memoryWaitDip ? 1 : 0);
-        // Cold reset (clear RAM) only for the first boot; user-triggered
+        // Cold reset (clear RAM) for the first boot and Power Cycle; the other
         // re-applies (Reset / boot mode / clock) preserve RAM, matching the
-        // macOS performReset (machine.reset(preserveRAM: true)).
+        // macOS performReset.
         NativeApi.b88_reset(_handle, preserveRam ? 1 : 0);
         // Set the clock AFTER reset: Machine.reset() forces clock8MHz = true,
         // so configuring the clock before the reset would be clobbered back to
         // 8 MHz. This mirrors the macOS ordering in EmulatorViewModel (reset,
         // then assign clock8MHz).
         NativeApi.b88_set_clock_8mhz(_handle, clock8MHz ? 1 : 0);
-        // Re-install extended RAM last, fresh (zeroed) every reset — mirrors
-        // macOS's loadROMs() call at the end of performReset, which reinstalls
-        // extRAM from Settings.extramCards on every reset.
-        NativeApi.b88_install_ext_ram(_handle, extRamCards);
+        // Install extended RAM only when the capacity changes: installing
+        // replaces the contents, which the RESET key keeps on real hardware.
+        // A cold reset clears them in the core. Mirrors macOS loadROMs().
+        if (NativeApi.b88_get_ext_ram_cards(_handle) != extRamCards)
+            NativeApi.b88_install_ext_ram(_handle, extRamCards);
         }
     }
 
