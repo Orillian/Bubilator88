@@ -141,6 +141,7 @@ Updating these docs:
 | `URL_SCHEME.md` | `bubilator88://` URL scheme and CLI launch arguments (QUASI88-compatible syntax, FlipDisk integration) |
 | `AI_MODEL_DOWNLOAD.md` | On-demand download of Quality AI models: `models-v*` release tags, manifest, UX, Windows plan |
 | `FMGEN_FORK_COMPARISON.md` | Fixes in fmgen forks and whether Bubilator88 has them |
+| `M88GN_COMPARISON.md` | M88gn's features and fixes: which are worth taking, which Bubilator88 already has, and what has been taken |
 | `MEMORY_WAIT_STATES.md` | Memory wait specification and status. All four classes (M1 / main RAM / TVRAM / GVRAM) are implemented; waits during HALT are the remaining gap |
 | `RELEASE_1_5_0_PLAN.md` | 1.5.0 plan: dependency order and verification for the two-thread split, SwiftUI modernization, monitor types, GVRAM waits and M1 waits |
 | `RELEASE_EXCLUSIVITY.md` | Why distribution builds use `unchecked` exclusivity, the CI gates that verify it, and how to re-verify locally |
