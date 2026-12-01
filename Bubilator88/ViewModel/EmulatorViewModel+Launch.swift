@@ -100,6 +100,10 @@ extension EmulatorViewModel {
     if let memoryWaitDip = req.memoryWaitDip {
       Settings.shared.memoryWaitDip = memoryWaitDip
     }
+    // `loadROMs()` after the reset below fits the new size.
+    if let extramCards = req.extramCards {
+      Settings.shared.extramCards = extramCards
+    }
 
     for drive in 0..<LaunchRequest.driveCount {
       if let mount = resolved.first(where: { $0.drive == drive }) {

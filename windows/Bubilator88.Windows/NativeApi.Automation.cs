@@ -30,6 +30,8 @@ internal static unsafe partial class NativeApi
     internal delegate int McpRunFrameAfter(IntPtr user, IntPtr predicate, IntPtr data, IntPtr after, IntPtr afterData, IntPtr result);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     internal delegate void McpSetWriteProtect(IntPtr user, int drive, int protectedFlag, IntPtr result);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    internal delegate void McpSetExtRam(IntPtr user, int cards, IntPtr result);
 
     /// <summary>Managed roots for the typed callback arguments. This is not a
     /// marshaled struct: the C ABI receives individual C function pointers.</summary>
@@ -51,6 +53,9 @@ internal static unsafe partial class NativeApi
         public McpRunFrameAfter? RunFrameAfter { get; init; }
         /// <summary>Optional: write protection through the app's command.</summary>
         public McpSetWriteProtect? SetWriteProtect { get; init; }
+        /// <summary>Optional: the extended RAM setting a cold reset then fits
+        /// (reset's ext_ram). Without it ext_ram fails.</summary>
+        public McpSetExtRam? SetExtRam { get; init; }
     }
 
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
@@ -64,6 +69,8 @@ internal static unsafe partial class NativeApi
     private static extern int b88_mcp_app_session_set_frame_after(IntPtr session, McpRunFrameAfter callback);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
     private static extern int b88_mcp_app_session_set_write_protect(IntPtr session, McpSetWriteProtect callback);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+    private static extern int b88_mcp_app_session_set_ext_ram(IntPtr session, McpSetExtRam callback);
 
     public static IntPtr CreateAppMcpSession(IntPtr machine, McpAppCallbacks callbacks, string version)
     {
@@ -74,7 +81,8 @@ internal static unsafe partial class NativeApi
         // Optional callbacks, set before the session's first request. A typed
         // session always takes them; refusing means a mismatched Core.
         if ((callbacks.RunFrameAfter is { } frameAfter && b88_mcp_app_session_set_frame_after(session, frameAfter) == 0)
-            || (callbacks.SetWriteProtect is { } writeProtect && b88_mcp_app_session_set_write_protect(session, writeProtect) == 0))
+            || (callbacks.SetWriteProtect is { } writeProtect && b88_mcp_app_session_set_write_protect(session, writeProtect) == 0)
+            || (callbacks.SetExtRam is { } extRam && b88_mcp_app_session_set_ext_ram(session, extRam) == 0))
         {
             b88_mcp_session_destroy(session);
             throw new InvalidOperationException("The Core refused the MCP session's optional callbacks.");

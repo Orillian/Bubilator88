@@ -66,7 +66,9 @@ Pause/resume use the existing app command and update the menu and run LED.
 Reset uses the app's hardware settings. A warm reset is the Reset menu item
 and preserves RAM; a cold reset is Power Cycle and returns RAM to its power-on
 contents, as on macOS. A requested clock override applies to that reset without
-changing the saved clock preference.
+changing the saved clock preference. A requested `ext_ram` (cold resets only) changes
+the saved Extended RAM setting instead, as on macOS: otherwise the next reset
+would fit the old size again and lose its contents.
 
 Normal menus and MCP both call `IEmulatorAppCommands`, implemented in
 `MainWindow.MachineCommands.cs`. Disk mount/eject and write protection (`set_write_protect`, through

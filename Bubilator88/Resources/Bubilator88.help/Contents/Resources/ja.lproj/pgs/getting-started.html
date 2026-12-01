@@ -127,7 +127,7 @@
     <p><strong>Bubilator88 &gt; 設定 &gt; 一般 &gt; ハードウェア構成 &gt; メモリウェイト</strong> で切り替えられます。実機の DIP SW1-6 に相当し、有効にするとメインメモリとテキスト VRAM へのアクセスに 1 ウェイトが加わり、動作がわずかに遅くなります。工場出荷時の PC-8801 では無効（オフ）です。設定変更は次回リセット時に反映されます。</p>
 
     <h2>起動引数で開く</h2>
-    <p>外部のランチャーやターミナルから、ディスクとブートモードを指定して起動できます。引数の書式は QUASI88 と同じで、<code>-v2</code> / <code>-v1h</code> / <code>-v1s</code> / <code>-n</code>（ブートモード）、<code>-4mhz</code> / <code>-8mhz</code>（CPUクロック）、<code>-24k</code> / <code>-15k</code>（モニタタイプ）、<code>-mem_wait</code> / <code>-mem_nowait</code>（メモリウェイト）などを、開きたいディスクのパスと並べて指定します。</p>
+    <p>外部のランチャーやターミナルから、ディスクとブートモードを指定して起動できます。引数の書式は QUASI88 と同じで、<code>-v2</code> / <code>-v1h</code> / <code>-v1s</code> / <code>-n</code>（ブートモード）、<code>-4mhz</code> / <code>-8mhz</code>（CPUクロック）、<code>-24k</code> / <code>-15k</code>（モニタタイプ）、<code>-mem_wait</code> / <code>-mem_nowait</code>（メモリウェイト）、<code>-extram 0</code> / <code>1</code> / <code>8</code>（拡張RAM なし / 128KB / 1MB）などを、開きたいディスクのパスと並べて指定します。</p>
     <p>URL スキームでも同じ引数を渡せます。<code>bubilator88://boot?arg=-v1h&amp;arg=…</code> のように、引数 1 個を <code>arg</code> 1 個で表します（パスは絶対パス、パーセントエンコーディングが必要です）。</p>
     <p>詳しい書式は、ターミナルで <code>/Applications/Bubilator88.app/Contents/MacOS/Bubilator88 -h</code> を実行すると表示されます。</p>
 

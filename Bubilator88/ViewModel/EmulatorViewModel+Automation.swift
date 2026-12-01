@@ -160,11 +160,22 @@ nonisolated final class AppAutomationHost: AutomationHost, @unchecked Sendable {
     }
   }
 
+  func reset(cold: Bool, mode: BootMode?, clock8MHz: Bool?) throws {
+    try reset(cold: cold, mode: mode, clock8MHz: clock8MHz, extRAMCards: nil)
+  }
+
   /// The DIP switches are applied as at the user's Reset; `cold` makes it a
   /// Power Cycle. A clock given here lasts until the user's next reset,
-  /// leaving their setting alone.
-  func reset(cold: Bool, mode: BootMode?, clock8MHz: Bool?) throws {
+  /// leaving their setting alone. The extended RAM changes the setting, as a
+  /// launch argument or a loaded state does: left alone, the user's next
+  /// Reset would refit the old size and lose what is in it.
+  func reset(cold: Bool, mode: BootMode?, clock8MHz: Bool?, extRAMCards: Int?) throws {
+    if extRAMCards != nil, !cold {
+      throw AutomationError("The extended RAM changes at a cold reset only.")
+    }
     try onMain { viewModel in
+      // `performReset` → `loadROMs()` fits the new size.
+      if let extRAMCards { Settings.shared.extramCards = extRAMCards }
       if let mode {
         viewModel._bootModeStorage = switch mode {
         case .n88v2: .n88v2

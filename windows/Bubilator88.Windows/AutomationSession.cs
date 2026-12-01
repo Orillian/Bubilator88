@@ -47,6 +47,7 @@ internal sealed class AutomationSession : IAsyncDisposable
                     () => InvokeAction(after, afterData), _activeToken) ? 1 : 0, 0),
             SetWriteProtect = (_, drive, protectedFlag, result) => Guard(result,
                 () => _host.SetWriteProtect(drive, protectedFlag != 0, _activeToken)),
+            SetExtRam = (_, cards, result) => Guard(result, () => _host.SetExtRamCards(cards, _activeToken)),
         };
         _session = createSession(_callbacks, version);
         if (_session == IntPtr.Zero) throw new InvalidOperationException("Cannot create the MCP session.");
