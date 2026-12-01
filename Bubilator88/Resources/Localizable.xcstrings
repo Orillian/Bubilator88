@@ -7719,6 +7719,39 @@
     },
     "Δ" : {
       "shouldTranslate" : false
+    },
+    "-extram needs a value: 0, 1 or 8 (none, 128KB or 1MB)." : {
+      "comment" : "Launch argument error: -extram was the last argument, with no number after it",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "-extram には値が必要です: 0、1、8（なし、128KB、1MB）。"
+          }
+        }
+      }
+    },
+    "-extram takes 0, 1 or 8 (none, 128KB or 1MB), not \"%@\"." : {
+      "comment" : "Launch argument error: -extram was given a number of 128KB cards the app does not offer. %@ is the value as written",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "-extram に指定できるのは 0、1、8（なし、128KB、1MB）です（\"%@\" は指定できません）。"
+          }
+        }
+      }
+    },
+    "extended RAM: 0 none, 1 128KB, 8 1MB (default: keep current setting)" : {
+      "comment" : "CLI --help: description of the -extram/-noextram options. The numbers are 128KB cards, as in QUASI88",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拡張RAM: 0 なし、1 128KB、8 1MB（省略時は現在の設定を維持）"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

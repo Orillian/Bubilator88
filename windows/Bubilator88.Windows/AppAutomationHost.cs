@@ -16,6 +16,9 @@ internal interface IEmulatorAppCommands
     string MountDisk(int drive, string path, int imageIndex, bool writeProtected);
     void EjectDisk(int drive);
     void SetWriteProtect(int drive, bool protectedFlag);
+    /// <summary>Change the extended RAM setting (NativeApi.ExtRam_*); the cold
+    /// reset that follows fits it.</summary>
+    void SetExtRamCards(int cards);
     void SaveState(string path);
     void LoadState(string path);
 }
@@ -55,6 +58,8 @@ internal sealed class AppAutomationHost
     public void EjectDisk(int drive, CancellationToken token) => _ui.Invoke(() => _commands.EjectDisk(drive), token);
     public void SetWriteProtect(int drive, bool protectedFlag, CancellationToken token) =>
         _ui.Invoke(() => _commands.SetWriteProtect(drive, protectedFlag), token);
+    public void SetExtRamCards(int cards, CancellationToken token) =>
+        _ui.Invoke(() => _commands.SetExtRamCards(cards), token);
     public void SaveState(string path, CancellationToken token) => _ui.Invoke(() => _commands.SaveState(path), token);
     public void LoadState(string path, CancellationToken token) => _ui.Invoke(() => _commands.LoadState(path), token);
 }

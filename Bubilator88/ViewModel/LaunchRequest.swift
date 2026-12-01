@@ -51,6 +51,9 @@ struct LaunchRequest: Equatable {
   var monitorType: MonitorType?
   /// Memory wait DIP (`-mem_wait`/`-mem_nowait`). nil keeps the current setting.
   var memoryWaitDip: Bool?
+  /// Extended RAM in 128KB cards (`-extram <n>`/`-noextram`): 0, 1 or 8, the
+  /// sizes the settings offer. nil keeps the current setting.
+  var extramCards: Int?
 
   /// Whether the given image file is an `.m3u` / `.m3u8` playlist. The parser
   /// guarantees a playlist is specified alone, so checking the first entry is
@@ -107,6 +110,17 @@ struct LaunchRequest: Equatable {
     var i = 0
     while i < argv.count {
       let arg = argv[i]
+      if arg.lowercased() == "-extram" {
+        // QUASI88's one option that takes a value: the number of cards.
+        guard i + 1 < argv.count else { throw LaunchParseError.badExtRAM(nil) }
+        let value = argv[i + 1]
+        guard let cards = imageNumber(value), [0, 1, 8].contains(cards) else {
+          throw LaunchParseError.badExtRAM(value)
+        }
+        req.extramCards = cards
+        i += 2
+        continue
+      }
       if arg.hasPrefix("-") {
         try req.apply(option: arg)
         i += 1
@@ -170,6 +184,7 @@ struct LaunchRequest: Equatable {
     case "-15k":        monitorType = .khz15
     case "-mem_wait":   memoryWaitDip = true
     case "-mem_nowait": memoryWaitDip = false
+    case "-noextram":   extramCards = 0
     default: throw LaunchParseError.unknownOption(option)
     }
   }
@@ -332,6 +347,9 @@ struct LaunchRequest: Equatable {
     let memWaitDesc = String(
       localized:       "memory wait (default: keep current setting)",
       comment: "CLI --help: description of the -mem_wait/-mem_nowait options")
+    let extramDesc = String(
+      localized:       "extended RAM: 0 none, 1 128KB, 8 1MB (default: keep current setting)",
+      comment: "CLI --help: description of the -extram/-noextram options. The numbers are 128KB cards, as in QUASI88")
     let helpDesc = String(
       localized:       "show this help and exit",
       comment: "CLI --help: description of the -h/-help/--help options")
@@ -352,6 +370,7 @@ struct LaunchRequest: Equatable {
       -romboot, -diskboot    \(bootStrapDesc)
       -24k, -15k             \(monitorDesc)
       -mem_wait, -mem_nowait \(memWaitDesc)
+      -extram <n>, -noextram \(extramDesc)
       -h, -help, --help      \(helpDesc)
 
     \(body)
@@ -368,6 +387,8 @@ enum LaunchParseError: Error, Equatable {
   case badImageNumber(Int)
   case relativePathNotAllowed(String)
   case playlistMustBeAlone
+  /// `-extram` without a value (nil) or with one other than 0, 1 or 8.
+  case badExtRAM(String?)
 }
 
 extension LaunchParseError: LocalizedError {
@@ -404,6 +425,15 @@ extension LaunchParseError: LocalizedError {
         localized:         "\"%@\" is a relative path. URLs must use absolute paths.",
         comment: "Launch URL error: URLs have no working directory to resolve against. %@ is the path as written"),
       path)
+    case .badExtRAM(let value?):
+      return String(format: String(
+        localized:         "-extram takes 0, 1 or 8 (none, 128KB or 1MB), not \"%@\".",
+        comment: "Launch argument error: -extram was given a number of 128KB cards the app does not offer. %@ is the value as written"),
+      value)
+    case .badExtRAM(nil):
+      return String(
+        localized:         "-extram needs a value: 0, 1 or 8 (none, 128KB or 1MB).",
+        comment: "Launch argument error: -extram was the last argument, with no number after it")
     case .playlistMustBeAlone:
       return String(
         localized:         "An m3u/m3u8 playlist must be the only image file (it cannot be combined with .d88 files or with another playlist).",

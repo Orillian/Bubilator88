@@ -16,6 +16,12 @@ public sealed partial class MainWindow : IEmulatorAppCommands
         MountDiskFile(drive, path, imageIndex, writeProtected);
     void IEmulatorAppCommands.EjectDisk(int drive) => EjectDrive(drive);
     void IEmulatorAppCommands.SetWriteProtect(int drive, bool protectedFlag) => SetDriveWriteProtect(drive, protectedFlag);
+    void IEmulatorAppCommands.SetExtRamCards(int cards)
+    {
+        // As the settings dialog does: the next reset fits the new size.
+        _extRamCards = NormalizeExtRamCards(cards);
+        SaveSettings();
+    }
     void IEmulatorAppCommands.SaveState(string path) => SaveStateFile(path);
     void IEmulatorAppCommands.LoadState(string path) => LoadStateFile(path);
 

@@ -210,6 +210,30 @@ struct LaunchRequestTests {
     #expect(try parse([raw, "/d/a.d88"]).memoryWaitDip == expected)
   }
 
+  @Test("拡張RAMオプション", arguments: [
+    (["-extram", "8"], 8), (["-extram", "1"], 1), (["-extram", "0"], 0),
+    (["-EXTRAM", "8"], 8), (["-noextram"], 0), (["-extram", "8", "-noextram"], 0),
+  ])
+  func extramOptions(raw: [String], expected: Int) throws {
+    let req = try parse(raw + ["/d/a.d88"])
+    #expect(req.extramCards == expected)
+    #expect(req.disks == [DiskSpec(path: "/d/a.d88", imageIndex: nil)])
+  }
+
+  @Test("-extram の値は 0/1/8 のみ", arguments: ["2", "16", "-1", "x"])
+  func extramRejectsOtherSizes(value: String) {
+    #expect(throws: LaunchParseError.badExtRAM(value)) {
+      try parse(["-extram", value, "/d/a.d88"])
+    }
+  }
+
+  @Test("-extram の値がなければエラー")
+  func extramNeedsAValue() {
+    #expect(throws: LaunchParseError.badExtRAM(nil)) {
+      try parse(["/d/a.d88", "-extram"])
+    }
+  }
+
   @Test("排他オプションは最後の指定が勝つ (manual.txt:74-76)")
   func lastOptionWins() throws {
     let req = try parse(["-v1s", "-v2", "-4mhz", "-8mhz", "-24k", "-15k",
@@ -235,6 +259,7 @@ struct LaunchRequestTests {
     #expect(req.bootStrap == nil)
     #expect(req.monitorType == nil)
     #expect(req.memoryWaitDip == nil)
+    #expect(req.extramCards == nil)
   }
 
   @Test("引数なしはディスク無し + 全オプション nil")

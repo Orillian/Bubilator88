@@ -126,7 +126,7 @@
     <p>Toggle this at <strong>Bubilator88 &gt; Settings &gt; General &gt; Hardware Configuration &gt; Memory Wait</strong>. This corresponds to DIP SW1-6 on real hardware: enabling it adds one wait state to main memory and text VRAM accesses, slowing the machine slightly. Off on a factory-default PC-8801. Changes take effect on the next reset.</p>
 
     <h2>Launch Arguments</h2>
-    <p>An external launcher or a terminal can start Bubilator88 with a disk and a boot mode already selected. The argument format matches QUASI88: list options such as <code>-v2</code> / <code>-v1h</code> / <code>-v1s</code> / <code>-n</code> (boot mode), <code>-4mhz</code> / <code>-8mhz</code> (CPU clock), <code>-24k</code> / <code>-15k</code> (monitor type), and <code>-mem_wait</code> / <code>-mem_nowait</code> (memory wait) alongside the path of the disk to open.</p>
+    <p>An external launcher or a terminal can start Bubilator88 with a disk and a boot mode already selected. The argument format matches QUASI88: list options such as <code>-v2</code> / <code>-v1h</code> / <code>-v1s</code> / <code>-n</code> (boot mode), <code>-4mhz</code> / <code>-8mhz</code> (CPU clock), <code>-24k</code> / <code>-15k</code> (monitor type), and <code>-mem_wait</code> / <code>-mem_nowait</code> (memory wait), and <code>-extram 0</code> / <code>1</code> / <code>8</code> (extended RAM: none, 128KB, 1MB) alongside the path of the disk to open.</p>
     <p>The same arguments can be passed through the URL scheme, one argument per <code>arg</code> item: <code>bubilator88://boot?arg=-v1h&amp;arg=…</code> (paths must be absolute and percent-encoded).</p>
     <p>For the full syntax, run <code>/Applications/Bubilator88.app/Contents/MacOS/Bubilator88 -h</code> in Terminal.</p>
 

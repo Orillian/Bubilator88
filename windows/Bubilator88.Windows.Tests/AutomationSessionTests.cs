@@ -36,6 +36,8 @@ public sealed class AutomationSessionTests
         public void EjectDisk(int drive) { }
         public (int Drive, bool Protected)? WriteProtect;
         public void SetWriteProtect(int drive, bool protectedFlag) => WriteProtect = (drive, protectedFlag);
+        public int? ExtRamCards;
+        public void SetExtRamCards(int cards) => ExtRamCards = cards;
         public void SaveState(string path) { }
         public void LoadState(string path) { }
     }
@@ -90,6 +92,9 @@ public sealed class AutomationSessionTests
             var error = await Send("tools/call", new JsonObject { ["name"] = "reset" });
             Assert.True(error["result"]!["isError"]!.GetValue<bool>());
             Assert.Equal("Host command refused for testing.", error["result"]!["content"]![0]!["text"]!.GetValue<string>());
+            // ext_ram reaches the app's setting before the (refused) reset.
+            await Send("tools/call", new JsonObject { ["name"] = "reset", ["arguments"] = new JsonObject { ["ext_ram"] = "1mb" } });
+            Assert.Equal(NativeApi.ExtRam_1MB, commands.ExtRamCards);
         }
         finally { NativeApi.b88_destroy(machine); }
     }
