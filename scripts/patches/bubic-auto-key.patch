@@ -10,8 +10,8 @@ index 2413818..41d397e 100644
  
  #define LOG(fmt, ...) do { fprintf(stderr, "[MAIN] " fmt "\n", ##__VA_ARGS__); fflush(stderr); } while(0)
  
-+// Local patch, not upstream: cross-emulator T-state diff (RELEASE_1_5_0_PLAN.md
-+// §9.1) needs a way to feed BubiC the same keystrokes as a Bubilator88
++// Local patch, not upstream: cross-emulator T-state diff (MEMORY_WAIT_STATES.md
++// §6) needs a way to feed BubiC the same keystrokes as a Bubilator88
 +// .b88script, without mounting a disk (the argv-based disk mount this file
 +// used to have is gone from this checkout — see scripts/patches/README.md in
 +// the Bubilator88 repo). EMU::set_auto_key_list/start_auto_key already exist

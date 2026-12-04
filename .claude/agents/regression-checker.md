@@ -33,9 +33,9 @@ You are a regression testing specialist for the Bubilator88 PC-8801 emulator.
   truth for "did we break anything that was working".
 
 ## Key Files
-- docs/develop/REGRESSION_CHECK.md — Regression runner usage and workflow
-- docs/develop/REGRESSION_CHECK_PLAN.md — Per-scenario spec (boot procedure, keys,
-  capture timing) that `capture_reference_screenshots.py` encodes
+- docs/develop/REGRESSION_CHECK.md — Regression runner usage, workflow, and the
+  per-scenario spec (boot procedure, keys, capture timing) that
+  `capture_reference_screenshots.py` encodes
 - docs/develop/ROM_SWEEP.md — Broader compatibility sweep (separate tool)
 - docs/develop/BOOTTESTER.md — BootTester environment variables reference
 - docs/develop/KNOWN_PITFALLS.md — Historical regression patterns

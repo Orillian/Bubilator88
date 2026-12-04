@@ -222,8 +222,7 @@ extension EmulatorViewModel {
   /// **Call only with the loop stopped.** The `machine.bus` reads below take no
   /// `emuQueue` because the single call site is `playScript`, between its
   /// `stop()` and its `start()`; a script's `boot` / `dipsw` step writes the
-  /// same fields from the emulation thread (`RELEASE_1_5_0_PLAN.md` §3.3(e),
-  /// §9.6).
+  /// same fields from the emulation thread (`THREADING.md` §2).
   func adoptScriptSetup(_ steps: [ScriptStep]) {
     // Persist the clock/monitor/memwait only when the script stated them, so an
     // omitted header never rewrites the user's setting. The display always
@@ -328,7 +327,7 @@ extension EmulatorViewModel {
   /// under `emuQueue` rather than read straight off `machine`:
   /// `SubSystem.commitPendingMounts()` writes `drives[i]` from the emulation
   /// thread at the top of every sub-CPU run, which is exactly the swap-delay
-  /// case noted below (`RELEASE_1_5_0_PLAN.md` §3.3(e), §9.6). Only ever
+  /// case noted below (`THREADING.md` §2). Only ever
   /// reached from main — `tickScriptPlayer` hops through
   /// `DispatchQueue.main.async` first — so taking the queue cannot deadlock
   /// against `runFrameForMetal`.

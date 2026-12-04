@@ -3,7 +3,7 @@ import Foundation
 @testable import Bubilator88
 import Bubilator88Core
 
-/// Related to docs/DISK_WRITEBACK_PLAN.md §7 — ensures that on a multi-entry
+/// Related to docs/develop/DISK_WRITEBACK.md §2 — ensures that on a multi-entry
 /// .d88, write-back after `switchDiskImage` lands in the correct bank.
 ///
 /// The scenario of concern: mount a multi-entry D88 with Mount 0&1, switch to a

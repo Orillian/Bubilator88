@@ -4,7 +4,7 @@ regression_compare.py — capture_reference_screenshots.py と同じシナリオ
 再実行し、参照 PPM (/Volumes/CrucialX6/roms/PC88/TEST/SS/) と pixel 単位で
 比較する。
 
-判定基準 (docs/REGRESSION_CHECK_PLAN.md):
+判定基準 (docs/develop/REGRESSION_CHECK.md「シナリオ」):
 - 原則: 完全一致で PASS
 - 例外 1: Wizardry (4MHz/8MHz) は中央のモンスター画像領域を比較対象外。
 - 例外 2: `SCENARIO_TOLERANCE_PCT` に登録したシナリオは規定値未満の差分を
@@ -35,7 +35,7 @@ OUT_BASE = Path("/Volumes/CrucialX6/temp")
 
 WIZARDRY_SCENARIOS = {"Wizardry_4MHz", "Wizardry_8MHz"}
 
-# Wizardry のランダム表示領域 (REGRESSION_CHECK_PLAN.md 準拠):
+# Wizardry のランダム表示領域 (REGRESSION_CHECK.md「シナリオ」準拠):
 # 画面中程のモンスター画像。上を y=0 として y=170..270 (高さ 100 行)、全幅。
 WIZARDRY_MASK_Y_RANGE = (170, 270)  # inclusive both ends
 

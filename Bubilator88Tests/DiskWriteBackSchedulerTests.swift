@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import Bubilator88
 
-/// Item 7 of Phase 4 in docs/DISK_WRITEBACK_PLAN.md §5: verifies that a run of
+/// Item 7 of the checks in docs/develop/DISK_WRITEBACK.md §4: verifies that a run of
 /// consecutive sector writes coalesces into a single write-back.
 ///
 /// `DiskWriteBackScheduler` uses `Timer.scheduledTimer`, so it needs the

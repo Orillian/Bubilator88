@@ -14,9 +14,7 @@ import Synchronization
 ///                   other three stems entirely, while ffmpeg/ffplay assume 7.1
 ///                   and downmix all eight — ch3 (SSG-R) lands in LFE and is
 ///                   discarded, ch2 (SSG-L) collapses to centre mono, and the
-///                   result sits 10–13 dB down. See
-///                   docs/MULTICHANNEL_RECORDING_INVESTIGATION.md for the
-///                   measurements. `.alac` is worse still: the ALAC encoder
+///                   result sits 10–13 dB down. `.alac` is worse still: the ALAC encoder
 ///                   rewrites the layout to an explicit 7.1 tag, which scrambles
 ///                   which channels a downmix picks up.
 ///   - `.stereo`:    Standard 2-channel mix. Plays in any player.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-capture_reference_screenshots.py — docs/REGRESSION_CHECK_PLAN.md に沿って
+capture_reference_screenshots.py — docs/develop/REGRESSION_CHECK.md の「シナリオ」に沿って
 BootTester で全ゲームの参照スクリーンショット (PPM) を取得する。
 
 各ゲームごとに、プランで指定された「比較用の画像」のみを撮影する。

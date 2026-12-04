@@ -1,6 +1,6 @@
 #!/bin/bash
 # Prepares and launches a Thread Sanitizer build for the MANUAL half of the
-# RELEASE_1_5_0_PLAN.md §3.4 soak — the part scripts/tsan_ui_soak.sh cannot
+# THREADING.md §3 soak — the part scripts/tsan_ui_soak.sh cannot
 # reach: debugger stepping and breakpoints, disk/tape operations (NSOpenPanel
 # is out of process) and script playback.
 #
@@ -160,7 +160,7 @@ echo "=== Result ==="
 
 # The report files are the honest gate. Grepping an xcodebuild log for the
 # banner does not work (the report goes to the app's stderr) — that mistake is
-# recorded in RELEASE_1_5_0_PLAN.md §3.4.1. Here we grep the sanitizer's own
+# recorded in THREADING.md §3.2. Here we grep the sanitizer's own
 # files, which do contain it. verbosity=1 means these files always exist, so
 # their presence alone means nothing; the banner is what counts.
 RACES="$(grep -l "WARNING: ThreadSanitizer" "$TSAN_DIR"/race.* 2>/dev/null || true)"
@@ -188,5 +188,5 @@ fi
 echo "PASS: no data race reported (app exited with status $STATUS)."
 echo
 echo "This covers only what you actually exercised. Record what that was in"
-echo "RELEASE_1_5_0_PLAN.md §3.4.1: date, commit, which phases, result."
+echo "THREADING.md §3.3: date, commit, which phases, result."
 echo "Audio (phase 06) still needs a separate non-TSan listening pass."

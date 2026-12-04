@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs the ThreadSoakUITests suite against a Thread Sanitizer build.
 #
-# This is the automatable half of the RELEASE_1_5_0_PLAN.md §3.4 soak. It is a
+# This is the automatable half of the THREADING.md §3 soak. It is a
 # local tool, not CI: the app needs N88.ROM in Application Support, and the UI
 # tests need a real window server session.
 #

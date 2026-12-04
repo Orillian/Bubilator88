@@ -413,7 +413,7 @@ extension EmulatorViewModel {
     var buffer = Array(repeating: UInt8(0), count: PC88.frameBufferSize)
     // Reached on the main thread from a menu command, so the render has to take
     // `emuQueue` — it reads GVRAM and text VRAM while the emulation thread is
-    // writing them (`RELEASE_1_5_0_PLAN.md` §3.3(e), §9.6).
+    // writing them (`THREADING.md` §2).
     let debugTextLayer = debugTextLayerEnabled
     emuQueue.sync {
       renderCurrentFrame(into: &buffer, blinkCursor: false,

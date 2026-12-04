@@ -1,6 +1,10 @@
 // Microbenchmark: AIUpscaler の変換ループ (スカラー現行版 vs Accelerate 版)
 //
-// 調査の背景と結論は docs/develop/ACCELERATE_EVALUATION.md を参照。
+// 結論 (2026-08-05, Apple M4): Accelerate は採用しない。B は vImage のほうが遅い
+// (0.020 ms → 0.031 ms。α を潰す 2 パス目が効く)。
+// A は単体では約 9.7 倍速いが、実機では推論が ANE で飽和しているので
+// フレーム全体の 1.4〜7.1% にしか効かない。推論が 10 ms を切るほど
+// モデルが軽くなったら A を測り直す。
 //
 // 対象:
 //   A) processMultiArrayOutput: CHW planar float(16/32) [0,1] -> BGRA8888
