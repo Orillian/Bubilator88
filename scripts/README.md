@@ -17,7 +17,7 @@
 
 | スクリプト | 用途 |
 | --- | --- |
-| `regression_compare.py` | 15 シナリオを再実行し参照スクリーンショットとピクセル比較 (`/regression`) |
+| `regression_compare.py` | 17 シナリオ (20 枚) を再実行し参照スクリーンショットとピクセル比較 (`/regression`) |
 | `capture_reference_screenshots.py` | 回帰テストの参照スクリーンショットを撮り直す |
 | `ql_thumbnail_check.swift` | Finder と同じ API で Quick Look のサムネイルを要求し、拡張が描いたかアイコンかを表示 (macOS 27 の `qlmanage -t` はアプリの拡張で止まる) |
 | `vm_release_check.sh` | リリース DMG をまっさらな macOS 仮想マシン (Tart) に入れ、拡張の署名・登録、`.d88` の既定アプリ、Quick Look サムネイルを確認 |
@@ -28,6 +28,7 @@
 | `substitute_kanji_check.py` | 回帰シナリオを同梱の代替漢字 ROM で走らせ、実 ROM の参照画面と比較 |
 | `capi_trace_compare.py` | 2 つの C ABI DLL に同じ入力を与え、出力 (映像・音・FDD・保存) を比較 |
 | `tstate_diff.py` | BubiC と命令単位の T-state を比較 (入力は `patches/bubic-cpu-trace.patch` で作る) |
+| `vgm_reg_writes.py` | 非圧縮 VGM から OPN / OPNA のレジスタ書き込みを時刻つきで一覧 (`BOOTTEST_VGM` の出力を調べる) |
 | `ppm_contact_sheet.py` | BootTester の PPM を 1 枚の PNG に並べて目視確認 |
 | `gvram_to_png.py` | メモリダンプの `gvram_{b,r,g}.bin` を PNG 化 |
 | `disasm-roms.sh` | BIOS ROM を z80dasm で逆アセンブル (出力はリポジトリ外) |
