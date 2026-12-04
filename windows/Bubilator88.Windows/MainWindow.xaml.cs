@@ -126,6 +126,7 @@ public sealed partial class MainWindow : Window
     private static extern short GetKeyState(int nVirtKey);
 
     private const int VkControl = 0x11;
+    private const int VkMenu = 0x12;   // Alt
     private static bool KeyHeld(int vk) => (GetKeyState(vk) & 0x8000) != 0;
     private static readonly RoutedEventArgs EmptyArgs = new();
 
@@ -2002,6 +2003,10 @@ public sealed partial class MainWindow : Window
 
         if (key == VirtualKey.N && KeyHeld(0x10)) // VK_SHIFT
             return () => _ = CreateBlankDiskAsync();
+        // Power Cycle: Reset's chord plus Alt, as macOS adds Option (⌥⌘R).
+        // Checked before the Ctrl+R chords below.
+        if (key == VirtualKey.R && KeyHeld(VkMenu))
+            return () => OnPowerCycle(this, EmptyArgs);
         // Checked before the plain Ctrl+R (Reset) below; macOS uses Cmd+Shift+R.
         if (key == VirtualKey.R && KeyHeld(0x10)) // VK_SHIFT
             return () => OnToggleRecording(this, EmptyArgs);
