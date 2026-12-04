@@ -3,11 +3,11 @@ import Foundation
 import Synchronization
 @testable import Bubilator88
 
-/// Invariants of the 1.5.0 two-thread split (`docs/develop/RELEASE_1_5_0_PLAN.md`
-/// §3). `EmulationLoop` and `FramePublisher` are host-layer types with no Metal
+/// Invariants of the 1.5.0 two-thread split (`docs/develop/THREADING.md`).
+/// `EmulationLoop` and `FramePublisher` are host-layer types with no Metal
 /// and no `Machine`, so unlike the rest of the split they can be pinned by
-/// tests — see §8.1, which is otherwise right that thread safety here has no
-/// automated net.
+/// tests — see THREADING.md §3, which is otherwise right that thread safety
+/// here has no automated net.
 struct EmulationLoopTests {
 
   /// Stands in for `EmulatorViewModel`'s step: takes the same serial queue the

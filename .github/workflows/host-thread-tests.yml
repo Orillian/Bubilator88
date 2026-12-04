@@ -1,6 +1,6 @@
 name: Host Thread Tests
 
-# 1.5.0 の 2 スレッド化 (docs/develop/RELEASE_1_5_0_PLAN.md §3) で導入した
+# 1.5.0 の 2 スレッド化 (docs/develop/THREADING.md) で導入した
 # ホスト側の並行性契約を Thread Sanitizer 下で検証する。
 #
 # regression_compare.py は起動後画面の pixel 比較なので、スレッド安全性は
@@ -81,7 +81,7 @@ jobs:
           UNIQUE=$(grep -oE "^Test case '[^']+'" tsan-test.log | sort -u | wc -l | tr -d ' ')
           echo "unique test cases: $UNIQUE (expected $EXPECTED)"
           if [ "$UNIQUE" -lt "$EXPECTED" ]; then
-            echo "::error::Only $UNIQUE of $EXPECTED test cases ran. A suite name probably drifted — see RELEASE_1_5_0_PLAN.md §8.1."
+            echo "::error::Only $UNIQUE of $EXPECTED test cases ran. A suite name probably drifted — see THREADING.md §3.2."
             exit 1
           fi
 

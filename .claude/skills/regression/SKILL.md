@@ -1,6 +1,6 @@
 ---
 name: regression
-description: 15 シナリオの回帰テスト (scripts/regression_compare.py) を実行し、参照スクリーンショットとの pixel 比較結果を報告する。Bubilator88Core の Sources/ を変更したあと、コミット前に必ず実行する。
+description: 17 シナリオ (20 枚) の回帰テスト (scripts/regression_compare.py) を実行し、参照スクリーンショットとの pixel 比較結果を報告する。Bubilator88Core の Sources/ を変更したあと、コミット前に必ず実行する。
 ---
 
 回帰テストを実行して結果を報告せよ。

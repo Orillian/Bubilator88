@@ -31,7 +31,7 @@ xcodebuild test -scheme Bubilator88 -configuration Debug
 # Run UI tests only
 xcodebuild test -scheme Bubilator88 -only-testing:Bubilator88UITests -configuration Debug
 
-# Regression suite (15 scenarios, pixel comparison; also available as /regression).
+# Regression suite (17 scenarios, 20 screenshots, pixel comparison; also /regression).
 # Rebuild BootTester first: the script runs the existing binary without rebuilding.
 swift build --package-path ../Bubilator88Core
 python3 scripts/regression_compare.py
@@ -113,8 +113,8 @@ core work too.
 
 ### Design Documents
 
-`docs/develop` is a private git submodule (`bubio/dev-docs`, `Bubilator88/`
-subfolder) holding internal design notes, investigation logs, and hardware
+`docs/develop` is a private git submodule (the `bubilator88` branch of
+`bubio/dev-docs`) holding internal design notes, investigation logs, and hardware
 spec references (`docs/develop/SPECS/`) that are kept out of this public repo.
 It requires access to the private repo and `git submodule update --init` to
 populate; if it is empty, treat those docs as unavailable rather than assuming
@@ -132,24 +132,11 @@ Updating these docs:
 - **Bump the `docs/develop` pointer in the same commit or PR as the change it
   documents** (`git add docs/develop`), as `c24c408` did.
 
-| Document | Contents |
-| --- | --- |
-| `ARCHITECTURE.md` | Full design document |
-| `KNOWN_PITFALLS.md` | Regression lessons |
-| `BOOTTESTER.md` | CLI test harness |
-| `PERSISTENCE.md` | Inventory of persisted data |
-| `URL_SCHEME.md` | `bubilator88://` URL scheme and CLI launch arguments (QUASI88-compatible syntax, FlipDisk integration) |
-| `AI_MODEL_DOWNLOAD.md` | On-demand download of Quality AI models: `models-v*` release tags, manifest, UX, Windows plan |
-| `FMGEN_FORK_COMPARISON.md` | Fixes in fmgen forks and whether Bubilator88 has them |
-| `M88GN_COMPARISON.md` | M88gn's features and fixes: which are worth taking, which Bubilator88 already has, and what has been taken |
-| `MEMORY_WAIT_STATES.md` | Memory wait specification and status. All four classes (M1 / main RAM / TVRAM / GVRAM) are implemented; waits during HALT are the remaining gap |
-| `RELEASE_1_5_0_PLAN.md` | 1.5.0 plan: dependency order and verification for the two-thread split, SwiftUI modernization, monitor types, GVRAM waits and M1 waits |
-| `RELEASE_EXCLUSIVITY.md` | Why distribution builds use `unchecked` exclusivity, the CI gates that verify it, and how to re-verify locally |
-| `AI_WORKFLOW.md` | Guide to AI-assisted development, written for humans |
-| `AUTOMATION.md` | AI agent control over MCP: the tools in the core's `Bubilator88Automation`, the app's Streamable HTTP server, the headless `bubilator88-mcp`, and the Windows entry point |
-| `TOUCH_SUPPORT.md` | Touch-display MacBook Pro: how macOS delivers touch, what breaks in the app (held keys on the software keyboard, multi-finger input), proposals, and why they wait for hardware (Sidecar or a real Mac; MeowDisplay cannot test it) |
-| `SIRI_APP_INTENTS.md` | Siri and Shortcuts (App Intents): the on-screen disk entity and five intents, why they work only in Team ID-signed builds, and how to test them on a development Mac |
-| `PAR_CHEAT_CODES.md` | 88PAR (`.pat`) cheat code format, pat.dll behaviour from disassembly, and how it maps onto Bubilator88. The primary sources (PATCH.DOC, pat.dll, QUASI88 glue, the code lists) are preserved in `PAR/` |
+`docs/develop/README.md` is the index of these documents. Read it to find the
+one you need; when you add, merge or remove a document, update that index in
+the same dev-docs commit and leave this file alone. Two documents matter for
+almost any change: `ARCHITECTURE.md` (the full design) and `KNOWN_PITFALLS.md`
+(regression lessons from real hardware behaviour).
 
 ## Development Rules
 

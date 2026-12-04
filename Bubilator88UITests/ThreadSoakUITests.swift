@@ -1,6 +1,6 @@
 import XCTest
 
-/// Drives the host-side operations of the `RELEASE_1_5_0_PLAN.md` §3.4 soak
+/// Drives the host-side operations of the `THREADING.md` §3 soak
 /// against a Thread Sanitizer build, so that the manual pass shrinks to the
 /// parts a UI test genuinely cannot reach.
 ///

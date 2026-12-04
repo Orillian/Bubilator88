@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare per-instruction T-state costs between BubiC and Bubilator88.
 
-`RELEASE_1_5_0_PLAN.md` §9.1. The regression suite only proves the emulator
+`MEMORY_WAIT_STATES.md` §6. The regression suite only proves the emulator
 did not change; this proves what it charges, against a reference implementation.
 
 Both sides emit one line per instruction *before* it runs, carrying a

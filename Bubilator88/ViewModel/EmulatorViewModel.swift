@@ -392,7 +392,7 @@ final class EmulatorViewModel {
   /// The flag lands on `emuQueue`, like the debug masks in `+Audio.swift`.
   /// These setters run on the main thread from the settings window while the
   /// sound core reads the same flags to generate samples
-  /// (`RELEASE_1_5_0_PLAN.md` §3.3(c), §9.6).
+  /// (`THREADING.md` §1, §2).
   var pseudoStereo: Bool {
     get { Settings.shared.pseudoStereo }
     set {
@@ -481,7 +481,7 @@ final class EmulatorViewModel {
   /// window, which is why this reads `machine` without taking `emuQueue` —
   /// `ScriptPlayer` writes `machine.clock8MHz` from the emulation thread on a
   /// `clock` or `reset` step. Same rule as the deck read in `performLoad`
-  /// (`RELEASE_1_5_0_PLAN.md` §3.3(e), §9.6). Calling it from a running loop
+  /// (`THREADING.md` §2). Calling it from a running loop
   /// needs an `emuQueue.sync` here instead.
   func syncActiveClockFromMachine() {
     activeClock8MHz = pc88.clock8MHz
@@ -519,7 +519,7 @@ final class EmulatorViewModel {
   /// main thread at moments of its own choosing, while `stepRewindBack()`
   /// rewrites the deck's buffer from the emulation thread — Thread Sanitizer
   /// caught exactly that pair during a ⌘Z hold. Core state reaches the UI by
-  /// being published to it (`RELEASE_1_5_0_PLAN.md` §3.3(e)), never by the UI
+  /// being published to it (`THREADING.md` §2), never by the UI
   /// reaching into the core.
   ///
   /// Written at mount/eject/save-state load, and refreshed by the 4Hz sampler

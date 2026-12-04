@@ -2,9 +2,9 @@ import Testing
 import Foundation
 @testable import Bubilator88
 
-/// Covers items 4 and 5 of the Phase 4 compatibility tests in
-/// docs/DISK_WRITEBACK_PLAN.md §5 — the ones that can be checked against pure
-/// functions without launching the whole app.
+/// Covers items 4 and 5 of the checks in docs/develop/DISK_WRITEBACK.md §4 —
+/// the ones that can be checked against pure functions without launching the
+/// whole app.
 struct DiskWriteBackIOTests {
 
   // MARK: - test helpers

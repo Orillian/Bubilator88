@@ -7,8 +7,8 @@ extension EmulatorViewModel {
   ///
   /// The read takes `emuQueue`: this runs on the main thread from a menu
   /// command, while the emulation thread is writing text VRAM every frame.
-  /// One delayed frame at ⌘C is not worth noticing (`RELEASE_1_5_0_PLAN.md`
-  /// §3.3(e), §9.6).
+  /// One delayed frame at ⌘C is not worth noticing (`THREADING.md`
+  /// §2).
   func copyTextToPasteboard() {
     let text = emuQueue.sync { pc88.copyTextAsUnicode() }
     let pb = NSPasteboard.general
