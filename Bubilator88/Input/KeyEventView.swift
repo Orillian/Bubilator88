@@ -83,6 +83,11 @@ class KeyCaptureNSView: NSView {
   /// Fractional movement remainder, so low sensitivity stays smooth.
   private var accumX: Float = 0
   private var accumY: Float = 0
+  /// True from a press of Command alone until something else happens. A
+  /// release while still true is a tap, which releases the capture: a way
+  /// out for a user who does not know Control+Esc. A Command shortcut
+  /// presses another key first, so it never releases.
+  private var commandTapArmed: Bool = false
 
   override var acceptsFirstResponder: Bool { true }
 
@@ -142,6 +147,7 @@ class KeyCaptureNSView: NSView {
   private func endCapture() {
     guard capturing else { return }
     capturing = false
+    commandTapArmed = false
     CGAssociateMouseAndMouseCursorPosition(1)
     NSCursor.unhide()
     // Release any held buttons so a game doesn't see them stuck.
@@ -153,6 +159,21 @@ class KeyCaptureNSView: NSView {
     turboActive = false
     onTurbo?(false)
     endCapture()
+  }
+
+  /// Release the capture on a tap of Command alone: pressed with no other
+  /// modifier and released before any other key, modifier or button.
+  private func trackCommandTap(_ event: NSEvent) {
+    let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+      .subtracting([.capsLock, .numericPad, .function])
+    if flags == .command {
+      commandTapArmed = capturing && (event.keyCode == 0x37 || event.keyCode == 0x36)
+    } else if flags.isEmpty && commandTapArmed {
+      commandTapArmed = false
+      endCapture()
+    } else {
+      commandTapArmed = false
+    }
   }
 
   private func forwardMovement(_ event: NSEvent) {
@@ -176,10 +197,12 @@ class KeyCaptureNSView: NSView {
 
     monitors.append(NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
       guard let self, self.window?.isKeyWindow == true else { return event }
+      self.commandTapArmed = false
       guard !event.isARepeat else { return event }
       guard !event.modifierFlags.contains(.command) else { return event }
       // Control+Esc → release the captured cursor (re-grab by clicking
-      // the emulation view again).
+      // the emulation view again). A tap of Command also releases it; see
+      // `trackCommandTap`.
       if event.keyCode == 0x35 && event.modifierFlags.contains(.control) && self.capturing {
         self.endCapture()
         return nil  // consume; do not forward Esc to the emulator
@@ -219,6 +242,7 @@ class KeyCaptureNSView: NSView {
 
     monitors.append(NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
       guard let self, self.window?.isKeyWindow == true else { return event }
+      self.trackCommandTap(event)
       let modifiers: [(NSEvent.ModifierFlags, UInt16)] = [
         (.shift, 0x38),
         (.control, 0x3B),
@@ -247,6 +271,7 @@ class KeyCaptureNSView: NSView {
     // Left button.
     monitors.append(NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
       guard let self, self.window?.isKeyWindow == true else { return event }
+      self.commandTapArmed = false
       // Not yet captured: a click *inside the emulation view* grabs the
       // cursor. Clicks elsewhere (status bar, chrome) are left alone.
       if self.mouseModeEnabled && !self.capturing {
@@ -268,6 +293,7 @@ class KeyCaptureNSView: NSView {
     // Right button.
     monitors.append(NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { [weak self] event in
       guard let self, self.window?.isKeyWindow == true else { return event }
+      self.commandTapArmed = false
       if self.offerToZones(event) { return nil }
       if self.capturing { self.rightHeld = true; self.onMouseButton?(self.leftHeld, true) }
       return self.capturing ? nil : event  // suppress context menu while captured
