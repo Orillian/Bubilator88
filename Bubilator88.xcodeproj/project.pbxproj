@@ -1112,7 +1112,7 @@
 			repositoryURL = "https://github.com/bubio/Bubilator88Core.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.16.1;
+				minimumVersion = 1.16.2;
 			};
 		};
 		B6C5000000000000000000E0 /* XCRemoteSwiftPackageReference "Libraries.dev" */ = {
