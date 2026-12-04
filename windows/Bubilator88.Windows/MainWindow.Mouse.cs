@@ -94,6 +94,9 @@ public sealed partial class MainWindow
         // Hide the current cursor immediately, before WinUI updates its shape.
         SetCursor(IntPtr.Zero);
         MouseCaptureIcon.Visibility = Visibility.Visible;
+        // The toast fades; the title keeps the way out in view while the
+        // capture lasts.
+        Title = "Bubilator88 — Shift+Esc to release the mouse";
         RestoreEmulatorFocus();
         ShowToast("Mouse captured — Shift+Esc to release");
         e.Handled = true;
@@ -134,6 +137,7 @@ public sealed partial class MainWindow
         if (!_mouseCaptured) return;
         _mouseCaptured = false;
         MouseCaptureIcon.Visibility = Visibility.Collapsed;
+        Title = "Bubilator88";
         RegisterMouse(false);
         UnclipMouse(IntPtr.Zero);
         MouseInputSurface.SetCaptured(false);

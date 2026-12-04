@@ -264,7 +264,18 @@ final class EmulatorViewModel {
 
   /// Whether the host cursor is currently captured (hidden + locked) for
   /// bus-mouse input. UI-facing flag, driven by `KeyEventView`.
-  var mouseCapturing: Bool = false
+  var mouseCapturing: Bool = false {
+    didSet {
+      guard mouseCapturing, !oldValue else { return }
+      showToast(Self.mouseReleaseHint, duration: .seconds(3))
+    }
+  }
+
+  /// How to release a captured mouse, for the toast shown on capture and the
+  /// window subtitle shown while it lasts.
+  static let mouseReleaseHint = String(
+    localized: "Press Control+Esc to release the mouse",
+    comment: "Toast and window subtitle while the mouse is captured")
 
   /// Whether a timeline script is currently playing back (live mode).
   /// UI-facing flag; the player itself lives in `scriptPlayer`.
@@ -285,11 +296,11 @@ final class EmulatorViewModel {
 
   @ObservationIgnored private var toastDismissTask: Task<Void, Never>?
 
-  func showToast(_ message: String) {
+  func showToast(_ message: String, duration: Duration = .seconds(2)) {
     toastDismissTask?.cancel()
     currentToast = message
     toastDismissTask = Task { @MainActor [weak self] in
-      try? await Task.sleep(for: .seconds(2))
+      try? await Task.sleep(for: duration)
       guard !Task.isCancelled else { return }
       withAnimation { self?.currentToast = nil }
     }

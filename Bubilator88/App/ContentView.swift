@@ -280,6 +280,9 @@ struct ContentView: View {
       }
     }
     .animation(.easeInOut(duration: 0.25), value: viewModel.currentToast != nil)
+    // The title itself must stay "Bubilator88": AppDelegate finds the main
+    // window by it.
+    .navigationSubtitle(viewModel.mouseCapturing ? EmulatorViewModel.mouseReleaseHint : "")
     .background(TouchBarInstaller(viewModel: viewModel))
   }
 
@@ -457,13 +460,14 @@ struct ContentView: View {
       Spacer()
 
       // Mouse capture indicator (shown only while the host cursor is
-      // captured for bus-mouse input). Control+Esc releases it.
+      // captured for bus-mouse input). Control+Esc, or a tap of Command,
+      // releases it.
       if viewModel.mouseCapturing {
         Image(systemName: "computermouse.fill")
           .symbolRenderingMode(.hierarchical)
           .foregroundStyle(Color.accentColor)
           .font(.system(size: 18))
-          .help(String(localized: "Mouse captured — press Control+Esc to release",
+          .help(String(localized: "Mouse captured — press Control+Esc or tap Command to release",
                        comment: "Status bar mouse capture indicator tooltip"))
           .accessibilityLabel(Text(String(localized: "Mouse captured",
                                           comment: "Status bar mouse capture indicator accessibility label")))
