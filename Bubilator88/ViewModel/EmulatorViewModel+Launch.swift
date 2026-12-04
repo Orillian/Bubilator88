@@ -116,9 +116,11 @@ extension EmulatorViewModel {
 
     // Single reset: apply the DIP switches from the current
     // `_bootModeStorage`/Settings, then choose FDD or ROM boot from whether
-    // drive 0 holds a disk. `preserveRAM: true` matches exactly the known-good
-    // path of a manual mount followed by a Cmd+R reset; `preserveRAM: false`
-    // was never verified in this combination, so it is not used.
+    // drive 0 holds a disk. It is a cold reset, as Power Cycle does: a launch
+    // stands for switching the machine on with these disks, so the program the
+    // launch replaces must not leave its RAM behind. `preserveRAM` only decides
+    // whether RAM is cleared; `SubSystem.reset()` runs either way, so the
+    // ordering below holds for both.
     //
     // **Call `reset()` before `applyBootStrap()`** — the opposite order from
     // `performReset`, and deliberately so.
@@ -151,7 +153,7 @@ extension EmulatorViewModel {
       pc88.monitorType = Settings.shared.monitorType
       pc88.memoryWaitDip = Settings.shared.memoryWaitDip
       pc88.cdDriveInstalled = pc88.isCDMounted  // as in performReset
-      pc88.reset(preserveRAM: true)
+      pc88.reset(preserveRAM: false)
       switch forcedBootStrap {
       case .rom:
         pc88.dipSw2 = PC88.resolvedBootStrap(base: sw2Base, hasDiskInDrive0: false)

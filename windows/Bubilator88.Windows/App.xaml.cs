@@ -26,8 +26,23 @@ public partial class App : Application
         InitializeComponent();
     }
 
+    [DllImport("kernel32.dll")]
+    private static extern bool AttachConsole(int processId);
+
+    private const int AttachParentProcess = -1;
+
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+        // -h / -help / --help prints the usage and quits without a window, as
+        // on macOS. Checked before the single-instance redirect, or a running
+        // instance would just come to the front.
+        if (LaunchRequest.WantsHelp(Environment.GetCommandLineArgs()))
+        {
+            PrintUsage();
+            Exit();
+            return;
+        }
+
         // Register before constructing MainWindow: its initialization loads shared
         // settings and starts the emulator, which must only happen in one process.
         _instance = AppInstance.FindOrRegisterForKey("Bubilator88.Main");
@@ -60,6 +75,27 @@ public partial class App : Application
             _window = null;
         };
         _window.Activate();
+    }
+
+    /// <summary>
+    /// Writes the usage to standard output. A WinExe starts without a console:
+    /// redirected output (<c>Bubilator88.exe --help | more</c>) is inherited
+    /// as is, otherwise the text goes to the console of the shell that started
+    /// the app, if there is one.
+    /// </summary>
+    private static void PrintUsage()
+    {
+        try
+        {
+            // Fails harmlessly without a parent console; redirected handles stay.
+            AttachConsole(AttachParentProcess);
+            using var stdout = new System.IO.StreamWriter(Console.OpenStandardOutput());
+            stdout.Write(Environment.NewLine + LaunchRequest.UsageText.ReplaceLineEndings());
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError($"Could not print the usage: {ex}");
+        }
     }
 
     private void OnInstanceActivated(object? sender, AppActivationArguments args)

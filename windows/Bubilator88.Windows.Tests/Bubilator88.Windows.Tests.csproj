@@ -64,6 +64,8 @@
     <Compile Include="..\Bubilator88.Windows\KeyMapping.cs" Link="Linked\KeyMapping.cs" />
     <Compile Include="..\Bubilator88.Windows\UpdateFeed.cs" Link="Linked\UpdateFeed.cs" />
     <Compile Include="..\Bubilator88.Windows\PixelMath.cs" Link="Linked\PixelMath.cs" />
+    <Compile Include="..\Bubilator88.Windows\LaunchRequest.cs" Link="Linked\LaunchRequest.cs" />
+    <Compile Include="..\Bubilator88.Windows\M3UPlaylist.cs" Link="Linked\M3UPlaylist.cs" />
     <Compile Include="..\Bubilator88.Windows\Cheats.cs" Link="Linked\Cheats.cs" />
     <Compile Include="..\Bubilator88.Windows\AIModelStore.cs" Link="Linked\AIModelStore.cs" />
     <Compile Include="..\Bubilator88.Windows\FramePublisher.cs" Link="Linked\FramePublisher.cs" />

@@ -193,6 +193,50 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
         }
     }
 
+    /// <summary>
+    /// Reset for a command-line launch, in the order of macOS
+    /// <c>performLaunch</c>: reset first, then decide the boot strap.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Configure"/> sets the strap before the reset, which is right
+    /// for a manual mount followed by Reset. A launch swaps the disks and resets
+    /// at once, while the sub-system may still hold the new disk in its swap
+    /// delay: drive 0 then reads as empty, and the strap would drop to ROM BASIC
+    /// without spinning the FDD. The reset settles the pending mount, so the
+    /// strap has to come after it. <paramref name="bootStrap"/> forces the strap
+    /// (<c>-romboot</c> / <c>-diskboot</c>); null decides it from drive 0.
+    /// It is a cold reset, as Power Cycle and the macOS launch path do: a launch
+    /// switches the machine on with the new disks, so nothing the replaced
+    /// program left in RAM survives. RAM clearing does not affect the pending
+    /// mount, which the sub-system reset settles either way.
+    /// </remarks>
+    public void ConfigureForLaunch(bool clock8MHz, int dipSw1, int dipSw2Base, int extRamCards,
+                                   int monitorType, bool memoryWaitDip, LaunchBootStrap? bootStrap)
+    {
+        lock (SyncRoot)
+        {
+            NativeApi.b88_set_dipsw1(_handle, dipSw1);
+            NativeApi.b88_set_monitor_type(_handle, monitorType);
+            NativeApi.b88_set_memory_wait_dip(_handle, memoryWaitDip ? 1 : 0);
+            NativeApi.b88_reset(_handle, 0);
+            switch (bootStrap)
+            {
+                case LaunchBootStrap.Rom:
+                    NativeApi.b88_set_dipsw2(_handle, dipSw2Base | NativeApi.DipSw2_RomBoot);
+                    break;
+                case LaunchBootStrap.Disk:
+                    NativeApi.b88_set_dipsw2(_handle, dipSw2Base & ~NativeApi.DipSw2_RomBoot);
+                    break;
+                default:
+                    NativeApi.b88_apply_bootstrap(_handle, dipSw2Base);
+                    break;
+            }
+            NativeApi.b88_set_clock_8mhz(_handle, clock8MHz ? 1 : 0);
+            if (NativeApi.b88_get_ext_ram_cards(_handle) != extRamCards)
+                NativeApi.b88_install_ext_ram(_handle, extRamCards);
+        }
+    }
+
     public void Reset(bool preserveRam = false) { lock (SyncRoot) NativeApi.b88_reset(_handle, preserveRam ? 1 : 0); }
 
     /// <summary>
