@@ -218,16 +218,11 @@ public sealed partial class MainWindow : Window
 
             LoadRecent();
 
-            // Mount a disk passed on the command line (Explorer "Open with",
-            // drag-drop onto the exe, or `Bubilator88.exe game.d88`)
-            // BEFORE the initial boot, so the machine boots from it. Menu mounts
-            // during a session, by contrast, never reset (see MountSingleAsync).
-            string? diskArg = FindDiskArgument();
-            if (diskArg is not null)
-                LoadDiskAtStartup(0, diskArg);
-
             _host.SetMouseMode(_mouseEnabled, _mouseJoystick);
-            ApplyBootConfig();   // initial boot — strap reflects drive 0 occupancy
+            // Initial power-on, with both drives empty (ROM BASIC). Disks
+            // given on the command line are mounted by LaunchFromCommandLine
+            // at the end of OnLoaded, which then power-cycles again.
+            ApplyBootConfig();
 
             _screen = new D3DScreen(ScreenPanel, EmulatorHost.ScreenWidth, EmulatorHost.ScreenHeight);
             _audio = new XAudioSink();
@@ -279,6 +274,12 @@ public sealed partial class MainWindow : Window
             _loop.SetFramesPerStep(_emulationSpeed);
             _loop.Start();
             _ = ApplyAutomationSettingAsync();
+
+            // Command-line arguments (`Bubilator88.exe -v1h game.d88`, Explorer
+            // "Open with", a drop onto the exe) swap disks and settings and
+            // reset, as a launch does on macOS. Last, because it pauses and
+            // resumes the loop.
+            LaunchFromCommandLine();
         }
         catch (Exception ex)
         {
@@ -685,35 +686,6 @@ public sealed partial class MainWindow : Window
 
         byte[] bytes = await File.ReadAllBytesAsync(file.Path);
         await MountSingleAsync(drive, file.Name, bytes, file.Path);
-    }
-
-    private static string? FindDiskArgument()
-    {
-        foreach (string a in Environment.GetCommandLineArgs())
-        {
-            string ext = System.IO.Path.GetExtension(a).ToLowerInvariant();
-            if ((ext == ".d88" || ext == ".d77") && File.Exists(a))
-                return a;
-        }
-        return null;
-    }
-
-    /// Mount a command-line disk into a slot at STARTUP (image 0, no dialog),
-    /// before the initial ApplyBootConfig — so the machine boots from it. This is
-    /// the one place mounting leads to a boot; the strap (set by the upcoming
-    /// ApplyBootConfig) sees drive 0 occupied and selects FDD boot.
-    private void LoadDiskAtStartup(int drive, string path)
-    {
-        if (_host is null) return;
-        try
-        {
-            byte[] bytes = File.ReadAllBytes(path);
-            string name = System.IO.Path.GetFileName(path);
-            int images = _host.ProbeDisk(bytes, out EmulatorHost.ImageInfo[] infos);
-            if (images <= 0) { ShowError($"Failed to parse {name}"); return; }
-            MountDiskExplicit(drive, bytes, name, infos, 0, path);
-        }
-        catch (Exception ex) { ShowError($"Mount failed: {ex.Message}"); }
     }
 
     /// Mount a single drive from a .d88 blob. For a multi-image file the user is
