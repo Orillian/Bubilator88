@@ -53,12 +53,13 @@ fi
 [[ "$build_root" == /* ]] || build_root="$PWD/$build_root"
 output="$build_root/$core/$configuration_dir-$exclusivity"
 derived="$output/DerivedData"
-command=(xcodebuild "${source_args[@]}" -scheme Bubilator88
+settings=(xcodebuild "${source_args[@]}" -scheme Bubilator88
   -configuration "$configuration" -derivedDataPath "$derived"
   -destination 'generic/platform=macOS'
   "SWIFT_ENFORCE_EXCLUSIVE_ACCESS=$exclusivity" "ARCHS=$(uname -m)"
   ONLY_ACTIVE_ARCH=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
-  CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES build)
+  CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES)
+command=("${settings[@]}" build)
 
 printf 'Core: %s; configuration: %s; exclusivity: %s\n' "$core" "$configuration" "$exclusivity"
 printf '%q ' "${command[@]}"
@@ -69,5 +70,12 @@ mkdir -p "$output"
 printf 'Log: %s\n' "$output/build.log"
 cd "$PROJECT"
 "${command[@]}" 2>&1 | tee "$output/build.log"
-app="$derived/Build/Products/$configuration/Bubilator88.app"
+# Xcode's Locations preference (a custom build location, such as Build/ next
+# to the workspace) overrides -derivedDataPath for products, so ask Xcode
+# where they went rather than assuming DerivedData.
+# sed stops at the first target's value itself: `head` would close the pipe
+# on the later targets' lines, and pipefail would then end the script.
+products=$("${settings[@]}" -showBuildSettings 2>/dev/null |
+  sed -n '/^ *BUILT_PRODUCTS_DIR = /{s///p;q;}')
+app="${products:-$derived/Build/Products/$configuration}/Bubilator88.app"
 printf 'App: %s\nLaunch: open %q\n' "$app" "$app"

@@ -1,0 +1,42 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Continue" : {
+      "comment" : "Widget name in the widget gallery",
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "続きから" } }
+      }
+    },
+    "No save states yet" : {
+      "comment" : "Widget: shown where the latest save slots go when none exists",
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ステートセーブはまだありません" } }
+      }
+    },
+    "Nothing played yet" : {
+      "comment" : "Widget: shown before the app has ever quit with a game running",
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだプレイ記録がありません" } }
+      }
+    },
+    "Slot %lld" : {
+      "comment" : "Widget: save slot number",
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "スロット %lld" } }
+      }
+    },
+    "The game you played last, with your latest save states." : {
+      "comment" : "Widget description in the widget gallery",
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "最後に遊んだゲームと、最近のステートセーブを表示します。" } }
+      }
+    },
+    "Untitled" : {
+      "comment" : "Widget: game name when the state has no disk, tape or CD name",
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "名称未設定" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

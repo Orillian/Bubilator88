@@ -1,6 +1,7 @@
 import SwiftUI
 import MetalKit
 import Synchronization
+import WidgetKit
 @_spi(Debug) import Bubilator88Core
 
 /// ViewModel that drives the emulator and provides screen output to SwiftUI.
@@ -924,6 +925,20 @@ final class EmulatorViewModel {
   /// `consumePendingCD()` from `ContentView.onAppear`.
   @ObservationIgnored var pendingCDURL: URL?
 
+  /// A save state the desktop widget asked for before the machine was up.
+  /// `.resume` is consumed by `restoreResumeStateIfNeeded()`, a slot by
+  /// `consumePendingStateLoad()`.
+  @ObservationIgnored var pendingStateLoad: StateLoadRequest?
+
+  /// The widget request expected to have launched the app, which arrives
+  /// over a running machine: whether the launch restored the resume file,
+  /// and until when it may come. Set by `expectLaunchStateRequest(restored:)`,
+  /// cleared by the first state request or any other launch request.
+  @ObservationIgnored var launchStateRequest: (restored: Bool, until: Date)?
+
+  /// The launch's own widget request has been handled, at launch or after.
+  @ObservationIgnored var didHandleLaunchStateRequest = false
+
   /// Command-line arguments are honored exactly once, at startup
   /// (`ContentView.onAppear`), so a window re-creation never re-boots the
   /// game the user launched with.
@@ -1175,6 +1190,7 @@ final class EmulatorViewModel {
         self?.consumePendingScript()
         self?.consumePendingCD()
         self?.consumePendingLaunch()
+        self?.consumePendingStateLoad(atLaunch: false)
       }
     }
   }
@@ -1940,11 +1956,14 @@ final class EmulatorViewModel {
     guard romLoaded else { return }
     if isLoopActive { stop() }
     try? writeSaveState(to: resumeStatePath)
+    WidgetCenter.shared.reloadAllTimelines()
   }
 
   /// Restores the state saved at the last quit, when the setting asks for it
   /// and nothing was opened at launch: a disk, URL, script or command-line
-  /// argument means the user wants that instead. Must run after `loadROMs()`,
+  /// argument means the user wants that instead. The widget's
+  /// `bubilator88://resume` asks for it whatever the setting says, and its
+  /// `load?slot=N` is one of those other things. Must run after `loadROMs()`,
   /// whose `installExtRAM` would replace the extended RAM the state restores,
   /// and before `start()`.
   ///
@@ -1952,10 +1971,18 @@ final class EmulatorViewModel {
   ///   nothing was attempted. A toast shown here would be replaced by
   ///   `start()`'s own.
   func restoreResumeStateIfNeeded() -> String? {
-    guard Settings.shared.resumeOnLaunch, romLoaded,
+    let requested = pendingStateLoad == .resume
+    guard Settings.shared.resumeOnLaunch || requested, romLoaded,
           pendingScriptURL == nil, pendingLaunchRequest == nil, pendingCDURL == nil,
-          !hasCommandLineLaunch,
-          let fileData = try? Data(contentsOf: resumeStatePath) else { return nil }
+          pendingStateLoad == nil || requested,
+          !hasCommandLineLaunch else { return nil }
+    if requested {
+      pendingStateLoad = nil
+      didHandleLaunchStateRequest = true
+    }
+    guard let fileData = try? Data(contentsOf: resumeStatePath) else {
+      return requested ? String(localized: "Save state not found", comment: "") : nil
+    }
     do {
       try applySaveState(fileData, from: resumeStatePath)
       return String(localized: "Resumed", comment: "Toast after restoring the state saved at the last quit")
@@ -1978,7 +2005,7 @@ final class EmulatorViewModel {
   /// Whether the process was launched with arguments that boot something.
   /// Malformed arguments count too: `requestLaunchFromCommandLine()` reports
   /// them, and resuming underneath that alert would be surprising.
-  private var hasCommandLineLaunch: Bool {
+  var hasCommandLineLaunch: Bool {
     do {
       return try LaunchRequest.fromCommandLine() != nil
     } catch {
@@ -1986,11 +2013,60 @@ final class EmulatorViewModel {
     }
   }
 
+  /// Loads the state saved at the last quit, with the usual toast.
+  func loadResumeState() { performLoad(from: resumeStatePath) }
+
+  /// Before a widget request replaces the running machine, keeps it in the
+  /// resume file, so the widget shows the game the user left and its
+  /// `resume` brings them back to it.
+  func keepRunningStateAsResume() {
+    guard romLoaded, !control.isQuitSheetUp else { return }
+    let wasRunning = isLoopActive
+    if wasRunning { stop() }
+    try? writeSaveState(to: resumeStatePath)
+    if wasRunning { start() }
+    WidgetCenter.shared.reloadAllTimelines()
+  }
+
+  /// Loads the resume file and keeps the machine it replaces in its place,
+  /// so the widget's `resume` goes back and forth between the two games.
+  /// If the load fails, the resume file is left as it was.
+  func swapResumeState() {
+    guard romLoaded, !control.isQuitSheetUp else { return }
+    guard let fileData = try? Data(contentsOf: resumeStatePath) else {
+      showToast(String(localized: "Save state not found", comment: ""))
+      return
+    }
+    let leftPath = Self.saveStateDir.appending(component: "resume.swap.b88s")
+    let wasRunning = isLoopActive
+    if wasRunning { stop() }
+    let kept = (try? writeSaveState(to: leftPath)) != nil
+    if wasRunning { start() }
+    do {
+      // Reads the state's metadata from `resumeStatePath`, so the file is
+      // replaced only afterwards.
+      try withLoadWave { try applySaveState(fileData, from: resumeStatePath) }
+      if kept {
+        do {
+          _ = try FileManager.default.replaceItemAt(resumeStatePath, withItemAt: leftPath)
+        } catch {
+          try? FileManager.default.removeItem(at: leftPath)
+        }
+      }
+      showToast(String(localized: "State loaded", comment: ""))
+    } catch {
+      try? FileManager.default.removeItem(at: leftPath)
+      showToast(saveStateLoadErrorMessage(error))
+    }
+    WidgetCenter.shared.reloadAllTimelines()
+  }
+
   func quickSave() { performSave(to: quickSavePath) }
   func quickLoad() { performLoad(from: quickSavePath) }
   func saveState(slot: Int) {
     lastUsedSlot = slot
     performSave(to: saveStatePath(slot: slot))
+    WidgetCenter.shared.reloadAllTimelines()
   }
 
   func loadState(slot: Int) {

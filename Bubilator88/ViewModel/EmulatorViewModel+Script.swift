@@ -39,6 +39,7 @@ extension EmulatorViewModel {
   /// onAppear.
   func requestScriptPlayback(url: URL) {
     guard checkAllowed(.script) else { return }
+    launchStateRequest = nil
     if isMachineUp {
       playScript(url: url)
     } else {

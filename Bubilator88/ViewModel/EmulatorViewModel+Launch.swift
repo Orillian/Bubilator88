@@ -1,5 +1,8 @@
 import AppKit
 import Bubilator88Core
+import Logging
+
+nonisolated private let widgetLog = Logger(label: "App.Widget")
 
 // MARK: - Launch arguments (URL scheme / CLI, QUASI88-compatible)
 //
@@ -16,6 +19,10 @@ extension EmulatorViewModel {
   /// the machine completely untouched.
   func requestLaunch(url: URL) {
     do {
+      if let request = try StateLoadRequest.parse(url, slotCount: SaveSlotList.count) {
+        requestStateLoad(request)
+        return
+      }
       requestLaunch(request: try LaunchRequest.parse(url))
     } catch {
       showAlert(title: String(localized: "Launch URL Error",
@@ -44,10 +51,95 @@ extension EmulatorViewModel {
   /// `consumePendingLaunch()` in `ContentView.onAppear`.
   func requestLaunch(request: LaunchRequest) {
     guard checkAllowed(.media) else { return }
+    launchStateRequest = nil
     if isMachineUp {
       performLaunch(request)
     } else {
       pendingLaunchRequest = request
+    }
+  }
+
+  // MARK: - Save states from the widget
+
+  /// Entry point from `.onOpenURL` for the widget's `resume` and `load` URLs.
+  ///
+  /// On a running machine, the game it replaces goes into the resume file,
+  /// so the widget shows it and its `resume` returns to it: a slot load keeps
+  /// it first, and `resume` swaps the two. The request that launched the app
+  /// (`launchStateRequest`) keeps nothing: the machine has only just booted
+  /// or restored. Before the machine is up the request waits for
+  /// `ContentView.onAppear`.
+  func requestStateLoad(_ request: StateLoadRequest) {
+    guard checkAllowed(.state) else { return }
+    guard isMachineUp else {
+      pendingStateLoad = request
+      return
+    }
+    let launch = takeLaunchStateRequest()
+    widgetLog.info("State request \(request), launch's own: \(launch != nil)")
+    if let launch {
+      loadAsLaunchRequest(request, restored: launch.restored)
+      return
+    }
+    switch request {
+    case .slot(let slot):
+      keepRunningStateAsResume()
+      loadState(slot: slot)
+    case .resume:
+      swapResumeState()
+    }
+  }
+
+  /// How long after `ContentView.onAppear` a request still counts as the one
+  /// that launched the app. A widget tap that launches the app reaches
+  /// `.onOpenURL` after `onAppear`, about 0.3 s later on macOS 27; a slow
+  /// launch is slow before `onAppear`. The system does not tell such a
+  /// launch apart: `launchIsDefaultUserInfoKey` says it is a default one.
+  /// Within the window the machine has only just booted or restored, so a
+  /// later tap taken for the launch's own loses nothing worth keeping.
+  static let launchStateRequestWindow: TimeInterval = 10
+
+  /// Called by `ContentView.onAppear` once the machine runs, to expect the
+  /// widget request that launched the app. `restored` says the launch
+  /// restored the resume file already. Nothing is expected when the request
+  /// was already handled, or when the launch was for something else (a disk,
+  /// URL, CD, script or command-line arguments).
+  func expectLaunchStateRequest(restored: Bool) {
+    guard !didHandleLaunchStateRequest, pendingStateLoad == nil,
+          pendingLaunchRequest == nil, pendingCDURL == nil, pendingScriptURL == nil,
+          !hasCommandLineLaunch else { return }
+    launchStateRequest = (restored, .now.addingTimeInterval(Self.launchStateRequestWindow))
+  }
+
+  /// The expected launch request, once, while its window is open.
+  private func takeLaunchStateRequest() -> (restored: Bool, until: Date)? {
+    defer { launchStateRequest = nil }
+    guard let launch = launchStateRequest, Date.now < launch.until else { return nil }
+    return launch
+  }
+
+  /// Loads the request that launched the app, keeping nothing: a slot
+  /// replaces a machine that has only just booted, and `resume` is already
+  /// running when the launch restored it.
+  private func loadAsLaunchRequest(_ request: StateLoadRequest, restored: Bool) {
+    didHandleLaunchStateRequest = true
+    switch request {
+    case .slot(let slot): loadState(slot: slot)
+    case .resume: if !restored { loadResumeState() }
+    }
+  }
+
+  /// Handles a request that waited for the machine. At launch it is the
+  /// launch's own (a `.resume` that `restoreResumeStateIfNeeded()` did not
+  /// take, because something else was opened too, still loads); behind the
+  /// quit sheet it goes the usual way.
+  func consumePendingStateLoad(atLaunch: Bool) {
+    guard let request = pendingStateLoad else { return }
+    pendingStateLoad = nil
+    if atLaunch {
+      loadAsLaunchRequest(request, restored: false)
+    } else {
+      requestStateLoad(request)
     }
   }
 
