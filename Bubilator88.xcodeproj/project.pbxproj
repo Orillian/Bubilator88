@@ -16,6 +16,8 @@
 		B6C4000000000000000000ED /* Bubilator88VGMPreview.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B6C4000000000000000000E2 /* Bubilator88VGMPreview.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B6C2000000000000000000F1 /* Bubilator88Core in Frameworks */ = {isa = PBXBuildFile; productRef = B6C2000000000000000000F0 /* Bubilator88Core */; };
 		B6C4000000000000000000F1 /* Bubilator88Core in Frameworks */ = {isa = PBXBuildFile; productRef = B6C4000000000000000000F0 /* Bubilator88Core */; };
+		B6C6000000000000000000ED /* Bubilator88Widget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B6C6000000000000000000E2 /* Bubilator88Widget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B6C6000000000000000000F1 /* Bubilator88Core in Frameworks */ = {isa = PBXBuildFile; productRef = B6C6000000000000000000F0 /* Bubilator88Core */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -54,6 +56,13 @@
 			remoteGlobalIDString = B6C4000000000000000000E1;
 			remoteInfo = Bubilator88VGMPreview;
 		};
+		B6C6000000000000000000EE /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B62EED602F4BE8160011A29B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B6C6000000000000000000E1;
+			remoteInfo = Bubilator88Widget;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -66,6 +75,7 @@
 				B6C1000000000000000000ED /* Bubilator88QuickLook.appex in Embed Foundation Extensions */,
 				B6C2000000000000000000ED /* Bubilator88QuickLookPreview.appex in Embed Foundation Extensions */,
 				B6C4000000000000000000ED /* Bubilator88VGMPreview.appex in Embed Foundation Extensions */,
+				B6C6000000000000000000ED /* Bubilator88Widget.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -80,6 +90,7 @@
 		B6C1000000000000000000E2 /* Bubilator88QuickLook.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Bubilator88QuickLook.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B6C2000000000000000000E2 /* Bubilator88QuickLookPreview.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Bubilator88QuickLookPreview.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B6C4000000000000000000E2 /* Bubilator88VGMPreview.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Bubilator88VGMPreview.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B6C6000000000000000000E2 /* Bubilator88Widget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Bubilator88Widget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -110,6 +121,39 @@
 				Info.plist,
 			);
 			target = B6C4000000000000000000E1 /* Bubilator88VGMPreview */;
+		};
+		B6C6000000000000000000EA /* Exceptions for "Bubilator88Widget" folder in "Bubilator88Widget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = B6C6000000000000000000E1 /* Bubilator88Widget */;
+		};
+		B6C6000000000000000000EB /* Exceptions for "Shared" folder in "Bubilator88Widget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				"BlankDisks/2D-basic.d88.gz",
+				"BlankDisks/2D-erased.d88.gz",
+				"BlankDisks/2DD-basic.d88.gz",
+				"BlankDisks/2DD-erased.d88.gz",
+				"BlankDisks/2HD-basic.d88.gz",
+				"BlankDisks/2HD-erased.d88.gz",
+				BlankDisks/README.md,
+				BlankDisks/manifest.json,
+				DiskThumbnailSetting.swift,
+				Gzip.swift,
+				Rhythm/Rhythm_BD.wav,
+				Rhythm/Rhythm_HH.wav,
+				Rhythm/Rhythm_RIM.wav,
+				Rhythm/Rhythm_SD.wav,
+				Rhythm/Rhythm_TOM.wav,
+				Rhythm/Rhythm_TOP.wav,
+				RhythmSamples.swift,
+				"SubstituteKanji/Shinonome-LICENSE.txt",
+				SubstituteKanji/SubstituteKANJI1.ROM,
+				SubstituteKanji/SubstituteKANJI2.ROM,
+			);
+			target = B6C6000000000000000000E1 /* Bubilator88Widget */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -142,6 +186,9 @@
 		};
 		B6C1000000000000000000EB /* Shared */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B6C6000000000000000000EB /* Exceptions for "Shared" folder in "Bubilator88Widget" target */,
+			);
 			path = Shared;
 			sourceTree = "<group>";
 		};
@@ -159,6 +206,14 @@
 				B6C4000000000000000000EA /* Exceptions for "Bubilator88VGMPreview" folder in "Bubilator88VGMPreview" target */,
 			);
 			path = Bubilator88VGMPreview;
+			sourceTree = "<group>";
+		};
+		B6C6000000000000000000E9 /* Bubilator88Widget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B6C6000000000000000000EA /* Exceptions for "Bubilator88Widget" folder in "Bubilator88Widget" target */,
+			);
+			path = Bubilator88Widget;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -212,6 +267,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B6C6000000000000000000E4 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B6C6000000000000000000F1 /* Bubilator88Core in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -222,6 +285,7 @@
 				B6C1000000000000000000E9 /* Bubilator88QuickLook */,
 				B6C2000000000000000000E9 /* Bubilator88QuickLookPreview */,
 				B6C4000000000000000000E9 /* Bubilator88VGMPreview */,
+				B6C6000000000000000000E9 /* Bubilator88Widget */,
 				B6C1000000000000000000EB /* Shared */,
 				B62EED782F4BE8170011A29B /* Bubilator88Tests */,
 				B62EED822F4BE8170011A29B /* Bubilator88UITests */,
@@ -241,6 +305,7 @@
 				B6C1000000000000000000E2 /* Bubilator88QuickLook.appex */,
 				B6C2000000000000000000E2 /* Bubilator88QuickLookPreview.appex */,
 				B6C4000000000000000000E2 /* Bubilator88VGMPreview.appex */,
+				B6C6000000000000000000E2 /* Bubilator88Widget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -263,6 +328,7 @@
 				B6C1000000000000000000EF /* PBXTargetDependency */,
 				B6C2000000000000000000EF /* PBXTargetDependency */,
 				B6C4000000000000000000EF /* PBXTargetDependency */,
+				B6C6000000000000000000EF /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				B62EED6A2F4BE8160011A29B /* Bubilator88 */,
@@ -396,6 +462,30 @@
 			productReference = B6C4000000000000000000E2 /* Bubilator88VGMPreview.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		B6C6000000000000000000E1 /* Bubilator88Widget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B6C6000000000000000000E6 /* Build configuration list for PBXNativeTarget "Bubilator88Widget" */;
+			buildPhases = (
+				B6C6000000000000000000E3 /* Sources */,
+				B6C6000000000000000000E4 /* Frameworks */,
+				B6C6000000000000000000E5 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B6C1000000000000000000EB /* Shared */,
+				B6C6000000000000000000E9 /* Bubilator88Widget */,
+			);
+			name = Bubilator88Widget;
+			packageProductDependencies = (
+				B6C6000000000000000000F0 /* Bubilator88Core */,
+			);
+			productName = Bubilator88Widget;
+			productReference = B6C6000000000000000000E2 /* Bubilator88Widget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -426,6 +516,9 @@
 					B6C4000000000000000000E1 = {
 						CreatedOnToolsVersion = 26.2;
 					};
+					B6C6000000000000000000E1 = {
+						CreatedOnToolsVersion = 26.2;
+					};
 				};
 			};
 			buildConfigurationList = B62EED632F4BE8160011A29B /* Build configuration list for PBXProject "Bubilator88" */;
@@ -453,6 +546,7 @@
 				B6C1000000000000000000E1 /* Bubilator88QuickLook */,
 				B6C2000000000000000000E1 /* Bubilator88QuickLookPreview */,
 				B6C4000000000000000000E1 /* Bubilator88VGMPreview */,
+				B6C6000000000000000000E1 /* Bubilator88Widget */,
 			);
 		};
 /* End PBXProject section */
@@ -494,6 +588,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		B6C4000000000000000000E5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B6C6000000000000000000E5 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -545,6 +646,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B6C6000000000000000000E3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -572,6 +680,11 @@
 			isa = PBXTargetDependency;
 			target = B6C4000000000000000000E1 /* Bubilator88VGMPreview */;
 			targetProxy = B6C4000000000000000000EE /* PBXContainerItemProxy */;
+		};
+		B6C6000000000000000000EF /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B6C6000000000000000000E1 /* Bubilator88Widget */;
+			targetProxy = B6C6000000000000000000EE /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1038,6 +1151,64 @@
 			};
 			name = Release;
 		};
+		B6C6000000000000000000E7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Bubilator88Widget/Bubilator88Widget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 8;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = Z9RG6Y45L5;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Bubilator88Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.7.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bubio.Bubilator88.Widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		B6C6000000000000000000E8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Bubilator88Widget/Bubilator88Widget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 8;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = Z9RG6Y45L5;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Bubilator88Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.7.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bubio.Bubilator88.Widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1104,6 +1275,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		B6C6000000000000000000E6 /* Build configuration list for PBXNativeTarget "Bubilator88Widget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B6C6000000000000000000E7 /* Debug */,
+				B6C6000000000000000000E8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -1142,6 +1322,11 @@
 			productName = Bubilator88Core;
 		};
 		B6C4000000000000000000F0 /* Bubilator88Core */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B6AA00012F4BF000002BAE55 /* XCRemoteSwiftPackageReference "Bubilator88Core" */;
+			productName = Bubilator88Core;
+		};
+		B6C6000000000000000000F0 /* Bubilator88Core */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = B6AA00012F4BF000002BAE55 /* XCRemoteSwiftPackageReference "Bubilator88Core" */;
 			productName = Bubilator88Core;

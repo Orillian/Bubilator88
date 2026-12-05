@@ -33,7 +33,8 @@ struct SaveSlotSection: Equatable {
 enum SaveSlotList {
 
   /// Number of save-state slots, numbered from 1.
-  static let count = 30
+  /// `SaveSlotSummary` holds it, so the widget sees the same slots.
+  static let count = SaveSlotSummary.slotCount
   static let slots = 1...count
 
   /// Filter, order and group `entries` for the picker.

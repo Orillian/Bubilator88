@@ -152,6 +152,8 @@ struct ContentView: View {
       viewModel.renderScreen()
       viewModel.start()
       if let resumeToast { viewModel.showToast(resumeToast) }
+      // The widget request that launched the app may still be on its way.
+      viewModel.expectLaunchStateRequest(restored: resumeToast != nil)
       // Only now may Siri and Shortcuts act on the machine: an intent that
       // arrives earlier would save or mount over a machine with no ROMs.
       AppIntentsHost.viewModel = viewModel
@@ -168,6 +170,8 @@ struct ContentView: View {
       // Same deferral for a `bubilator88://boot` URL that arrived
       // before the run loop was ready (cold launch).
       viewModel.consumePendingLaunch()
+      // And a save slot the desktop widget asked for.
+      viewModel.consumePendingStateLoad(atLaunch: true)
     }
     // `NotificationCenter.notifications` rather than `.onReceive`: these were
     // the view layer's only dependency on Combine.

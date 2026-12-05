@@ -7078,6 +7078,17 @@
         }
       }
     },
+    "The URL does not name a save slot." : {
+      "comment" : "Error: bubilator88://load without a valid slot=N",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL がセーブスロットを指していません。"
+          }
+        }
+      }
+    },
     "The URL has no \"arg\" query items." : {
       "comment" : "Launch URL error: arguments are passed as repeated arg= query items",
       "localizations" : {

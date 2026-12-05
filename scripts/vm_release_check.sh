@@ -134,6 +134,7 @@ echo "-- registered extensions"
 pluginkit -m -v -i com.bubio.Bubilator88.QuickLook
 pluginkit -m -v -i com.bubio.Bubilator88.QuickLookPreview
 pluginkit -m -v -i com.bubio.Bubilator88.VGMPreview
+pluginkit -m -v -i com.bubio.Bubilator88.Widget
 
 echo "-- .d88 handler"
 "$S/d88_handler"
