@@ -1496,11 +1496,14 @@ final class EmulatorViewModel {
       // has connected to use it. It takes effect at the reset below, and the
       // boot strap depends on it.
       pc88.cdDriveInstalled = pc88.isCDMounted
-      pc88.applyBootStrap(base: sw2Base)
       // Like the DIP switches, the monitor type only takes effect on reset.
       pc88.monitorType = monitorType
       pc88.memoryWaitDip = memoryWaitDip
+      // Reset before choosing the boot strap, as `performLaunch` does: the
+      // reset seats a disk still in its swap delay, which a reset right
+      // after a mount (a dropped disk) would otherwise read as no disk.
       pc88.reset(preserveRAM: !cold)
+      pc88.applyBootStrap(base: sw2Base)
       pc88.clock8MHz = use8MHz
       pc88.cpuOverclock = cpuOverclock
     }

@@ -9,9 +9,10 @@ extension EmulatorViewModel {
   /// and boot it in N88-BASIC V2 at 8MHz, the mode the CD software is
   /// written for. The reset brings in the CD-ROM drive, which is there
   /// whenever a CD is in at reset, and the CD BIOS boots the disc. The mode
-  /// and the clock stay that way afterwards.
+  /// and the clock stay that way afterwards. `cold` makes the reset a power
+  /// cycle.
   @discardableResult
-  func mountCD(url: URL) -> Bool {
+  func mountCD(url: URL, cold: Bool = false) -> Bool {
     guard checkAllowed(.media) else { return false }
     // Only the flag: the machine's copy is replaced at the reset below, not
     // under a running program.
@@ -37,7 +38,7 @@ extension EmulatorViewModel {
     // reset the machine; the reset below picks both up.
     _bootModeStorage = .n88v2
     Settings.shared.clock8MHz = true
-    reset()
+    reset(cold: cold)
     return true
   }
 

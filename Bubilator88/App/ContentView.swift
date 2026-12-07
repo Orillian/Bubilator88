@@ -310,7 +310,7 @@ struct ContentView: View {
         return
       }
       if ["cue", "ccd"].contains(url.pathExtension.lowercased()) {
-        Task { @MainActor in viewModel.mountCD(url: url) }
+        Task { @MainActor in viewModel.mountCD(url: url, cold: Settings.shared.coldBootOnDrop) }
         return
       }
       // An archive still goes to the disk drive: it could hold either.
@@ -318,9 +318,7 @@ struct ContentView: View {
         Task { @MainActor in viewModel.mountTape(url: url) }
         return
       }
-      Task { @MainActor in
-        viewModel.mountDisk(url: url, drive: -1)
-      }
+      Task { @MainActor in viewModel.mountDroppedDisk(url: url) }
     }
     return true
   }

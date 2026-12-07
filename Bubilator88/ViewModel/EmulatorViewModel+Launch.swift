@@ -214,8 +214,7 @@ extension EmulatorViewModel {
     // whether RAM is cleared; `SubSystem.reset()` runs either way, so the
     // ordering below holds for both.
     //
-    // **Call `reset()` before `applyBootStrap()`** — the opposite order from
-    // `performReset`, and deliberately so.
+    // **Call `reset()` before `applyBootStrap()`**, as `performReset` does too.
     //
     // Right after a disk swap, `SubSystem`'s `pendingMount` (the 400,000
     // T-state swap delay) may still be uncommitted with `subSystem.drives[0]`
