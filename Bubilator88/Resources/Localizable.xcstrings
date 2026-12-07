@@ -4990,6 +4990,16 @@
         }
       }
     },
+    "Power cycle when a disk is dropped" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ドロップしたディスクで電源を入れ直す"
+          }
+        }
+      }
+    },
     "Preserve Pitch at Fast Speeds" : {
       "localizations" : {
         "ja" : {
@@ -7592,6 +7602,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ONにするとFinderのアイコンにディスクイメージの起動画面が表示されます。"
+          }
+        }
+      }
+    },
+    "When on, a disk or CD dropped on the screen boots from a cold start." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ONにすると、画面にドロップしたディスクやCDで電源を入れ直して起動します。"
           }
         }
       }

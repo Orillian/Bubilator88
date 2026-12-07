@@ -49,6 +49,12 @@ struct GeneralSettingsTab: View {
       }
 
       Section {
+        Toggle("Power cycle when a disk is dropped", isOn: $settings.coldBootOnDrop)
+        Text("When on, a disk or CD dropped on the screen boots from a cold start.")
+          .settingsDescriptionStyle()
+      }
+
+      Section {
         Toggle("Keep running in the background", isOn: $settings.runInBackground)
         Toggle("Play sound in the background", isOn: $settings.backgroundAudio)
           .disabled(!settings.runInBackground)

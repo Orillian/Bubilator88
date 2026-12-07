@@ -42,6 +42,7 @@ final class Settings {
     static let showDebugMenu             = "showDebugMenu"
     static let tapeAutoBoot              = "tapeAutoBoot"
     static let resetAnimationEnabled     = "resetAnimationEnabled"
+    static let coldBootOnDrop            = "coldBootOnDrop"
     static let loadAnimationEnabled      = "loadAnimationEnabled"
     static let showTapeInStatusBar       = "showTapeInStatusBar"
     static let showCDInStatusBar         = "showCDInStatusBar"
@@ -196,6 +197,12 @@ final class Settings {
   /// Play a Thanos-style dissolve animation when the user resets the machine.
   var resetAnimationEnabled: Bool = true {
     didSet { UserDefaults.standard.set(resetAnimationEnabled, forKey: Keys.resetAnimationEnabled) }
+  }
+
+  /// Power-cycle the machine after a disk image or CD image dropped on the
+  /// screen is mounted, so it boots from it.
+  var coldBootOnDrop: Bool = true {
+    didSet { UserDefaults.standard.set(coldBootOnDrop, forKey: Keys.coldBootOnDrop) }
   }
 
   /// Play a distortion wave from the old screen to the new one when the user
@@ -731,6 +738,9 @@ final class Settings {
     }
     if let v = UserDefaults.standard.object(forKey: Keys.resetAnimationEnabled) as? Bool {
       resetAnimationEnabled = v
+    }
+    if let v = UserDefaults.standard.object(forKey: Keys.coldBootOnDrop) as? Bool {
+      coldBootOnDrop = v
     }
     if let v = UserDefaults.standard.object(forKey: Keys.loadAnimationEnabled) as? Bool {
       loadAnimationEnabled = v

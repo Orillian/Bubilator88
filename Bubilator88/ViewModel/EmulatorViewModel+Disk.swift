@@ -116,33 +116,44 @@ extension EmulatorViewModel {
   /// Type-safe entry point. Its only job is reading the file and dispatching
   /// between archive and direct; the actual mounting is delegated to
   /// `mountArchive` or `mountDirectD88`.
-  func mountDisk(url: URL, target: MountTarget) {
+  ///
+  /// Returns false when nothing was mounted: the file could not be read or
+  /// parsed (an alert has said so). A picker that opens returns true.
+  @discardableResult
+  func mountDisk(url: URL, target: MountTarget) -> Bool {
     if M3UPlaylist.isPlaylist(url) {
-      mountM3U(url: url, target: target)
-      return
+      return mountM3U(url: url, target: target)
     }
     let accessing = url.startAccessingSecurityScopedResource()
     defer { if accessing { url.stopAccessingSecurityScopedResource() } }
     guard let data = try? Data(contentsOf: url) else {
       presentDiskLoadErrorAlert(fileName: url.lastPathComponent, reason: .unreadable)
-      return
+      return false
     }
     Settings.shared.addRecentFile(url: url, kind: .disk)
 
     if let entries = ArchiveExtractor.extractDiskImages(data) {
-      mountArchive(url: url, data: data, entries: entries, target: target)
+      return mountArchive(url: url, data: data, entries: entries, target: target)
     } else {
-      mountDirectD88(url: url, data: data, target: target)
+      return mountDirectD88(url: url, data: data, target: target)
     }
+  }
+
+  /// A disk image dropped on the screen: mounts it with Mount 0&1, then
+  /// power-cycles the machine when Settings say so, so it boots from it.
+  func mountDroppedDisk(url: URL) {
+    guard mountDisk(url: url, target: .both),
+          Settings.shared.coldBootOnDrop else { return }
+    reset(cold: true)
   }
 
   // MARK: - Archive mount path
 
   private func mountArchive(url: URL, data: Data,
-                            entries: [ArchiveEntry], target: MountTarget) {
+                            entries: [ArchiveEntry], target: MountTarget) -> Bool {
     guard !entries.isEmpty else {
       presentDiskLoadErrorAlert(fileName: url.lastPathComponent, reason: .emptyArchive)
-      return
+      return false
     }
     // If the cache cannot be created, carry on from memory; write-back then
     // falls through to the ModifiedDisks fallback.
@@ -159,7 +170,7 @@ extension EmulatorViewModel {
     }
     switch target {
     case .both:
-      mountArchiveBoth(url: url, entries: entries, cacheDir: cacheDir, cache: cache)
+      return mountArchiveBoth(url: url, entries: entries, cacheDir: cacheDir, cache: cache)
     case .drive(let drive):
       if entries.count == 1 {
         let entry = entries[0]
@@ -177,12 +188,14 @@ extension EmulatorViewModel {
         diskPickerDrive = drive
       }
     }
+    return true
   }
 
   /// Mount 0&1: flatten all D88 images across archive entries, place
-  /// images[0] on drive 0 and images[1] on drive 1.
+  /// images[0] on drive 0 and images[1] on drive 1. False when no entry
+  /// parsed as a disk, so nothing was mounted.
   private func mountArchiveBoth(url: URL, entries: [ArchiveEntry],
-                                cacheDir: URL?, cache: DiskCacheManager) {
+                                cacheDir: URL?, cache: DiskCacheManager) -> Bool {
     var allDisks: [(disk: D88Disk, name: String, entryName: String)] = []
     var groups: [DiskImageGroup] = []
     for entry in entries {
@@ -210,26 +223,26 @@ extension EmulatorViewModel {
         originArchiveURL: url, fileName: fileName, imageGroups: groups
       ))
     }
-    if let first = allDisks.first {
-      mountSlot(first, drive: 0, imageIndex: 0)
-    }
+    guard let first = allDisks.first else { return false }
+    mountSlot(first, drive: 0, imageIndex: 0)
     if allDisks.count >= 2 {
       mountSlot(allDisks[1], drive: 1, imageIndex: 1)
     } else {
       ejectDisk(drive: 1)
     }
+    return true
   }
 
   // MARK: - Direct .d88 mount path
 
-  private func mountDirectD88(url: URL, data: Data, target: MountTarget) {
+  private func mountDirectD88(url: URL, data: Data, target: MountTarget) -> Bool {
     let disks = D88Disk.parseAll(data: Array(data))
     guard !disks.isEmpty else {
       presentDiskLoadErrorAlert(
         fileName: url.lastPathComponent,
         reason: classifyDiskLoadFailure(data: Array(data))
       )
-      return
+      return false
     }
 
     switch target {
@@ -250,6 +263,7 @@ extension EmulatorViewModel {
         diskPickerDrive = drive
       }
     }
+    return true
   }
 
   // MARK: - M3U playlist mount path
@@ -264,16 +278,16 @@ extension EmulatorViewModel {
   /// list. This keeps disk write-back correct: `DiskWriteBackIO.writeBank`
   /// writes the current image index into `sourceURL`, so a per-file index
   /// must address a bank that actually exists in that file.
-  private func mountM3U(url: URL, target: MountTarget) {
+  private func mountM3U(url: URL, target: MountTarget) -> Bool {
     let accessing = url.startAccessingSecurityScopedResource()
     defer { if accessing { url.stopAccessingSecurityScopedResource() } }
     guard let entryURLs = M3UPlaylist.entryURLs(contentsOf: url) else {
       presentDiskLoadErrorAlert(fileName: url.lastPathComponent, reason: .unreadable)
-      return
+      return false
     }
     guard !entryURLs.isEmpty else {
       presentDiskLoadErrorAlert(fileName: url.lastPathComponent, reason: .emptyArchive)
-      return
+      return false
     }
     Settings.shared.addRecentFile(url: url, kind: .disk)
 
@@ -296,7 +310,7 @@ extension EmulatorViewModel {
           fileName: entryURLs[0].lastPathComponent,
           reason: classifyM3UEntryFailure(entryURLs[0])
         )
-        return
+        return false
       }
       if entryURLs.count >= 2, mountEntry(entryURLs[1], drive: 1) {
         // drive 1 mounted from the second entry
@@ -309,8 +323,10 @@ extension EmulatorViewModel {
           fileName: entryURLs[0].lastPathComponent,
           reason: classifyM3UEntryFailure(entryURLs[0])
         )
+        return false
       }
     }
+    return true
   }
 
   /// Classify why an `.m3u` entry could not be mounted (file missing vs. not
