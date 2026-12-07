@@ -209,11 +209,21 @@ final class EmulatorViewModel {
     }
   }
 
-  /// DEBUG-only experiment: keep the text layer out of the scanline dimming,
-  /// the way XM8's SDL port does. Not persisted — always off at launch, since
-  /// dimming everything uniformly is what a real CRT does.
-  var debugTextScanlineExempt: Bool = false {
-    didSet { pushVideoFilterToMetalView() }
+  /// Monitor type the machine was last reset with. The setting only takes
+  /// effect on reset, so the display follows this rather than `Settings`.
+  private(set) var activeMonitorType: MonitorType = .khz24 {
+    didSet {
+      if activeMonitorType != oldValue { pushVideoFilterToMetalView() }
+    }
+  }
+
+  /// Whether the text layer stays out of the scanline dimming. On a 24kHz
+  /// monitor the CRTC draws each character row on 16 rasters, so text fills
+  /// all 400 lines while 200-line graphics leave a gap between lines. On a
+  /// 15kHz monitor text uses 8 rasters per row — the same 200 lines as the
+  /// graphics — so the gaps fall across text too.
+  var textScanlineExempt: Bool {
+    activeMonitorType == .khz24
   }
 
   var isScanlineAvailable: Bool {
@@ -228,7 +238,7 @@ final class EmulatorViewModel {
   /// alpha marks never reach the AI upscaler or any other consumer of the
   /// shared pixel buffer.
   var markTextPixelsForDisplay: Bool {
-    effectiveScanlineEnabled && debugTextScanlineExempt
+    effectiveScanlineEnabled && textScanlineExempt
   }
 
   private func pushVideoFilterToMetalView() {
@@ -236,7 +246,7 @@ final class EmulatorViewModel {
     metalView?.updateVideoFilter(
       videoFilter,
       scanlineEnabled: effectiveScanlineEnabled,
-      textScanlineExempt: debugTextScanlineExempt
+      textScanlineExempt: textScanlineExempt
     )
   }
 
@@ -473,9 +483,10 @@ final class EmulatorViewModel {
   /// Currently active clock mode (reflects what Machine is actually using)
   private(set) var activeClock8MHz: Bool = true
 
-  /// Sync the status-bar clock indicator to the machine's actual clock.
-  /// Used by the script-playback path (a separate file, which can't reach
-  /// the file-private setter) to reflect a script-set clock.
+  /// Sync the status-bar clock indicator and the display's monitor type to
+  /// the machine's actual values. Used by the script-playback path (a
+  /// separate file, which can't reach the file-private setters) to reflect a
+  /// script-set clock or monitor.
   ///
   /// **Call only with the loop stopped.** Both call sites (`performLaunch`,
   /// `adoptScriptSetup` via `playScript`) sit inside a `stop()` … `start()`
@@ -486,6 +497,7 @@ final class EmulatorViewModel {
   /// needs an `emuQueue.sync` here instead.
   func syncActiveClockFromMachine() {
     activeClock8MHz = pc88.clock8MHz
+    activeMonitorType = pc88.monitorType
   }
 
   /// Mounted disk names for UI display
@@ -1063,6 +1075,7 @@ final class EmulatorViewModel {
     pc88.dipSw2 = _bootModeStorage.dipSw2 | 0x08
     // Set before the reset: the monitor decides the CRTC's reset geometry.
     pc88.monitorType = Settings.shared.monitorType
+    activeMonitorType = Settings.shared.monitorType
     pc88.memoryWaitDip = Settings.shared.memoryWaitDip
     // No CD is in yet, so no drive (see `performReset`).
     refreshCDBios()
@@ -1492,6 +1505,7 @@ final class EmulatorViewModel {
       pc88.cpuOverclock = cpuOverclock
     }
     activeClock8MHz = use8MHz
+    activeMonitorType = monitorType
     if romLoaded { loadROMs() }
     if resetTranslation { translationManager.hardReset() }
     // `pc88.reset` cleared the matrix itself.
@@ -1759,6 +1773,7 @@ final class EmulatorViewModel {
     // geometry was programmed for a 24kHz monitor.
     let restoredMonitor = meta?.monitorType.flatMap(MonitorType.init(rawValue:)) ?? .khz24
     emuQueue.sync { pc88.monitorType = restoredMonitor }
+    activeMonitorType = restoredMonitor
     // Mirror it into Settings the way `clock8MHz` is mirrored, so the picker
     // agrees with the machine and the next Reset does not silently change the
     // frame rate back.
