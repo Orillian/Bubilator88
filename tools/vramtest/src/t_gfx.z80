@@ -1233,10 +1233,10 @@ TestRaster:
 		ld		hl,TitleRaster
 		ld		a,P31_COL200
 		call	GfxStart
-		ld		bc,(36 << 8) | 0
+		ld		bc,(72 << 8) | 0
 		ld		de,(8 << 8) | 200
 		ld		a,7
-		call	FillBox					; a white column for reference
+		call	FillBox					; a white column for reference, right of the text
 		ld		hl,ScrRaster
 		call	Draw
 		call	Calibrate
