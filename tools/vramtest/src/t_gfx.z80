@@ -410,6 +410,20 @@ TestMonoAttr:
 		rlca
 		dec		c
 		jr		nz,.line
+		; blank the right half of rows 5-9 (lines 40-79), so each decoration
+		; is shown both over the stripes and over empty graphics
+		ld		hl,GVRAM+40*80+40
+		ld		c,40
+.clr:
+		ld		b,40
+.clrb:
+		ld		(hl),0
+		inc		hl
+		djnz	.clrb
+		ld		de,40
+		add		hl,de
+		dec		c
+		jr		nz,.clr
 		out		($5F),a
 		ld		hl,ScrMonoAttr
 		call	Draw
@@ -450,13 +464,19 @@ MonoPalette:
 ScrMonoAttr:
 		db		DS_ATTR,3, 0,A_RED, 20,A_GREEN, 40,A_BLUE, 60,A_YELLOW, $FF
 		db		DS_ATTR,4, 0,A_CYAN, 20,A_MAGENTA, 40,A_WHITE, 60,A_RED, $FF
-		db		DS_ATTR,6, 0,A_WHITE, 10,D_REVERSE, 30,D_NORMAL, 40,D_BLINK, 60,D_SECRET, 70,D_NORMAL, $FF
-		db		DS_TEXT,6,11,"reverse",0
-		db		DS_TEXT,6,41,"blink",0
-		db		DS_TEXT,6,61,"secret",0
-		db		DS_ATTR,8, 0,A_WHITE, 10,D_UNDER, 30,D_UPPER, 50,D_NORMAL, $FF
-		db		DS_TEXT,8,11,"underline",0
-		db		DS_TEXT,8,31,"upperline",0
+		db		DS_ATTR,6, 0,A_WHITE, 2,D_REVERSE, 11,D_NORMAL, 12,D_BLINK, 21,D_NORMAL, 22,D_SECRET, 31,D_NORMAL, 42,D_REVERSE, 51,D_NORMAL, 52,D_BLINK, 61,D_NORMAL, 62,D_SECRET, 71,D_NORMAL, $FF
+		db		DS_TEXT,6,2," reverse",0
+		db		DS_TEXT,6,12," blink",0
+		db		DS_TEXT,6,22," secret",0
+		db		DS_TEXT,6,42," reverse",0
+		db		DS_TEXT,6,52," blink",0
+		db		DS_TEXT,6,62," secret",0
+		db		DS_ATTR,8, 0,A_WHITE, 2,D_UNDER, 11,D_NORMAL, 12,D_UPPER, 21,D_NORMAL, 42,D_UNDER, 51,D_NORMAL, 52,D_UPPER, 61,D_NORMAL, $FF
+		db		DS_TEXT,8,2,"underline",0
+		db		DS_TEXT,8,12,"upperline",0
+		db		DS_TEXT,8,42,"underline",0
+		db		DS_TEXT,8,52,"upperline",0
+		db		DS_TEXT,14,1,"Rows 6 and 8: left half over the stripes, right half over blank graphics.",0
 		db		DS_ATTR,10, 0,A_RED, 8,A_YELLOW, 16,A_GREEN, 24,A_CYAN, 32,A_BLUE, 40,A_MAGENTA, 48,A_WHITE, 56,A_RED, 64,A_YELLOW, 72,A_GREEN, $FF
 		db		DS_ATTR,11, 0,A_YELLOW, 8,A_GREEN, 16,A_CYAN, 24,A_BLUE, 32,A_MAGENTA, 40,A_WHITE, 48,A_RED, 56,A_YELLOW, 64,A_GREEN, 72,A_CYAN, $FF
 		db		DS_TEXT,12,1,"Text in color: RED GREEN BLUE",0
@@ -541,7 +561,7 @@ ScrCrtcStop:
 		db		DS_TEXT,2,1,"Boxes of colors 0-7; analog palette 0 = G3 R2 B1 (dark olive).",0
 		db		DS_TEXT,20,1,"1: color graphics  2: B/W graphics  3: B/W + CRTC reset (out $51,0)",$0A
 		db		"4: restart the CRTC",0
-		db		DS_TEXT,16,1,"EXPECT (page): after 3 the lit dots show palette 0's color, not white.",0
+		db		DS_TEXT,18,1,"EXPECT (page): after 3 the lit dots show palette 0's color, not white.",0
 		db		DS_END
 
 ;------------------------------------------------------------------------------
@@ -1213,10 +1233,10 @@ TestRaster:
 		ld		hl,TitleRaster
 		ld		a,P31_COL200
 		call	GfxStart
-		ld		bc,(36 << 8) | 0
+		ld		bc,(72 << 8) | 0
 		ld		de,(8 << 8) | 200
 		ld		a,7
-		call	FillBox					; a white column for reference
+		call	FillBox					; a white column for reference, right of the text
 		ld		hl,ScrRaster
 		call	Draw
 		call	Calibrate
@@ -1529,16 +1549,16 @@ TestSpeed:
 		ld		hl,MsgBlank30
 		call	PrintAt
 		ld		hl,(v_w1)
-		ld		bc,(5 << 8) | 42
+		ld		bc,(5 << 8) | 46
 		call	PutTicks
 		ld		hl,(v_w2)
-		ld		bc,(6 << 8) | 42
+		ld		bc,(6 << 8) | 46
 		call	PutTicks
 		ld		hl,(v_w3)
-		ld		bc,(8 << 8) | 42
+		ld		bc,(8 << 8) | 46
 		call	PutTicks
 		ld		hl,(v_w4)
-		ld		bc,(9 << 8) | 42
+		ld		bc,(9 << 8) | 46
 		call	PutTicks
 		call	GvramClear
 .key:

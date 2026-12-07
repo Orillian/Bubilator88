@@ -90,12 +90,12 @@ TestAttrBW:
 		call	Draw
 		ld		hl,ScrAttrCommon
 		call	Draw
-		ld		bc,(23 << 8) | 0
+		ld		bc,(14 << 8) | 1
 		call	Locate
 		ld		hl,MsgAtsc
 		call	PutStr
 		ld		a,(v_sel)
-		call	PutBin8
+		call	PutBin3
 		ld		hl,MsgAtscKeys
 		call	PutStr
 .key:
@@ -116,7 +116,7 @@ TestAttrBW:
 AtscChoices:
 		db		%000,%100,%101,%001
 MsgAtsc:	db		"AT1 AT0 SC = ",0
-MsgAtscKeys: db		"  1:000 trans.  2:100 non-trans.  3:101 non-trans./no special  4:001 no attr",0
+MsgAtscKeys: db		"  1:000 trans.  2:100 non-trans.  3:101 no SC  4:001 no attr",0
 
 ScrAttrBW:
 		DECOR	3,$00,$00
@@ -216,6 +216,11 @@ Test40Col:
 		call	TextDefaults
 		ld		a,(v_sel)
 		ld		(v_rows),a
+		ld		l,a						; DMA count follows the rows
+		ld		h,0
+		ld		de,ROW_BYTES
+		call	MulHLDE
+		ld		(v_dmacount),hl
 		ld		a,(v_sel2)
 		or		a
 		jr		nz,.cols
@@ -490,6 +495,8 @@ TestCursor:
 		ld		a,(v_curtype)
 		ld		hl,CurTypeNames
 		call	PutNth
+		ld		bc,(21 << 8) | 0		; a second row keeps both within 80 columns
+		call	Locate
 		ld		hl,MsgBlink
 		call	PutStr
 		ld		a,(v_blink)
@@ -575,7 +582,7 @@ PutNth:
 
 MsgDm:		db		"DM (reverse screen)=",0
 MsgCurType:	db		"  cursor: ",0
-MsgBlink:	db		"  blink: ",0
+MsgBlink:	db		"blink: ",0
 MsgCurPos:	db		"  pos ",0
 MsgHidden:	db		" (hidden)",0
 CurTypeNames:
@@ -1004,8 +1011,45 @@ TestDmaAddr:
 		jr		z,.frame
 		ld		a,1
 		ld		(v_sel2),a				; pause the scroll
+		call	FillDmaScreen
 		call	SetDmaAddr
-		jr		.frame
+		jp		.frame
+
+; Write a known 25-row screen at HL (main RAM), so the DMA window shows the
+; same picture whatever the RAM held before. Each row reads
+; "ROW nn of the screen written at $hhhh". Keeps HL.
+FillDmaScreen:
+		push	hl
+		ld		(v_tvbase),hl
+		ld		a,A_WHITE
+		call	ClearText
+		ld		b,0
+.row:
+		push	bc
+		ld		c,1
+		call	Locate
+		ld		hl,MsgDmaRow
+		call	PutStr
+		pop		bc
+		push	bc
+		ld		a,b
+		call	PutDec2
+		ld		hl,MsgDmaAt
+		call	PutStr
+		ld		hl,(v_tvbase)
+		call	PutHex16
+		pop		bc
+		inc		b
+		ld		a,b
+		cp		25
+		jr		nz,.row
+		ld		hl,TVRAM_STD
+		ld		(v_tvbase),hl
+		pop		hl
+		ret
+
+MsgDmaRow:	db		"ROW ",0
+MsgDmaAt:	db		" of the screen written at $",0
 
 ; Point text DMA (channel 2) at HL during vertical blank.
 SetDmaAddr:
@@ -1038,8 +1082,11 @@ ScrDmaAddr:
 		db		"SPACE: pause",$0A
 		db		"1: DMA from $0000   2: DMA from $0001   (V1S only)",$0A
 		db		$0A
+		db		"1/2 first write a screen of 'ROW nn' lines at that address.",$0A
+		db		$0A
 		db		"EXPECT (page): V1S accepts any start address, V1H/V2 only $F000-$FFFF.",$0A
-		db		"A window that includes $0000 garbles the screen; $0001 is fine.",0
+		db		"From $0001 the ROW lines show cleanly. A window that includes $0000",$0A
+		db		"garbles the screen (the page gives no mechanism; emulators show it clean).",0
 		db		DS_END
 
 ;------------------------------------------------------------------------------
