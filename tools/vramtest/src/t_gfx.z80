@@ -1529,16 +1529,16 @@ TestSpeed:
 		ld		hl,MsgBlank30
 		call	PrintAt
 		ld		hl,(v_w1)
-		ld		bc,(5 << 8) | 42
+		ld		bc,(5 << 8) | 46
 		call	PutTicks
 		ld		hl,(v_w2)
-		ld		bc,(6 << 8) | 42
+		ld		bc,(6 << 8) | 46
 		call	PutTicks
 		ld		hl,(v_w3)
-		ld		bc,(8 << 8) | 42
+		ld		bc,(8 << 8) | 46
 		call	PutTicks
 		ld		hl,(v_w4)
-		ld		bc,(9 << 8) | 42
+		ld		bc,(9 << 8) | 46
 		call	PutTicks
 		call	GvramClear
 .key:
