@@ -216,6 +216,11 @@ Test40Col:
 		call	TextDefaults
 		ld		a,(v_sel)
 		ld		(v_rows),a
+		ld		l,a						; DMA count follows the rows
+		ld		h,0
+		ld		de,ROW_BYTES
+		call	MulHLDE
+		ld		(v_dmacount),hl
 		ld		a,(v_sel2)
 		or		a
 		jr		nz,.cols
