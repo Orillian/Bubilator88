@@ -693,10 +693,20 @@ PutDec16:
 		inc		de
 		ret
 
+; Write bits 2-0 of A as 3 binary digits at DE.
+PutBin3:
+		push	bc
+		rrca							; bits 2-0 to bits 7-5
+		rrca
+		rrca
+		ld		b,3
+		jr		PutBinBits
+
 ; Write A as 8 binary digits at DE.
 PutBin8:
 		push	bc
 		ld		b,8
+PutBinBits:
 		ld		c,a
 .bit:
 		rlc		c

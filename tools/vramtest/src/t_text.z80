@@ -90,12 +90,12 @@ TestAttrBW:
 		call	Draw
 		ld		hl,ScrAttrCommon
 		call	Draw
-		ld		bc,(23 << 8) | 0
+		ld		bc,(14 << 8) | 1
 		call	Locate
 		ld		hl,MsgAtsc
 		call	PutStr
 		ld		a,(v_sel)
-		call	PutBin8
+		call	PutBin3
 		ld		hl,MsgAtscKeys
 		call	PutStr
 .key:
@@ -116,7 +116,7 @@ TestAttrBW:
 AtscChoices:
 		db		%000,%100,%101,%001
 MsgAtsc:	db		"AT1 AT0 SC = ",0
-MsgAtscKeys: db		"  1:000 trans.  2:100 non-trans.  3:101 non-trans./no special  4:001 no attr",0
+MsgAtscKeys: db		"  1:000 trans.  2:100 non-trans.  3:101 no SC  4:001 no attr",0
 
 ScrAttrBW:
 		DECOR	3,$00,$00
