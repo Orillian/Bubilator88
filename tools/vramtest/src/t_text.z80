@@ -495,6 +495,8 @@ TestCursor:
 		ld		a,(v_curtype)
 		ld		hl,CurTypeNames
 		call	PutNth
+		ld		bc,(21 << 8) | 0		; a second row keeps both within 80 columns
+		call	Locate
 		ld		hl,MsgBlink
 		call	PutStr
 		ld		a,(v_blink)
@@ -580,7 +582,7 @@ PutNth:
 
 MsgDm:		db		"DM (reverse screen)=",0
 MsgCurType:	db		"  cursor: ",0
-MsgBlink:	db		"  blink: ",0
+MsgBlink:	db		"blink: ",0
 MsgCurPos:	db		"  pos ",0
 MsgHidden:	db		" (hidden)",0
 CurTypeNames:
