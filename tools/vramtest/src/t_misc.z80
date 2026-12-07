@@ -78,27 +78,31 @@ TestSysInfo:
 .k:
 		call	PutStr
 
-		; DMA channel 2 read back (writing the mode register resets the
-		; byte flip-flop)
-		ld		a,$E4
-		out		($68),a
-		ld		bc,(13 << 8) | 22
-		call	Locate
-		in		a,($64)
-		ld		l,a
-		in		a,($64)
-		ld		h,a
-		call	PutHex16
-		inc		de
-		inc		de
-		in		a,($65)
-		ld		l,a
-		in		a,($65)
-		ld		h,a
-		call	PutHex16
+		; DMA channel 2 read back. The i8257 returns the current address and
+		; count, so read once in vertical blank (after the TC reload) and
+		; once halfway down the display.
+		ld		a,i						; P/V = interrupts enabled
+		push	af
+		call	Calibrate				; leaves interrupts off
+		call	WaitVBlank
+		call	ReadDmaCh2
+		ld		b,13
+		call	PrintDmaCh2
+		call	WaitDisplay
+		ld		hl,(v_loops)
+		srl		h
+		rr		l
+		call	Delay
+		call	ReadDmaCh2
+		ld		b,14
+		call	PrintDmaCh2
+		pop		af
+		jp		po,.crtc
+		ei
+.crtc:
 
 		; last CRTC reset parameters
-		ld		bc,(14 << 8) | 22
+		ld		bc,(15 << 8) | 22
 		call	Locate
 		ld		hl,v_params
 		ld		b,5
@@ -137,6 +141,34 @@ TestSysInfo:
 		call	PutStr
 		jp		WaitEsc
 
+; HL = DMA channel 2 address, DE = its count. Writing the mode register
+; resets the byte flip-flop.
+ReadDmaCh2:
+		ld		a,$E4
+		out		($68),a
+		in		a,($64)
+		ld		l,a
+		in		a,($64)
+		ld		h,a
+		in		a,($65)
+		ld		e,a
+		in		a,($65)
+		ld		d,a
+		ret
+
+; Print HL and DE in hex at row B, column 22.
+PrintDmaCh2:
+		push	de
+		push	hl
+		ld		c,22
+		call	Locate
+		pop		hl
+		call	PutHex16
+		inc		de
+		inc		de
+		pop		hl
+		jp		PutHex16
+
 ; ports shown from row 3 on
 SysPorts:
 		db		$30, $31, $32, $40, $5C, $6E, $68, $51, $71, 0
@@ -161,8 +193,11 @@ ScrSysInfo:
 		db		"$68 DMAC status",$0A
 		db		"$51 CRTC status",$0A
 		db		"$71 ext ROM",0
-		db		DS_TEXT,13,1,"DMA ch2 addr/count",$0A
+		db		DS_TEXT,13,1,"DMA ch2 in VBlank",$0A
+		db		"DMA ch2 mid-display",$0A
 		db		"CRTC params",0
+		db		DS_TEXT,19,1,"DMA ch2 shows address/count; the i8257 reads back the current values.",$0A
+		db		"EXPECT: VBlank F3C8/8BB7 (reloaded at TC); mid-display about half done.",0
 		db		DS_TEXT,16,1,"$F000 after writes",0
 		db		DS_TEXT,17,1,"(wrote $5A with $32 bit4=0, then $A5 with bit4=1, read back with bit4=0)",0
 		db		DS_END
