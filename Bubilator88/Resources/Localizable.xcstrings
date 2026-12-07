@@ -3057,17 +3057,6 @@
         }
       }
     },
-    "Exempt Text from Scanlines" : {
-      "comment" : "Develop menu: keep the text layer at full brightness under the scanline overlay",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "テキストにスキャンラインを適用しない"
-          }
-        }
-      }
-    },
     "Expected the image keyword: %@" : {
       "comment" : "Bubilator88Core script error, looked up at runtime by ScriptErrorLocalization",
       "extractionState" : "manual",

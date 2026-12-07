@@ -94,7 +94,7 @@ final class EmulatorMetalView: MTKView, MTKViewDelegate {
     self.isPaused = true
     currentFilter = viewModel.videoFilter
     currentScanlineEnabled = viewModel.effectiveScanlineEnabled
-    currentTextScanlineExempt = viewModel.debugTextScanlineExempt
+    currentTextScanlineExempt = viewModel.textScanlineExempt
     setupMetal()
   }
 

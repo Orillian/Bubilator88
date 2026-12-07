@@ -64,9 +64,6 @@ struct DebugCommands: Commands {
 
         Toggle("Show Text Layer", isOn: $viewModel.debugTextLayerEnabled)
 
-        Toggle("Exempt Text from Scanlines", isOn: $viewModel.debugTextScanlineExempt)
-          .disabled(!viewModel.effectiveScanlineEnabled)
-
         Divider()
 
         Toggle("FM", isOn: $viewModel.fmEnabled)
