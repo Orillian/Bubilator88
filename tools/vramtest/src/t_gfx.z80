@@ -561,7 +561,7 @@ ScrCrtcStop:
 		db		DS_TEXT,2,1,"Boxes of colors 0-7; analog palette 0 = G3 R2 B1 (dark olive).",0
 		db		DS_TEXT,20,1,"1: color graphics  2: B/W graphics  3: B/W + CRTC reset (out $51,0)",$0A
 		db		"4: restart the CRTC",0
-		db		DS_TEXT,16,1,"EXPECT (page): after 3 the lit dots show palette 0's color, not white.",0
+		db		DS_TEXT,18,1,"EXPECT (page): after 3 the lit dots show palette 0's color, not white.",0
 		db		DS_END
 
 ;------------------------------------------------------------------------------
