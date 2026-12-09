@@ -95,12 +95,6 @@ extension EmulatorViewModel {
     }
   }
 
-  private func pasteQueueIsEmpty() -> Bool {
-    pasteQueueLock.lock()
-    defer { pasteQueueLock.unlock() }
-    return pasteQueue.isEmpty
-  }
-
   private func enqueuePaste(_ text: String) {
     pasteQueueLock.lock()
     pasteQueue.enqueue(text)

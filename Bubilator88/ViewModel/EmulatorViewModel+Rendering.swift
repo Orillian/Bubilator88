@@ -304,13 +304,23 @@ extension EmulatorViewModel {
 
   // MARK: - Screen Rendering
 
+  /// Draw the machine's current state and publish it, for when the loop is
+  /// not drawing: after a reset or a load, or when a display setting changes
+  /// while paused.
+  ///
+  /// Takes `emuQueue`. Even with the loop stopped, a debugger window or an AI
+  /// tool may be using the machine, and `pixelBuffer` is drawn only there.
   func renderScreen() {
-    renderCurrentFrame(into: &pixelBuffer, blinkCursor: false, debugTextLayerEnabled: debugTextLayerEnabled)
-    publishFrame(counted: false)
+    assertLoopStopped()
+    let textLayer = debugTextLayerEnabled
+    emuQueue.sync {
+      renderCurrentFrame(into: &pixelBuffer, blinkCursor: false, debugTextLayerEnabled: textLayer)
+      publishFrame(counted: false)
 
-    #if DEBUG
-    dumpTextDMASnapshotIfRequested()
-    #endif
+      #if DEBUG
+      dumpTextDMASnapshotIfRequested()
+      #endif
+    }
   }
 
   // MARK: - Screenshot

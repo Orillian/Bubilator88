@@ -25,9 +25,21 @@ extension EmulatorViewModel {
     pasteQueueLock.unlock()
   }
 
+  /// Whether the paste queue has nothing left to type. Takes the lock: the
+  /// emulation thread drains the queue every frame.
+  func pasteQueueIsEmpty() -> Bool {
+    pasteQueueLock.lock()
+    defer { pasteQueueLock.unlock() }
+    return pasteQueue.isEmpty
+  }
+
   /// Cancel any in-flight paste. Called from keyboard handlers (ESC) and reset.
   /// Any keys the queue had pressed down are released here so the emulator's
   /// keyboard matrix doesn't end up with a stuck key after the cancel.
+  ///
+  /// The releases are posted, not applied: ESC arrives with the loop running,
+  /// and the matrix belongs to the emulation thread. Posting also keeps a
+  /// release behind the press the emulation thread may be applying this frame.
   func cancelPasteQueue() {
     var events: [TextPasteQueue.KeyEvent] = []
     pasteQueueLock.lock()
@@ -39,8 +51,7 @@ extension EmulatorViewModel {
     pasteQueueLock.unlock()
 
     for event in events {
-      apply(event.down ? .pressKey(event.key, record: false)
-        : .releaseKey(event.key, record: false))
+      if event.down { pressKey(event.key) } else { releaseKey(event.key) }
     }
   }
 

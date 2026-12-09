@@ -9,6 +9,11 @@ extension EmulatorViewModel {
   // MARK: - ROM Loading
 
   /// Load ROMs from Application Support directory.
+  ///
+  /// The files are read first and handed to the machine in one `emuQueue`
+  /// block. Usually the loop is stopped (a reset, a launch), but a launch or a
+  /// script that finds no ROMs loaded calls this before stopping it, and a
+  /// debugger window or an AI tool may use the machine either way.
   func loadROMs() {
     let appSupport = FileManager.default.urls(
       for: .applicationSupportDirectory, in: .userDomainMask
@@ -18,23 +23,42 @@ extension EmulatorViewModel {
     try? FileManager.default.createDirectory(at: appSupport, withIntermediateDirectories: true)
 
     let roms = BIOSFiles.load(from: appSupport)
-    for (rom, data) in roms {
-      pc88.loadROM(rom, data: data)
-    }
     // Develop menu overrides, loaded over whatever the user supplied.
+    var overrides: [(PC88.ROM, [UInt8])] = []
     if forceBuiltInFont {
-      pc88.loadROM(.font, data: builtInFont)
+      overrides.append((.font, builtInFont))
     }
     if forceBuiltInKanji {
       for rom in [PC88.ROM.kanji1, .kanji2] {
         if let data = BIOSFiles.loadSubstitute(for: rom) {
-          pc88.loadROM(rom, data: data)
+          overrides.append((rom, data))
         }
       }
     }
-    if let dictionary = BIOSFiles.loadDictionary(from: appSupport) {
-      pc88.loadDictionaryROM(dictionary)
+    let dictionary = BIOSFiles.loadDictionary(from: appSupport)
+    // YM2608 rhythm WAV samples: Application Support first, else bundled.
+    let rhythms = RhythmSamples.load(userDirectory: forceBuiltInRhythm ? nil : appSupport)
+    let extRAMCards = Settings.shared.extramCards
+
+    emuQueue.sync {
+      for (rom, data) in roms + overrides {
+        pc88.loadROM(rom, data: data)
+      }
+      if let dictionary {
+        pc88.loadDictionaryROM(dictionary)
+      }
+      // Install extended RAM (capacity from Settings; default 128KB) only when
+      // the capacity changes: installing replaces the contents, which the RESET
+      // key keeps on real hardware. A power cycle clears them in the core.
+      if pc88.extRAMCards != extRAMCards {
+        pc88.installExtRAM(cards: extRAMCards, banksPerCard: 4)
+      }
+      for rhythm in rhythms {
+        pc88.loadRhythmSample(index: rhythm.index, data: rhythm.samples,
+                              sampleRate: rhythm.sampleRate)
+      }
     }
+
     if roms.contains(where: { $0.0 == .n88Basic }) {
       romLoaded = true
     } else {
@@ -42,19 +66,6 @@ extension EmulatorViewModel {
         title: String(localized: "ROM Not Found", comment: ""),
         message: "N88.ROM not found in \(appSupport.path)"
       )
-    }
-
-    // Install extended RAM (capacity from Settings; default 128KB) only when
-    // the capacity changes: installing replaces the contents, which the RESET
-    // key keeps on real hardware. A power cycle clears them in the core.
-    if pc88.extRAMCards != Settings.shared.extramCards {
-      pc88.installExtRAM(cards: Settings.shared.extramCards, banksPerCard: 4)
-    }
-
-    // YM2608 rhythm WAV samples: Application Support first, else bundled.
-    for rhythm in RhythmSamples.load(userDirectory: forceBuiltInRhythm ? nil : appSupport) {
-      pc88.loadRhythmSample(index: rhythm.index, data: rhythm.samples,
-                            sampleRate: rhythm.sampleRate)
     }
   }
 

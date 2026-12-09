@@ -490,14 +490,15 @@ final class EmulatorViewModel {
   ///
   /// **Call only with the loop stopped.** Both call sites (`performLaunch`,
   /// `adoptScriptSetup` via `playScript`) sit inside a `stop()` … `start()`
-  /// window, which is why this reads `machine` without taking `emuQueue` —
-  /// `ScriptPlayer` writes `machine.clock8MHz` from the emulation thread on a
-  /// `clock` or `reset` step. Same rule as the deck read in `performLoad`
-  /// (`THREADING.md` §2). Calling it from a running loop
-  /// needs an `emuQueue.sync` here instead.
+  /// window, so the values are the ones the loop will start from. The read
+  /// still takes `emuQueue`: an AI agent's `run_frames` plays script steps
+  /// even while the loop is stopped, and `ScriptPlayer` writes
+  /// `machine.clock8MHz` on a `clock` or `reset` step (`THREADING.md` §2).
   func syncActiveClockFromMachine() {
-    activeClock8MHz = pc88.clock8MHz
-    activeMonitorType = pc88.monitorType
+    assertLoopStopped()
+    let (clock, monitor) = emuQueue.sync { (pc88.clock8MHz, pc88.monitorType) }
+    activeClock8MHz = clock
+    activeMonitorType = monitor
   }
 
   /// Mounted disk names for UI display
@@ -627,11 +628,6 @@ final class EmulatorViewModel {
   /// fills/clears.
   var rewindSnapshotCount: Int = 0
 
-  /// The emulation loop's copy of `isRewinding`.
-  ///
-  /// `isRewinding` itself is `@Observable` UI state and must stay on the main
-  /// thread; the loop consults this mirror, flipped under `emuQueue` at the
-  /// same moment.
   /// Last frame rate handed to the pacer. Emulation-thread only (it lives
   /// inside the `emuQueue` critical section), and only exists so the
   /// main-thread publish happens on change rather than every frame.
@@ -642,15 +638,20 @@ final class EmulatorViewModel {
   /// `publishedFrameRate`. 0 means the next tick starts a frame.
   @ObservationIgnored nonisolated(unsafe) var frameSliceIndex: Int = 0
 
+  /// The emulation loop's copy of `isRewinding`.
+  ///
+  /// `isRewinding` itself is `@Observable` UI state and must stay on the main
+  /// thread; the loop consults this mirror, flipped under `emuQueue` at the
+  /// same moment.
   @ObservationIgnored nonisolated(unsafe) var rewindActive: Bool = false
 
   /// True while the user is holding the rewind key. Drives reverse
   /// playback in the emulation loop and gates audio/recording UI.
   var isRewinding: Bool = false
 
-  /// Ring buffer of save-state snapshots (oldest at index 0). All access
-  /// is on the main thread (Metal draw loop + UI events), so no lock is
-  /// required.
+  /// Ring buffer of save-state snapshots (oldest at index 0). The emulation
+  /// loop pushes and pops them; the main thread reads and clears the ring
+  /// inside `emuQueue.sync` (see `EmulatorViewModel+Rewind.swift`).
   @ObservationIgnored nonisolated(unsafe) var rewindSnapshots: [RewindSnapshot] = []
 
   /// Frame counter feeding `rewindSnapshotInterval` cadence.
@@ -790,6 +791,21 @@ final class EmulatorViewModel {
   /// main → emulation may wait, emulation → main must always be `async`.
   let emuQueue = DispatchQueue(label: "com.bubio.bubilator88.emu", qos: .userInteractive)
 
+  /// Traps in DEBUG builds unless the caller runs on `emuQueue`: on the
+  /// emulation thread inside a frame, or inside an `emuQueue.sync` or `async`
+  /// block from any thread.
+  ///
+  /// For emulation-thread state the compiler cannot guard. `nonisolated(unsafe)`
+  /// switches off the check from the main side as well, so a main-thread access
+  /// outside the queue compiles and races in silence (`THREADING.md` §2). This
+  /// makes it fail the first time it runs, instead of waiting for a TSan soak
+  /// to happen to reach it.
+  nonisolated func assertOnEmuQueue() {
+    #if DEBUG
+    dispatchPrecondition(condition: .onQueue(emuQueue))
+    #endif
+  }
+
   /// The emulation thread. Created in `init`, started by `start()`.
   ///
   /// `nonisolated(unsafe)`: set once during initialization and never
@@ -811,9 +827,9 @@ final class EmulatorViewModel {
   /// **Isolation:** owned by the emulation thread, which writes it under
   /// `emuQueue` and hands finished copies to the renderer via
   /// `framePublisher`. The Metal view never reads this buffer — it reads the
-  /// published `FrameSlot`. Other readers take a copy through `emuQueue.sync`;
-  /// `captureThumbnail()` is the one place that reads it directly, which is
-  /// safe only because state saves happen with the run loop stopped.
+  /// published `FrameSlot`. Other code reaches it only through `emuQueue`:
+  /// `renderScreen()` and `renderSingleFrame()` draw into it there, and
+  /// `captureThumbnail()` copies it out there.
   @ObservationIgnored nonisolated(unsafe) var pixelBuffer: [UInt8]
 
   /// UI update throttle counter (emulation thread)
@@ -975,8 +991,22 @@ final class EmulatorViewModel {
   }
 
   /// Active operation recorder. Fed real key/disk events; its `frameIndex`
-  /// is advanced once per machine frame from `runFrameForMetal()`.
-  @ObservationIgnored nonisolated(unsafe) var scriptRecorder: ScriptRecorder?
+  /// is advanced once per machine frame from `endHostFrame()`.
+  ///
+  /// Belongs to the emulation thread: it is installed, removed and read only on
+  /// `emuQueue`, and DEBUG builds trap anywhere else. Main-thread code asks
+  /// `isRecordingScript` whether a recording is running.
+  nonisolated var scriptRecorder: ScriptRecorder? {
+    get {
+      assertOnEmuQueue()
+      return scriptRecorderStorage
+    }
+    set {
+      assertOnEmuQueue()
+      scriptRecorderStorage = newValue
+    }
+  }
+  @ObservationIgnored nonisolated(unsafe) private var scriptRecorderStorage: ScriptRecorder?
 
   /// Audio output for YM2608 SSG sound
   let audio = AudioOutput()
@@ -1172,6 +1202,17 @@ final class EmulatorViewModel {
   /// Whether frames are executing right now.
   var isLoopActive: Bool { control.loopShouldRun }
 
+  /// Traps in DEBUG builds unless the run loop is stopped.
+  ///
+  /// For work that belongs between two runs of the machine rather than between
+  /// two of its frames: reading back a state just loaded, re-attaching its CD,
+  /// writing a save. Such work takes `emuQueue` for its machine access anyway,
+  /// because a debugger window or an AI tool uses the machine even while the
+  /// loop is stopped; this catches a caller that forgot to `stop()` first.
+  func assertLoopStopped(_ function: StaticString = #function) {
+    assert(!isLoopActive, "\(function) needs the run loop stopped")
+  }
+
   /// Whether a launch, CD or script request can run now rather than wait for
   /// `ContentView.onAppear`. Before that, ROMs and the draw loop are not up.
   /// Behind the quit sheet too they wait, until it goes.
@@ -1265,8 +1306,8 @@ final class EmulatorViewModel {
 
   private func stopLoop() {
     // Park the emulation thread and wait for the in-flight frame. Callers
-    // depend on quiescence: `captureThumbnail()` reads `pixelBuffer`
-    // directly, save/load and reset replace machine state wholesale.
+    // depend on quiescence: save/load and reset replace machine state
+    // wholesale, and a save's thumbnail must come from the frame it saves.
     emulationLoop.stop { [emuQueue] in emuQueue.sync {} }
     metalView?.stopEmulation()
     audio.stop()
@@ -1316,16 +1357,24 @@ final class EmulatorViewModel {
     start()
   }
 
-  /// Render one frame synchronously into the pixel buffer and
-  /// force the Metal view to upload + draw it once, even while
-  /// `isLoopActive == false`. Used by the debugger's Step button so
-  /// the visual effect of executing a single instruction (e.g., a
-  /// write to VRAM) becomes visible without resuming the render
-  /// loop. No effect when Metal is still running — the normal
-  /// draw cycle will pick up the change.
+  /// Render one frame into the pixel buffer and have the Metal view draw it
+  /// once, while the loop is stopped. The debugger's Step and an AI agent's
+  /// `run_frames` show what they did this way, without resuming the loop.
+  ///
+  /// Does nothing while the loop runs: its next frame shows the same state,
+  /// and drawing here as well would put a second writer on `pixelBuffer` and
+  /// the machine. Both callers can get here after the user resumed — Step
+  /// hops through `emuQueue.async` and a `Task` first, and `run_frames` stops
+  /// at the frame where it notices the resume.
   func renderSingleFrame() {
-    renderCurrentFrame(into: &pixelBuffer, blinkCursor: false, debugTextLayerEnabled: debugTextLayerEnabled)
-    publishFrame(counted: false)
+    guard !isLoopActive else { return }
+    let textLayer = debugTextLayerEnabled
+    // The loop is stopped, but the debugger and AI tools still use the machine
+    // through the queue.
+    emuQueue.sync {
+      renderCurrentFrame(into: &pixelBuffer, blinkCursor: false, debugTextLayerEnabled: textLayer)
+      publishFrame(counted: false)
+    }
     metalView?.draw()
   }
 
@@ -1609,17 +1658,16 @@ final class EmulatorViewModel {
       ?? (try? Data(contentsOf: thumbnailPath(for: statePath)))
   }
 
-  /// Grab a thumbnail straight out of `pixelBuffer`.
+  /// Make a thumbnail of the frame in `pixelBuffer`.
   ///
-  /// Safe without synchronization only because every caller has already
-  /// `stop()`ped the run loop, and `stop()` waits for the in-flight frame
-  /// before returning — so the emulation thread is parked and the buffer is
-  /// nobody else's.
+  /// The buffer is copied out under `emuQueue`, where everything that draws
+  /// into it runs; the scaling happens outside.
   private func captureThumbnail() -> Data? {
     let srcWidth = 640
     let srcHeight = 400
     // Create full-size CGImage from pixelBuffer (RGBA)
-    let dataProvider = CGDataProvider(data: Data(pixelBuffer) as CFData)!
+    let pixels = emuQueue.sync { Data(pixelBuffer) }
+    let dataProvider = CGDataProvider(data: pixels as CFData)!
     guard let fullImage = CGImage(
       width: srcWidth, height: srcHeight,
       bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: srcWidth * 4,
@@ -1669,10 +1717,10 @@ final class EmulatorViewModel {
   }
 
   /// Serializes the machine and its app metadata into `path`. The caller must
-  /// have `stop()`ped the run loop: the thumbnail is read straight out of
-  /// `pixelBuffer`.
+  /// have `stop()`ped the run loop: the thumbnail and the state are taken in
+  /// separate trips to `emuQueue`, and must come from the same frame.
   func writeSaveState(to path: URL) throws {
-    // Capture thumbnail on main thread (pixelBuffer access)
+    assertLoopStopped()
     let thumbData = captureThumbnail()
     // Only the serialization needs the machine; the file write must stay
     // outside the critical section. Once the emulation loop owns its own
@@ -1752,17 +1800,18 @@ final class EmulatorViewModel {
     diskWriteBackScheduler.flushAll()
     let wasRunning = isLoopActive
     if wasRunning { stop() }
-    var loadError: Error?
-    emuQueue.sync {
-      do {
+    let restored: LoadedMachine
+    do {
+      restored = try emuQueue.sync {
         try pc88.loadSaveState(Array(fileData))
-      } catch {
-        loadError = error
+        // What the UI reads back from the loaded machine, in the same trip: a
+        // debugger window or an AI tool may use the machine as soon as the
+        // queue is free, stopped loop or not.
+        return LoadedMachine(pc88)
       }
-    }
-    if let loadError {
+    } catch {
       if wasRunning { start() }
-      throw loadError
+      throw error
     }
     // The state carries its own key matrix, which says nothing about what the
     // user is physically holding. Same reasoning as a rewind.
@@ -1783,7 +1832,7 @@ final class EmulatorViewModel {
     Settings.shared.monitorType = restoredMonitor
     // The state brings its own extended RAM, or none; match the setting so the
     // next Reset does not install a different size.
-    Settings.shared.extramCards = pc88.extRAMCards
+    Settings.shared.extramCards = restored.extRAMCards
     if let meta {
       if let memoryWait = meta.memoryWaitDip {
         emuQueue.sync { pc88.memoryWaitDip = memoryWait }
@@ -1809,30 +1858,30 @@ final class EmulatorViewModel {
         }
       }
       Settings.shared.clock8MHz = meta.clock8MHz
-      drive0Name = meta.drive0Name ?? pc88.mountedDisk(drive: 0)?.name ?? "Empty"
-      drive1Name = meta.drive1Name ?? pc88.mountedDisk(drive: 1)?.name ?? "Empty"
+      drive0Name = meta.drive0Name ?? restored.disks[0]?.name ?? "Empty"
+      drive1Name = meta.drive1Name ?? restored.disks[1]?.name ?? "Empty"
       drive0FileName = meta.drive0FileName
       drive1FileName = meta.drive1FileName
     } else {
-      drive0Name = pc88.mountedDisk(drive: 0)?.name ?? "Empty"
-      drive1Name = pc88.mountedDisk(drive: 1)?.name ?? "Empty"
+      drive0Name = restored.disks[0]?.name ?? "Empty"
+      drive1Name = restored.disks[1]?.name ?? "Empty"
       drive0FileName = nil
       drive1FileName = nil
     }
     // Reconstruct MountedDiskInfo from saved source URL or restored disk
-    drive0Info = reconstructDiskInfo(drive: 0, meta: meta)
-    drive1Info = reconstructDiskInfo(drive: 1, meta: meta)
+    drive0Info = reconstructDiskInfo(drive: 0, disk: restored.disks[0], meta: meta)
+    drive1Info = reconstructDiskInfo(drive: 1, disk: restored.disks[1], meta: meta)
     syncActiveCheats()
-    drive0WriteProtected = pc88.isWriteProtected(drive: 0)
-    drive1WriteProtected = pc88.isWriteProtected(drive: 1)
+    drive0WriteProtected = restored.writeProtected[0]
+    drive1WriteProtected = restored.writeProtected[1]
     // Cassette bytes round-trip inside the state file itself; only the UI's
     // mount display needs restoring here, driven off the engine's own
     // isLoaded rather than the (possibly absent/stale) saved meta.
     //
-    // Reading the deck is safe at this point specifically because the loop is
-    // stopped and joined around this call — it is not safe from the UI, which
-    // is why `isTapeMounted` is a mirrored property rather than a passthrough.
-    isTapeMounted = pc88.isTapeLoaded
+    // The deck was read together with the load, under the queue. The UI never
+    // reads it directly, which is why `isTapeMounted` is a mirrored property
+    // rather than a passthrough.
+    isTapeMounted = restored.isTapeLoaded
     if isTapeMounted {
       tapeName = meta?.tapeName ?? "Tape"
       tapeSourceURL = meta?.tapeSourceURL.flatMap { URL(string: $0) }
@@ -1842,13 +1891,34 @@ final class EmulatorViewModel {
       tapeSourceURL = nil
       tapeFormat = nil
     }
-    tapeProgress = pc88.tapeProgress
+    tapeProgress = restored.tapeProgress
     restoreCD(from: meta)
-    activeClock8MHz = pc88.clock8MHz
+    activeClock8MHz = restored.clock8MHz
     renderScreen()
     clearRewindBuffer()
     noteGameBooted()
     if wasRunning { start() }
+  }
+
+  /// What `applySaveState` reads back from the machine once a state is in.
+  /// Taken under `emuQueue` in the same trip as the load.
+  private nonisolated struct LoadedMachine {
+    let extRAMCards: Int
+    /// Indexed by drive.
+    let disks: [D88Disk?]
+    let writeProtected: [Bool]
+    let isTapeLoaded: Bool
+    let tapeProgress: Double
+    let clock8MHz: Bool
+
+    init(_ pc88: PC88) {
+      extRAMCards = pc88.extRAMCards
+      disks = (0..<2).map { pc88.mountedDisk(drive: $0) }
+      writeProtected = (0..<2).map { pc88.isWriteProtected(drive: $0) }
+      isTapeLoaded = pc88.isTapeLoaded
+      tapeProgress = pc88.tapeProgress
+      clock8MHz = pc88.clock8MHz
+    }
   }
 
   private func saveStateLoadErrorMessage(_ error: Error) -> String {
@@ -1870,8 +1940,11 @@ final class EmulatorViewModel {
   /// If the original source file is available, re-parse it for multi-image support.
   /// For archives, re-extract the relevant entry from the archive.
   /// Otherwise, build minimal info from the restored single disk.
-  private func reconstructDiskInfo(drive: Int, meta: SaveMeta?) -> MountedDiskInfo? {
-    guard let disk = pc88.mountedDisk(drive: drive) else { return nil }
+  ///
+  /// `disk` is what the loaded state has in the drive, read by the caller under
+  /// `emuQueue`; nothing here touches the machine.
+  private func reconstructDiskInfo(drive: Int, disk: D88Disk?, meta: SaveMeta?) -> MountedDiskInfo? {
+    guard let disk else { return nil }
     let fileName = (drive == 0 ? drive0FileName : drive1FileName) ?? "Disk"
     let savedURLString = drive == 0 ? meta?.drive0SourceURL : meta?.drive1SourceURL
     let savedImageIndex = drive == 0 ? meta?.drive0ImageIndex : meta?.drive1ImageIndex
@@ -2206,7 +2279,7 @@ final class EmulatorViewModel {
     // Tape Auto Boot and a memory-image load count too: they wait with the
     // queue empty.
     if keyCode == 0x35
-      && (!pasteQueue.isEmpty || isTapeAutoBootActive || isMemoryImageBootActive) {
+      && (!pasteQueueIsEmpty() || isTapeAutoBootActive || isMemoryImageBootActive) {
       cancelPasteQueue()
       return
     }
@@ -2328,9 +2401,12 @@ final class EmulatorViewModel {
     }
   }
 
-  /// Apply one input event to the machine. Emulation thread (or main, while
-  /// the loop is parked).
+  /// Apply one input event to the machine. On `emuQueue` only: the emulation
+  /// thread at a frame boundary, or `postInput` taking the queue while the loop
+  /// is parked. Main-thread code posts the event instead (`pressKey`,
+  /// `releaseKey`, `releaseAllKeys`), which keeps it in order with the rest.
   nonisolated func apply(_ event: InputEvent) {
+    assertOnEmuQueue()
     switch event {
     case .pressKey(let key, let record):
       pc88.pressKey(key)

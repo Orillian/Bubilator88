@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 /// Drives the host-side operations of the `THREADING.md` §3 soak
@@ -5,8 +6,11 @@ import XCTest
 /// parts a UI test genuinely cannot reach.
 ///
 /// **This does not replace the manual soak.** It covers the menu-driven half
-/// (§3.4 items 3-7, 10, 12, 14). Stepping the debugger, judging audio dropouts,
-/// and playing an actual game to a specific state stay manual.
+/// (§3.4 items 3-7, 10, 12, 14), plus the thread-contract cases: ESC during a
+/// paste and during romaji input, a reset during an operation recording, and
+/// save/load/reset with the debugger open. Stepping the debugger, an AI
+/// agent's `run_frames`, judging audio dropouts, and playing an actual game to
+/// a specific state stay manual.
 ///
 /// How the gate works — read this before trusting a green run:
 ///
@@ -80,6 +84,10 @@ final class ThreadSoakUITests: XCTestCase {
     // arguments XCUITest injects are dropped by `LaunchRequest
     // .stripSystemArguments`, so these reach the parser intact.
     app.launchArguments = ["-romboot", "-v2", "-4mhz"]
+    // Some steps pick menu items by title, which follow the system language.
+    // `LaunchRequest.stripSystemArguments` drops `-Apple…` pairs like the
+    // `-XC…` ones, so the launch request above is unaffected.
+    app.launchArguments += ["-AppleLanguages", "(en)"]
     // Make a detected race abort the process instead of only logging, and send
     // the report to a file: TSan writes to the app's stderr, which xcodebuild
     // does not capture, so without `log_path` a race leaves only an abort with
@@ -130,6 +138,10 @@ final class ThreadSoakUITests: XCTestCase {
     app.typeKey(key, modifierFlags: modifiers)
   }
 
+  private func modificationDate(of url: URL) -> Date? {
+    (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+  }
+
   // MARK: - §3.4 items
 
   /// Item 4/5: save and load cross the emulation thread via the stop/join
@@ -142,8 +154,7 @@ final class ThreadSoakUITests: XCTestCase {
   /// app and the whole suite is measuring nothing.
   func testQuickSaveLoadCycle() throws {
     let quickSave = try XCTUnwrap(Self.quickSaveFiles.first)
-    let before = (try? quickSave.resourceValues(forKeys: [.contentModificationDateKey]))?
-      .contentModificationDate
+    let before = modificationDate(of: quickSave)
 
     for round in 1...3 {
       press("s")
@@ -155,8 +166,7 @@ final class ThreadSoakUITests: XCTestCase {
       assertLive("quick load (round \(round))")
     }
 
-    let after = (try? quickSave.resourceValues(forKeys: [.contentModificationDateKey]))?
-      .contentModificationDate
+    let after = modificationDate(of: quickSave)
     XCTAssertNotNil(after, "⌘S never produced \(quickSave.lastPathComponent) — the shortcut is not reaching the app")
     if let before, let after {
       XCTAssertGreaterThan(after, before,
@@ -214,8 +224,9 @@ final class ThreadSoakUITests: XCTestCase {
     }
   }
 
-  /// Item 10: rewind calls `machine.keyboard.releaseAll()` off the emulation
-  /// thread (`+Rewind.swift:131,184`, no lock).
+  /// Item 10: hold-to-rewind flips its flags under `emuQueue` from the main
+  /// thread while the emulation thread pops snapshots, and the key release at
+  /// the end goes through the input queue.
   ///
   /// ⌘Z is deliberately not bound as a menu shortcut — `AppDelegate`'s local
   /// `NSEvent` monitor owns it (see `ControlCommands.swift`). XCUITest
@@ -257,6 +268,104 @@ final class ThreadSoakUITests: XCTestCase {
     }
   }
 
+  // MARK: - Thread contracts (VIEWMODEL_STRUCTURE.md §3)
+
+  /// ESC during a clipboard paste. The cancel releases the key the paste is
+  /// holding, and the matrix belongs to the emulation thread, which scans the
+  /// keyboard every frame. The ESC check also reads the paste queue, which
+  /// `tickPasteQueue()` drains under `pasteQueueLock`.
+  ///
+  /// Pasting goes through the general pasteboard, so whatever the person
+  /// running the suite has copied is put back afterwards.
+  func testPasteCancelCycle() throws {
+    let copied = PasteboardSnapshot.take()
+    defer { copied.restore() }
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(
+      String(repeating: "REM ABCDEFGHIJKLMNOPQRSTUVWXYZ\n", count: 40), forType: .string)
+
+    for round in 1...3 {
+      press("v")
+      soak(2)
+      press(XCUIKeyboardKey.escape.rawValue, [])
+      soak(2)
+      assertLive("paste cancelled with ESC (round \(round))")
+    }
+  }
+
+  /// The same cancel, reached from romaji input: the kana it converts are
+  /// typed through the paste queue, and ESC drops what is still queued. Romaji
+  /// input is a session-only toggle, so it is off again at the next launch.
+  func testRomajiCancelCycle() throws {
+    press("k", [.command, .option])
+    soak(1)
+    for round in 1...3 {
+      app.typeText("aiueokakikukekosasisuseso")
+      press(XCUIKeyboardKey.escape.rawValue, [])
+      soak(2)
+      assertLive("romaji input cancelled with ESC (round \(round))")
+    }
+  }
+
+  /// A reset while an operation recording is running. The emulation thread
+  /// reads the recorder every frame, so the reset has to take it out under
+  /// `emuQueue`. Recording starts from the Develop menu, which has no shortcut.
+  ///
+  /// Each round ends with the reset cancelling the recording, so nothing is
+  /// left to auto-save into the recording folder when the app quits.
+  func testScriptRecordingResetCycle() throws {
+    let develop = app.menuBars.menuBarItems["Develop"]
+    // A failure, not a skip: `tsan_ui_soak.sh` reads any skip as "the suite
+    // did not run", and a skip here would hide that this case never ran.
+    XCTAssertTrue(develop.exists,
+                  "The Develop menu is hidden — turn on Show Develop Menu in Settings ▸ General.")
+    for round in 1...3 {
+      develop.click()
+      app.menuBars.menuItems["Record Script…"].click()
+      soak(3)
+      assertLive("recording started (round \(round))")
+
+      // Cancels the recording on its way into the reset.
+      press("r")
+      soak(3)
+      assertLive("reset during recording (round \(round))")
+    }
+  }
+
+  /// Save, load and reset with the debugger window open, paused and running.
+  /// The debugger polls the machine through `emuQueue` even while the loop is
+  /// stopped, so it overlaps the stopped windows of these operations —
+  /// which `testMixedSoak` never reaches, since it closes the debugger first.
+  ///
+  /// The debugger window takes key focus, so this also checks that ⌘S still
+  /// reached the app, as `testQuickSaveLoadCycle` does.
+  func testDebuggerOpenStateCycle() throws {
+    let quickSave = try XCTUnwrap(Self.quickSaveFiles.first)
+    let before = modificationDate(of: quickSave)
+
+    press("d", [.command, .shift])
+    soak(3)
+    assertLive("debugger open")
+
+    for round in 1...2 {
+      press("p"); soak(2); assertLive("pause, debugger open (round \(round))")
+      press("s"); soak(2); assertLive("save while paused, debugger open (round \(round))")
+      press("l"); soak(2); assertLive("load while paused, debugger open (round \(round))")
+      press("r"); soak(3); assertLive("reset while paused, debugger open (round \(round))")
+      press("p"); soak(2); assertLive("resume, debugger open (round \(round))")
+      press("s"); soak(2); assertLive("save while running, debugger open (round \(round))")
+      press("l"); soak(2); assertLive("load while running, debugger open (round \(round))")
+      press("r"); soak(3); assertLive("reset while running, debugger open (round \(round))")
+    }
+
+    let after = modificationDate(of: quickSave)
+    XCTAssertNotNil(after, "⌘S never produced \(quickSave.lastPathComponent) with the debugger open")
+    if let before, let after {
+      XCTAssertGreaterThan(after, before,
+                           "⌘S did not rewrite the quick save with the debugger open — the shortcut is not reaching the app")
+    }
+  }
+
   /// The combination pass. Individual tests each get a fresh process, so none
   /// of them reaches a state built up by the others; races that need one
   /// operation to follow another only appear here.
@@ -272,5 +381,29 @@ final class ThreadSoakUITests: XCTestCase {
     press("s"); soak(2); assertLive("mixed: save again")
     soak(5)
     assertLive("mixed: settled")
+  }
+}
+
+/// The general pasteboard as it was, every item and type, so that a test which
+/// pastes can put back what the person running the suite had copied.
+private struct PasteboardSnapshot {
+  let items: [[(NSPasteboard.PasteboardType, Data)]]
+
+  static func take() -> PasteboardSnapshot {
+    let items = (NSPasteboard.general.pasteboardItems ?? []).map { item in
+      item.types.compactMap { type in item.data(forType: type).map { (type, $0) } }
+    }
+    return PasteboardSnapshot(items: items)
+  }
+
+  func restore() {
+    let pasteboard = NSPasteboard.general
+    pasteboard.clearContents()
+    let restored = items.map { types in
+      let item = NSPasteboardItem()
+      for (type, data) in types { item.setData(data, forType: type) }
+      return item
+    }
+    if !restored.isEmpty { pasteboard.writeObjects(restored) }
   }
 }
