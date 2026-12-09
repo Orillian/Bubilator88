@@ -73,15 +73,20 @@ extension EmulatorViewModel {
   }
 
   /// Load CDBIOS.ROM into the machine, or drop it when the file has gone,
-  /// ahead of a reset. Call with the emulation loop stopped.
+  /// ahead of a reset. Call with the emulation loop stopped; the hand-over
+  /// still takes `emuQueue`, which a debugger window or an AI tool may be
+  /// using meanwhile.
   func refreshCDBios() {
-    if let data = BIOSFiles.loadCDBios(from: BIOSFiles.directory) {
-      pc88.loadCDBios(data)
-      cdBiosAvailable = true
-    } else {
-      pc88.unloadCDBios()
-      cdBiosAvailable = false
+    assertLoopStopped()
+    let data = BIOSFiles.loadCDBios(from: BIOSFiles.directory)
+    emuQueue.sync {
+      if let data {
+        pc88.loadCDBios(data)
+      } else {
+        pc88.unloadCDBios()
+      }
     }
+    cdBiosAvailable = data != nil
   }
 
   /// Mount a previously-remembered CD via its bookmark.
@@ -116,24 +121,38 @@ extension EmulatorViewModel {
   /// After a save state is loaded: the state carries the drive's position
   /// but not the disc, so put back the one it was saved with, or none if it
   /// was saved empty. Called with the emulation loop stopped.
+  ///
+  /// The machine work takes `emuQueue`, which a debugger window or an AI tool
+  /// may be using meanwhile. `reattachCD` reads the image inside it; with the
+  /// loop stopped, only they wait for that.
   func restoreCD(from meta: SaveMeta?) {
-    guard pc88.isCDDriveActive, let path = meta?.cdSourceURL else {
-      pc88.ejectCD()
+    assertLoopStopped()
+    let url = meta?.cdSourceURL.map { URL(fileURLWithPath: $0) }
+    // nil: nothing to put back. false: the image could not be attached.
+    let attached: Bool? = emuQueue.sync {
+      guard pc88.isCDDriveActive, let url else {
+        pc88.ejectCD()
+        return nil
+      }
+      do {
+        try pc88.reattachCD(url: url)
+        return true
+      } catch {
+        pc88.ejectCD()
+        return false
+      }
+    }
+    guard attached == true, let url else {
       clearCDDisplay()
+      if attached == false, let url {
+        showToast(String(localized: "CD not found: \(url.lastPathComponent)",
+                         comment: "Toast after loading a save state whose CD image is missing"))
+      }
       return
     }
-    let url = URL(fileURLWithPath: path)
-    do {
-      try pc88.reattachCD(url: url)
-      cdName = meta?.cdName ?? url.deletingPathExtension().lastPathComponent
-      cdSourceURL = url
-      isCDMounted = true
-    } catch {
-      pc88.ejectCD()
-      clearCDDisplay()
-      showToast(String(localized: "CD not found: \(url.lastPathComponent)",
-                       comment: "Toast after loading a save state whose CD image is missing"))
-    }
+    cdName = meta?.cdName ?? url.deletingPathExtension().lastPathComponent
+    cdSourceURL = url
+    isCDMounted = true
   }
 
   func cdMountErrorMessage(_ error: Error, url: URL) -> String {

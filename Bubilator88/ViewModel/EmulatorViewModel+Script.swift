@@ -138,7 +138,6 @@ extension EmulatorViewModel {
       return
     }
 
-    scriptPlayer = player
     isPlayingScript = true
     // Adopt the script's boot/clock header as the app's current settings, so the
     // status bar and menus match how the machine is actually configured.
@@ -147,6 +146,11 @@ extension EmulatorViewModel {
     // mount produces, so image selection stays available from the Disk menu
     // during playback.
     rebuildDriveInfoFromScript(player: player)
+    // Installed last, and under the queue, like `cancelScriptPlayback()` takes
+    // it out. From here on the emulation thread ticks the player and writes
+    // `scriptMountSnapshot`, and an AI agent's `run_frames` does so even
+    // before `start()`, so everything above has to be done by then.
+    emuQueue.sync { scriptPlayer = player }
     showToast(String(localized: "Script playback started",
                      comment: "Toast shown when .b88script playback begins"))
     start()
@@ -220,11 +224,12 @@ extension EmulatorViewModel {
   /// used a `boot` line, raw `dipsw` values, or no header at all — in which case
   /// this is a no-op. Same preset/custom branch as `performLoad`.
   ///
-  /// **Call only with the loop stopped.** The `machine.bus` reads below take no
-  /// `emuQueue` because the single call site is `playScript`, between its
-  /// `stop()` and its `start()`; a script's `boot` / `dipsw` step writes the
-  /// same fields from the emulation thread (`THREADING.md` §2).
+  /// **Call only with the loop stopped.** The single call site is `playScript`,
+  /// between its `stop()` and its `start()`, so the machine shows the setup and
+  /// nothing past it. The reads still take `emuQueue`, which a debugger window
+  /// or an AI tool may be using meanwhile (`THREADING.md` §2).
   func adoptScriptSetup(_ steps: [ScriptStep]) {
+    assertLoopStopped()
     // Persist the clock/monitor/memwait only when the script stated them, so an
     // omitted header never rewrites the user's setting. The display always
     // tracks the machine's actual value.
@@ -247,8 +252,7 @@ extension EmulatorViewModel {
     // Boot mode: map the machine's DIPSW back onto a preset. On a match adopt
     // that mode's canonical DIPSW; otherwise take the raw values as Custom.
     // Same shape as performLoad.
-    let sw1 = pc88.dipSw1
-    let sw2 = pc88.dipSw2
+    let (sw1, sw2) = emuQueue.sync { (pc88.dipSw1, pc88.dipSw2) }
     let preset = BootModePreset.from(dipSw1: sw1, dipSw2Base: sw2)
     if preset == .custom {
       _bootModeStorage = .custom

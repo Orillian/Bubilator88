@@ -19,7 +19,7 @@ extension EmulatorViewModel {
 
   /// Develop menu "Record Script…": cold-resets and starts recording.
   func startScriptRecording() {
-    guard scriptRecorder == nil else { return }
+    guard !isRecordingScript else { return }
     if isPlayingScript {
       showAlert(title: String(localized: "Cannot Record",
                               comment: "Alert title: operation recording could not be started"),
@@ -53,19 +53,21 @@ extension EmulatorViewModel {
     turboMode = false
     stop()
     let use8 = clock8MHz
+    let recorder = ScriptRecorder(setup: setup)
+    recorder.frameIndex = 0
     emuQueue.sync {
       pc88.cdDriveInstalled = false  // as in playScript
       pc88.ejectCD()
       pc88.reset(preserveRAM: false)
       pc88.applyBootStrap()  // re-derive bit 3 from the current drive state (disk boot)
       pc88.clock8MHz = use8
+      // Installed with the reset it starts from. The recorder is the emulation
+      // thread's from here on (see `scriptRecorder`).
+      scriptRecorder = recorder
     }
 
     clearCDDisplay()
 
-    let recorder = ScriptRecorder(setup: setup)
-    recorder.frameIndex = 0
-    scriptRecorder = recorder
     isRecordingScript = true
     renderScreen()
     showToast(String(localized: "Recording started",
@@ -73,20 +75,34 @@ extension EmulatorViewModel {
     start()
   }
 
+  /// Takes the recorder away from the emulation thread, for stopping or
+  /// discarding a recording.
+  ///
+  /// The loop may still be running: a reset, a state load or a launch calls
+  /// this before its `stop()`, and so does quitting. The emulation thread uses
+  /// the recorder every frame, so it comes out under `emuQueue`, the same way
+  /// `cancelScriptPlayback()` takes the player out. Once out, nothing else
+  /// holds it, and `finish()` is safe on the main thread.
+  private func detachScriptRecorder() -> ScriptRecorder? {
+    guard isRecordingScript else { return nil }
+    isRecordingScript = false
+    return emuQueue.sync { () -> ScriptRecorder? in
+      let recorder = scriptRecorder
+      scriptRecorder = nil
+      return recorder
+    }
+  }
+
   /// Finalizes the recording and saves it as a `.b88script`.
   func stopScriptRecordingAndSave() {
-    guard let recorder = scriptRecorder else { return }
-    scriptRecorder = nil
-    isRecordingScript = false
+    guard let recorder = detachScriptRecorder() else { return }
     let steps = recorder.finish()
     saveRecordedScript(ScriptWriter.write(steps))
   }
 
   /// Discards the recording, for when a reset or a save-state load interrupts it.
   func cancelScriptRecording() {
-    guard scriptRecorder != nil else { return }
-    scriptRecorder = nil
-    isRecordingScript = false
+    guard detachScriptRecorder() != nil else { return }
     showToast(String(localized: "Recording cancelled",
                      comment: "Toast shown when operation recording is discarded by a reset or state load"))
   }
@@ -97,9 +113,7 @@ extension EmulatorViewModel {
   /// the configured directory regardless of the setting, rather than losing the
   /// data. Called from `AppDelegate.applicationWillTerminate`.
   func flushScriptRecordingIfNeeded() {
-    guard let recorder = scriptRecorder else { return }
-    scriptRecorder = nil
-    isRecordingScript = false
+    guard let recorder = detachScriptRecorder() else { return }
     let text = ScriptWriter.write(recorder.finish())
     let dir = Settings.shared.scriptRecordingDirectory ?? (NSHomeDirectory() + "/Documents")
     let dirURL = URL(filePath: dir, directoryHint: .isDirectory)
@@ -111,12 +125,12 @@ extension EmulatorViewModel {
   /// Records a `disk swap` when a disk is mounted, but only while recording.
   /// Called at the end of each mount path in `EmulatorViewModel+Disk.swift`.
   func recordDiskMountIfNeeded(drive: Int) {
-    guard scriptRecorder != nil else { return }
+    guard isRecordingScript else { return }
     let info = drive == 0 ? drive0Info : drive1Info
     guard let path = info?.sourceURL?.path else { return }  // data-backed mounts have no URL to record
     let image = info?.currentImageIndex ?? 0
-    // Main thread: take the queue, since the recorder otherwise belongs to the
-    // emulation thread (see `applyPendingInput`).
+    // Main thread: take the queue, since the recorder belongs to the emulation
+    // thread (see `scriptRecorder`).
     emuQueue.sync {
       scriptRecorder?.diskSwap(drive: drive, path: path, image: image)
     }

@@ -115,8 +115,8 @@ nonisolated final class EmulationLoop: @unchecked Sendable {
   /// inside the `emuQueue` critical section. Without that re-check the loop
   /// could have decided to run a frame just before the flag was cleared and
   /// then queue it behind the join barrier — leaving a frame running after
-  /// `stop()` returned. Callers rely on quiescence here (`captureThumbnail`
-  /// reads the pixel buffer directly, save/load replace machine state).
+  /// `stop()` returned. Callers rely on quiescence here (save/load replace
+  /// machine state, and a save's thumbnail must match the state it saves).
   func stop(join: (() -> Void)? = nil) {
     condition.lock()
     running = false

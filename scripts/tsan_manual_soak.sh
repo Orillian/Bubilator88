@@ -2,7 +2,8 @@
 # Prepares and launches a Thread Sanitizer build for the MANUAL half of the
 # THREADING.md §3 soak — the part scripts/tsan_ui_soak.sh cannot
 # reach: debugger stepping and breakpoints, disk/tape operations (NSOpenPanel
-# is out of process) and script playback.
+# is out of process), script playback, and resuming while an AI agent's
+# run_frames is running (it needs an MCP client).
 #
 # This script does the setup and the bookkeeping. The soaking itself is yours:
 # it hands you a running, verified TSan build and waits until you quit it.
@@ -144,7 +145,8 @@ echo "        ok — Thread Sanitizer runtime is live (pid $APP_PID)"
 echo
 echo "The app is yours. Work through phases 01-05 of the manual checklist:"
 echo "  debugger stepping / breakpoints, disk swap, tape, script playback,"
-echo "  occlusion. Audio (phase 06) needs a non-TSan build — not this one."
+echo "  occlusion. Also resume (⌘P) while an AI agent's run_frames is running."
+echo "  Audio (phase 06) needs a non-TSan build — not this one."
 echo
 echo "Quit the app (⌘Q) when you are done; the result is printed here."
 echo "Reports: $TSAN_DIR"

@@ -9,6 +9,7 @@
 #   - stepping the debugger, breakpoint hits
 #   - disk swap / tape operations (NSOpenPanel is out of process)
 #   - script playback
+#   - resuming while an AI agent's run_frames is running (needs an MCP client)
 #   - audio dropouts (judge these on a NON-TSan build; TSan makes audio break
 #     regardless, so it tells you nothing here)
 #
@@ -20,7 +21,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 LOG="${TMPDIR:-/tmp}/bubilator88-tsan-ui-soak-$(date +%Y%m%d_%H%M%S).log"
-EXPECTED_TESTS=9
+EXPECTED_TESTS=13
 
 # A Bubilator88 that is already running makes XCUITest fail to activate the one
 # it launches, and every test then dies on the 60s foreground wait with
@@ -130,4 +131,5 @@ fi
 echo "PASS: $RAN test cases, no ThreadSanitizer warnings."
 echo
 echo "Remember: this covers the menu-driven half of §3.4 only."
-echo "Debugger stepping, disk/tape, script playback and audio remain manual."
+echo "Debugger stepping, disk/tape, script playback, AI run_frames and audio"
+echo "remain manual."

@@ -17,9 +17,9 @@ struct RewindSnapshot {
 /// Periodically pushes a save-state snapshot to an in-memory ring
 /// buffer. Three activation paths:
 ///
-/// - **Hold ⌘Z** (Phase 2): pop one snapshot per Metal draw and load it,
-///   producing reverse-playback. A thumbnail strip overlay (Phase 3)
-///   shows the buffered timeline shrinking from the right.
+/// - **Hold ⌘Z** (Phase 2): pop one snapshot every few emulation-loop ticks
+///   and load it, producing reverse-playback. A thumbnail strip overlay
+///   (Phase 3) shows the buffered timeline shrinking from the right.
 /// - **Menu click** (Phase 1 fallback): jump directly to the oldest
 ///   snapshot in one shot.
 ///
@@ -42,7 +42,7 @@ extension EmulatorViewModel {
   nonisolated static let rewindThumbnailWidth: Int = 160
   nonisolated static let rewindThumbnailHeight: Int = 100
 
-  /// One stepRewindBack per N draw frames. Lower = faster rewind.
+  /// One stepRewindBack per N emulation-loop ticks. Lower = faster rewind.
   /// 4 ≈ 7.5 game-seconds per wall second at 60fps with 0.5s snapshot
   /// interval — enough that the strip animates visibly instead of
   /// blowing through the entire 30s window in a single second.
@@ -88,9 +88,9 @@ extension EmulatorViewModel {
     rewindFrozenThumbnails.removeAll(keepingCapacity: true)
   }
 
-  /// Called once per emulated frame from the Metal draw loop. Pushes a
-  /// snapshot at `rewindSnapshotInterval` cadence; cheap when not on a
-  /// snapshot frame (just an integer increment).
+  /// Called once per emulated frame by the emulation loop (`finishFrame()`).
+  /// Pushes a snapshot at `rewindSnapshotInterval` cadence; cheap when not on
+  /// a snapshot frame (just an integer increment).
   nonisolated func recordRewindSnapshotIfNeeded() {
     // Don't capture during recording sessions — rewinding mid-recording
     // would desync the wall-clock timeline. The atomic flags, not the
@@ -116,12 +116,12 @@ extension EmulatorViewModel {
   // MARK: - Phase 2: hold-to-rewind
 
   /// Begin reverse playback. Called on rewind-key keyDown. Idempotent.
-  /// Mutes audio (`isRewinding = true`) and lets the Metal frame loop
+  /// Mutes audio (`isRewinding = true`) and lets the emulation loop
   /// switch to `stepRewindBack()` on its next tick.
   func startRewindHold() {
     if isRewinding { return }
     if !allows(.state) { return }
-    if !isLoopActive { return }  // no draw loop = nothing to rewind into
+    if !isLoopActive { return }  // no running loop = nothing to rewind into
     if videoRecorder.isRecording || audioRecorder.isRecording { return }
     if rewindSnapshotCount == 0 { return }
     preRewindVolume = volume
@@ -157,14 +157,14 @@ extension EmulatorViewModel {
     clearRewindBuffer()
   }
 
-  /// Pop the most-recent snapshot and load it. Called by the Metal
-  /// draw loop while `isRewinding` is true. When the buffer is
+  /// Pop the most-recent snapshot and load it. Called by the emulation
+  /// loop while `rewindActive` is set. When the buffer is
   /// exhausted the emulator simply freezes on the oldest frame —
   /// the user can then release the key to resume from there.
   ///
-  /// **Isolation:** reached only through `runFrameForMetal`, which the draw
-  /// loop already runs inside `emuQueue.sync`. Re-entering the queue here
-  /// would deadlock, so the load runs directly under the caller's hold.
+  /// **Isolation:** reached only through `runFrameForMetal`, which the
+  /// emulation loop already runs inside `emuQueue.sync`. Re-entering the queue
+  /// here would deadlock, so the load runs directly under the caller's hold.
   nonisolated func stepRewindBack() {
     guard let last = rewindSnapshots.popLast() else { return }
     let raw = decompressSnapshotState(last.state)
