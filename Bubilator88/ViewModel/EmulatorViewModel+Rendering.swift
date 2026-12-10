@@ -38,23 +38,24 @@ extension EmulatorViewModel {
   ///
   /// **Isolation:** this is the entry point onto the emulation thread, so it
   /// and everything it reaches are `nonisolated` — no main-actor state may be
-  /// touched from here without hopping.
+  /// touched from here without hopping. It takes the queue once, through
+  /// `emu.sync`, and hands the emulation state down to whatever needs it.
   nonisolated func runEmulationStep(frameCount: Int) {
-    emuQueue.sync {
+    emu.sync { s in
       guard emulationLoop.shouldRun else { return }
       // At x1 the frame runs in slices, one per tick, so audio reaches the
       // ring in ~4.5ms pieces spread over the frame instead of one ~18ms
       // burst. The fill level has to cover everything that drains before the
       // next write, so a smaller write is what lets a 20ms buffer hold. Fast
       // forward and rewind keep whole frames: latency doesn't matter there.
-      let sliced = frameCount == 1 && !rewindActive
+      let sliced = frameCount == 1 && !s.rewind.isActive
       // Only real-time ticks feed the instant replay buffer; fast-forward and
       // rewind would otherwise splice sped-up or reversed time into it.
       instantReplayRecorder.beginTick(open: sliced)
       if sliced {
-        runFrameSliceForMetal()
+        runFrameSliceForMetal(s)
       } else {
-        runFrameForMetal(frameCount: frameCount)
+        runFrameForMetal(s, frameCount: frameCount)
       }
       // Re-pace from the machine itself rather than a fixed 1/60. The frame
       // rate is a function of the monitor and the CRTC parameters, so it
@@ -77,27 +78,24 @@ extension EmulatorViewModel {
   /// Run emulation frame(s) and render the result.
   ///
   /// Called on the emulation thread from `runEmulationStep`, which already
-  /// holds `emuQueue`: taking it again (`emuQueue.sync`) from anything
-  /// reachable here deadlocks.
-  nonisolated func runFrameForMetal(frameCount: Int = 1) {
+  /// holds `emuQueue`: taking it again (`emu.sync`, `emuQueue.sync`) from
+  /// anything reachable here deadlocks.
+  nonisolated func runFrameForMetal(_ s: EmulationState, frameCount: Int = 1) {
     // Take host input at the frame boundary, before any machine time passes.
     // This is where key presses used to land anyway — the main thread could
     // only run between draws — so the timing is unchanged.
     applyPendingInput()
-    if rewindActive {
+    if s.rewind.isActive {
       // Snapshots sit on frame boundaries; resume forward play at slice 0.
       frameSliceIndex = 0
       // Reverse playback at 1/Nth the raw step rate so the buffer
       // doesn't drain in a single wall-clock second.
-      if rewindStepCounter <= 0 {
-        rewindStepCounter = Self.rewindStepDivider - 1
-        stepRewindBack()
+      if s.rewind.countHoldTick() {
+        stepRewindBack(s)
         renderCurrentFrame(into: &pixelBuffer, blinkCursor: false,
                            debugTextLayerEnabled: loopSettings.debugTextLayerEnabled,
                            markTextPixels: loopSettings.markTextPixels)
         publishFrame()
-      } else {
-        rewindStepCounter -= 1
       }
       return
     }
@@ -108,7 +106,7 @@ extension EmulatorViewModel {
     // Drain audio immediately after emulation, before the potentially
     // expensive pixel rendering step, to minimize ring buffer underruns.
     audio.drainSamples()
-    finishFrame()
+    finishFrame(s)
   }
 
   /// Slices per frame on the x1 path (`runFrameSliceForMetal`).
@@ -120,7 +118,7 @@ extension EmulatorViewModel {
   /// (input, paste, script) happens before slice 0, and the frame-end work
   /// after the slice that ends the frame, so both still sit on the frame
   /// boundary.
-  nonisolated func runFrameSliceForMetal() {
+  nonisolated func runFrameSliceForMetal(_ s: EmulationState) {
     if frameSliceIndex == 0 {
       applyPendingInput()
       beginHostFrame()
@@ -133,7 +131,7 @@ extension EmulatorViewModel {
     }
     frameSliceIndex = 0
     endHostFrame()
-    finishFrame()
+    finishFrame(s)
   }
 
   /// Run one whole machine frame with the host's per-frame work around it.
@@ -167,7 +165,7 @@ extension EmulatorViewModel {
 
   /// The frame-end half of a loop tick: debugger check, render, publish,
   /// rewind snapshot, recorders and the throttled UI updates.
-  nonisolated func finishFrame() {
+  nonisolated func finishFrame(_ s: EmulationState) {
     // Breakpoint check: when the debugger halted the machine
     // mid-frame, tear the run loop down the same way the user
     // Pause button does. This ensures the cursor blink (which
@@ -189,7 +187,7 @@ extension EmulatorViewModel {
 
     // Snapshot recording happens after render so the thumbnail
     // captured from `pixelBuffer` matches the state we just saved.
-    recordRewindSnapshotIfNeeded()
+    recordRewindSnapshotIfNeeded(s)
 
     // Video recorder frame tap. Emulation speed is locked to x1 while recording,
     // so frameCount is always 1 here — one wall-clock frame = one file frame.

@@ -7,9 +7,100 @@ import Bubilator88Core
 /// main RAM and GVRAM is zero or repeating patterns). `thumbnail` is a
 /// 160×100 RGBA preview captured from the pixel buffer at push time;
 /// stored as a CGImage so SwiftUI can render it without re-decoding.
-struct RewindSnapshot {
+nonisolated struct RewindSnapshot: Sendable {
   let state: Data
   let thumbnail: CGImage?
+}
+
+/// The rewind snapshots and the counters that pace them.
+///
+/// Emulation-thread state: it lives in `EmulationState`, so it is reached only
+/// inside `EmulationQueue.sync`. The loop pushes and pops snapshots; the main
+/// thread clears the ring and starts and ends a hold under the queue. What the
+/// UI shows (`rewindSnapshotCount`, `rewindFrozenThumbnails`) stays on the view
+/// model, mirrored from here.
+nonisolated struct RewindRing {
+  /// Snapshot interval in emulated frames at 60 fps (30 frames ≒ 0.5s).
+  static let snapshotInterval = 30
+
+  /// Maximum number of snapshots retained (60 × 0.5s = 30s window).
+  static let capacity = 60
+
+  /// One `stepRewindBack` per N emulation-loop ticks. Lower = faster rewind.
+  /// 4 ≈ 7.5 game-seconds per wall second at 60fps with 0.5s snapshot
+  /// interval — enough that the strip animates visibly instead of
+  /// blowing through the entire 30s window in a single second.
+  static let stepDivider = 4
+
+  /// Oldest at index 0.
+  private var snapshots: [RewindSnapshot] = []
+
+  /// Frames counted toward the next snapshot.
+  private var frameCounter = 0
+
+  /// Counts down loop ticks between snapshot pops during reverse playback.
+  private var stepCounter = 0
+
+  /// Whether reverse playback drives the loop: the loop's copy of
+  /// `isRewinding`, which is `@Observable` UI state and stays on the main
+  /// thread. Both flip in the same `emu.sync` block.
+  private(set) var isActive = false
+
+  var count: Int { snapshots.count }
+
+  var oldest: RewindSnapshot? { snapshots.first }
+
+  /// The snapshots' thumbnails, oldest first, for the strip overlay.
+  var thumbnails: [CGImage] { snapshots.compactMap(\.thumbnail) }
+
+  /// Drop every snapshot and restart both counters. The hold, if any, goes on:
+  /// ending it is `endHold()`.
+  mutating func clear() {
+    snapshots.removeAll(keepingCapacity: true)
+    frameCounter = 0
+    stepCounter = 0
+  }
+
+  /// Count one emulated frame. Returns whether a snapshot is due on it.
+  mutating func countFrame() -> Bool {
+    frameCounter += 1
+    if frameCounter < Self.snapshotInterval { return false }
+    frameCounter = 0
+    return true
+  }
+
+  /// Append a snapshot, dropping the oldest once the ring is full.
+  mutating func push(_ snapshot: RewindSnapshot) {
+    if snapshots.count >= Self.capacity {
+      snapshots.removeFirst()
+    }
+    snapshots.append(snapshot)
+  }
+
+  mutating func popLast() -> RewindSnapshot? {
+    snapshots.popLast()
+  }
+
+  /// Start reverse playback. The first tick pops a snapshot at once.
+  mutating func beginHold() {
+    stepCounter = 0
+    isActive = true
+  }
+
+  mutating func endHold() {
+    isActive = false
+  }
+
+  /// Count one loop tick of reverse playback. Returns whether it pops a
+  /// snapshot.
+  mutating func countHoldTick() -> Bool {
+    if stepCounter <= 0 {
+      stepCounter = Self.stepDivider - 1
+      return true
+    }
+    stepCounter -= 1
+    return false
+  }
 }
 
 /// Rewind.
@@ -23,30 +114,18 @@ struct RewindSnapshot {
 /// - **Menu click** (Phase 1 fallback): jump directly to the oldest
 ///   snapshot in one shot.
 ///
-/// The ring buffer is touched from both sides of the emulation thread split:
-/// the loop pushes and pops snapshots, the main thread clears it and starts /
-/// stops hold mode. Every main-thread mutation therefore goes through
-/// `emuQueue`, and the `@Observable` counters the UI binds to are written back
-/// on the main thread.
+/// The ring buffer (`RewindRing`) is touched from both sides of the emulation
+/// thread split: the loop pushes and pops snapshots, the main thread clears it
+/// and starts / stops hold mode. It lives in `EmulationState`, so every access
+/// goes through `emu.sync`, and the `@Observable` counters the UI binds to are
+/// written back on the main thread.
 extension EmulatorViewModel {
 
   // MARK: - Tunables
 
-  /// Snapshot interval in emulated frames at 60 fps (30 frames ≒ 0.5s).
-  nonisolated static let rewindSnapshotInterval: Int = 30
-
-  /// Maximum number of snapshots retained (60 × 0.5s = 30s window).
-  nonisolated static let rewindBufferCapacity: Int = 60
-
   /// Thumbnail dimensions used by the strip overlay.
   nonisolated static let rewindThumbnailWidth: Int = 160
   nonisolated static let rewindThumbnailHeight: Int = 100
-
-  /// One stepRewindBack per N emulation-loop ticks. Lower = faster rewind.
-  /// 4 ≈ 7.5 game-seconds per wall second at 60fps with 0.5s snapshot
-  /// interval — enough that the strip animates visibly instead of
-  /// blowing through the entire 30s window in a single second.
-  nonisolated static let rewindStepDivider: Int = 4
 
   // MARK: - Public API
 
@@ -61,14 +140,14 @@ extension EmulatorViewModel {
   /// evaluated from SwiftUI on the main thread, while the buffer belongs to
   /// the emulation loop.
   var rewindSecondsAvailable: Double {
-    Double(rewindSnapshotCount * Self.rewindSnapshotInterval) / 60.0
+    Double(rewindSnapshotCount * RewindRing.snapshotInterval) / 60.0
   }
 
   /// Approximate seconds the user has rewound since pressing the
   /// rewind key. Drives the strip overlay's "now" label.
   var rewindSecondsRewound: Double {
     let popped = max(0, rewindStartSnapshotCount - rewindSnapshotCount)
-    return Double(popped * Self.rewindSnapshotInterval) / 60.0
+    return Double(popped * RewindRing.snapshotInterval) / 60.0
   }
 
   /// Wipe the buffer. Call when the timeline is invalidated by reset,
@@ -78,38 +157,30 @@ extension EmulatorViewModel {
   /// Always called from the main thread, and never from inside an `emuQueue`
   /// block, so taking the queue here is safe.
   func clearRewindBuffer() {
-    emuQueue.sync {
-      rewindSnapshots.removeAll(keepingCapacity: true)
-      rewindFrameCounter = 0
-      rewindStepCounter = 0
+    emu.sync { s in
+      s.rewind.clear()
       rewindStartSnapshotCount = 0
     }
     rewindSnapshotCount = 0
     rewindFrozenThumbnails.removeAll(keepingCapacity: true)
   }
 
-  /// Called once per emulated frame by the emulation loop (`finishFrame()`).
-  /// Pushes a snapshot at `rewindSnapshotInterval` cadence; cheap when not on
-  /// a snapshot frame (just an integer increment).
-  nonisolated func recordRewindSnapshotIfNeeded() {
+  /// Called once per emulated frame by the emulation loop (`finishFrame(_:)`).
+  /// Pushes a snapshot at `RewindRing.snapshotInterval` cadence; cheap when not
+  /// on a snapshot frame (just an integer increment).
+  nonisolated func recordRewindSnapshotIfNeeded(_ s: EmulationState) {
     // Don't capture during recording sessions — rewinding mid-recording
     // would desync the wall-clock timeline. The atomic flags, not the
-    // `@Observable` properties: this runs on the emulation thread.
+    // `@Observable` properties: this runs on the emulation thread. Checked
+    // before counting the frame, so recording holds the cadence where it was.
     if videoRecorder.isRecordingFlag || audioRecorder.isRecordingFlag { return }
 
-    rewindFrameCounter += 1
-    if rewindFrameCounter < Self.rewindSnapshotInterval { return }
-    rewindFrameCounter = 0
+    guard s.rewind.countFrame() else { return }
 
     let raw = Data(pc88.createSaveState())
     let compressed = (try? (raw as NSData).compressed(using: .lz4) as Data) ?? raw
     let thumb = captureRewindThumbnail()
-    let snapshot = RewindSnapshot(state: compressed, thumbnail: thumb)
-
-    if rewindSnapshots.count >= Self.rewindBufferCapacity {
-      rewindSnapshots.removeFirst()
-    }
-    rewindSnapshots.append(snapshot)
+    s.rewind.push(RewindSnapshot(state: compressed, thumbnail: thumb))
     publishRewindSnapshotCount()
   }
 
@@ -126,15 +197,14 @@ extension EmulatorViewModel {
     if rewindSnapshotCount == 0 { return }
     preRewindVolume = volume
     audio.setVolume(0)
-    let frozen: [CGImage] = emuQueue.sync {
-      rewindStepCounter = 0  // step on the first frame, then count down
-      rewindStartSnapshotCount = rewindSnapshots.count  // baseline for elapsed readout
-      // `isRewinding` is read by the emulation loop every frame and written
-      // here, so the flip happens under the queue. The write still executes on
-      // the calling (main) thread, which is what `@Observable` requires.
+    let frozen: [CGImage] = emu.sync { s in
+      s.rewind.beginHold()  // step on the first frame, then count down
+      rewindStartSnapshotCount = s.rewind.count  // baseline for elapsed readout
+      // The loop reads its copy of `isRewinding` every frame, so the two flip
+      // together under the queue. The write still executes on the calling
+      // (main) thread, which is what `@Observable` requires.
       isRewinding = true
-      rewindActive = true
-      return rewindSnapshots.compactMap { $0.thumbnail }
+      return s.rewind.thumbnails
     }
     rewindSnapshotCount = rewindStartSnapshotCount
     rewindFrozenThumbnails = frozen
@@ -147,9 +217,9 @@ extension EmulatorViewModel {
   /// remaining snapshots since they predate the new "current" state.
   func stopRewindHold() {
     if !isRewinding { return }
-    emuQueue.sync {
+    emu.sync { s in
       isRewinding = false
-      rewindActive = false
+      s.rewind.endHold()
     }
     rewindSound.stop()
     audio.setVolume(preRewindVolume)
@@ -158,15 +228,15 @@ extension EmulatorViewModel {
   }
 
   /// Pop the most-recent snapshot and load it. Called by the emulation
-  /// loop while `rewindActive` is set. When the buffer is
+  /// loop while `RewindRing.isActive` is set. When the buffer is
   /// exhausted the emulator simply freezes on the oldest frame —
   /// the user can then release the key to resume from there.
   ///
   /// **Isolation:** reached only through `runFrameForMetal`, which the
-  /// emulation loop already runs inside `emuQueue.sync`. Re-entering the queue
+  /// emulation loop already runs inside `emu.sync`. Re-entering the queue
   /// here would deadlock, so the load runs directly under the caller's hold.
-  nonisolated func stepRewindBack() {
-    guard let last = rewindSnapshots.popLast() else { return }
+  nonisolated func stepRewindBack(_ s: EmulationState) {
+    guard let last = s.rewind.popLast() else { return }
     let raw = decompressSnapshotState(last.state)
     try? pc88.loadSaveState(Array(raw))
     publishRewindSnapshotCount()
@@ -185,7 +255,7 @@ extension EmulatorViewModel {
     }
     // The ring buffer belongs to the emulation loop, so both the read of the
     // oldest snapshot and the load it feeds happen under the queue.
-    guard let oldest = emuQueue.sync(execute: { rewindSnapshots.first }) else {
+    guard let oldest = emu.sync({ $0.rewind.oldest }) else {
       showToast(String(localized: "Nothing to rewind", comment: ""))
       return
     }
@@ -232,7 +302,7 @@ extension EmulatorViewModel {
   nonisolated func publishRewindSnapshotCount() {
     Task { @MainActor [weak self] in
       guard let self else { return }
-      self.rewindSnapshotCount = self.emuQueue.sync { self.rewindSnapshots.count }
+      self.rewindSnapshotCount = self.emu.sync { $0.rewind.count }
     }
   }
 
