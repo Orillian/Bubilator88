@@ -6,11 +6,76 @@ import Bubilator88Core
 //
 // Step 4 of docs/SCRIPTING.md, app integration. Parses a script, configures the
 // machine, then replays it live (in real time) on the app's own 60Hz loop.
-// Playback is driven by `tickScriptPlayer()`, called every frame from
-// `runFrameForMetal()`.
+// Playback is driven by `tickScriptPlayer(_:)`, called every frame from
+// `beginHostFrame(_:)`.
 //
 // The app is not sandboxed (empty entitlements), so disks can be read directly
 // from any path.
+
+/// Identity of one drive's script mount, for change detection only.
+nonisolated struct ScriptMountKey: Equatable {
+  let path: String
+  let imageIndex: Int
+}
+
+extension ScriptMountKey {
+  nonisolated init(_ mount: ScriptPlayer.DriveMount) {
+    self.init(path: mount.path, imageIndex: mount.imageIndex)
+  }
+}
+
+extension ScriptPlayer {
+  /// What the script has put in each drive, as values the main thread can
+  /// take: the player itself stays on the emulation thread.
+  nonisolated var driveMounts: [DriveMount?] { (0..<2).map { driveMount($0) } }
+}
+
+/// Script playback and operation recording, as the emulation thread holds
+/// them.
+///
+/// Lives in `EmulationState`: the loop ticks the player and advances the
+/// recorder every frame, so the main thread installs, removes and feeds them
+/// through `emu.sync` only. `isPlayingScript` and `isRecordingScript` are the
+/// main thread's copies for the UI.
+nonisolated struct ScriptSession {
+  /// The live script being replayed, ticked before each machine frame.
+  var player: ScriptPlayer?
+
+  /// The operation recording in progress. Fed real key and disk events; its
+  /// `frameIndex` advances after each machine frame.
+  var recorder: ScriptRecorder?
+
+  /// Directory of the script being replayed, which its relative disk paths
+  /// resolve against. Kept after playback, so each drive's `MountedDiskInfo`
+  /// can be rebuilt then.
+  var dir: URL?
+
+  /// What each drive's `MountedDiskInfo` was last rebuilt from during
+  /// playback: the mounted path and image index, or nil for an empty drive.
+  private(set) var mounts: [ScriptMountKey?] = [nil, nil]
+
+  /// Records `key` as the drive's script mount, and returns whether it
+  /// differs from the last one, so a mid-script `disk swap`, `disk select`
+  /// or `disk eject` reaches the status bar and the Disk menu right away.
+  mutating func noteMount(_ key: ScriptMountKey?, drive: Int) -> Bool {
+    guard key != mounts[drive] else { return false }
+    mounts[drive] = key
+    return true
+  }
+
+  /// Hands a key event to the recording, if one is running. Only the user's
+  /// own keys (`record: true`) are recorded: the script player and the paste
+  /// queue inject keys that a recording must not capture.
+  func record(_ event: InputEvent) {
+    guard let recorder else { return }
+    switch event {
+    case .pressKey(let key, record: true): recorder.keyDown(key)
+    case .releaseKey(let key, record: true): recorder.keyUp(key)
+    default: break
+    }
+  }
+}
+
 extension EmulatorViewModel {
 
   /// From the Develop menu: choose a timeline script and replay it live.
@@ -92,7 +157,7 @@ extension EmulatorViewModel {
 
     // Disk paths resolve against the script's own directory; absolute paths are
     // used as-is. The loader captures the local `scriptDir` rather than
-    // depending on self.scriptDir.
+    // reading the session's, which outlives this script.
     let scriptDir = url.deletingLastPathComponent()
     let loader: ScriptPlayer.FileLoader = { [weak self] path in
       let fileURL = self?.resolveScriptDiskURL(path, scriptDir: scriptDir)
@@ -101,19 +166,19 @@ extension EmulatorViewModel {
     }
 
     // Stop the draw loop — which is what gives exclusive access to the machine —
-    // then cold reset and apply the setup. self.scriptDir is assigned after
-    // cancelScriptPlayback(); otherwise cancel, which rebuilds the previous
-    // script's player, would resolve its relative paths against the new
-    // directory.
+    // then cold reset and apply the setup. The session's directory is set
+    // after cancelScriptPlayback(); otherwise cancel, which rebuilds the
+    // previous script's player, would resolve its relative paths against the
+    // new directory.
     cancelScriptPlayback()
     stop()
     turboMode = false
     cancelPasteQueue()
-    self.scriptDir = scriptDir
 
     let player = ScriptPlayer(pc88: pc88, loader: loader)
     var setupError: Error?
-    emuQueue.sync {
+    let mounts = emu.sync { s -> [ScriptPlayer.DriveMount?] in
+      s.script.dir = scriptDir
       // Scripts do not record the CD drive; leaving it out keeps playback
       // booting the way the recording did. The disc comes out with it, so
       // the status bar and later save states agree with the machine.
@@ -125,12 +190,13 @@ extension EmulatorViewModel {
       } catch {
         setupError = error
       }
+      return player.driveMounts
     }
 
     clearCDDisplay()
 
     if let setupError {
-      emuQueue.sync { player.cancelLive() }
+      emu.sync { _ in player.cancelLive() }
       renderScreen()
       showAlert(title: String(localized: "Script Playback Error",
                               comment: "Alert title: playing a .b88script failed"),
@@ -145,29 +211,29 @@ extension EmulatorViewModel {
     // Reflect the disks the setup mounted with the same information a manual
     // mount produces, so image selection stays available from the Disk menu
     // during playback.
-    rebuildDriveInfoFromScript(player: player)
-    // Installed last, and under the queue, like `cancelScriptPlayback()` takes
-    // it out. From here on the emulation thread ticks the player and writes
-    // `scriptMountSnapshot`, and an AI agent's `run_frames` does so even
-    // before `start()`, so everything above has to be done by then.
-    emuQueue.sync { scriptPlayer = player }
+    rebuildDriveInfoFromScript(mounts: mounts)
+    // Installed last, like `cancelScriptPlayback()` takes it out. From here on
+    // the emulation thread ticks the player and notes its mounts, and an AI
+    // agent's `run_frames` does so even before `start()`, so everything above
+    // has to be done by then.
+    emu.sync { $0.script.player = player }
     showToast(String(localized: "Script playback started",
                      comment: "Toast shown when .b88script playback begins"))
     start()
   }
 
-  /// Call every frame, **immediately before** `machine.runFrame()` in
-  /// `runFrameForMetal`. Runs on the emulation thread and touches `machine`
+  /// Call every frame, **immediately before** the machine frame, from
+  /// `beginHostFrame(_:)`. Runs on the emulation thread and touches `machine`
   /// directly, like `tickPasteQueue` — the caller already holds `emuQueue`, so
   /// nothing here may take it again.
-  nonisolated func tickScriptPlayer() {
-    guard let player = scriptPlayer else { return }
+  nonisolated func tickScriptPlayer(_ s: EmulationState) {
+    guard let player = s.script.player else { return }
     let ongoing: Bool
     do {
       ongoing = try player.liveTick()
     } catch {
-      scriptPlayer = nil
-      syncScriptMountsIfChanged(player: player)
+      s.script.player = nil
+      syncScriptMountsIfChanged(s, player: player)
       DispatchQueue.main.async { [weak self] in
         self?.isPlayingScript = false
         self?.showAlert(title: String(localized: "Script Playback Error",
@@ -179,15 +245,16 @@ extension EmulatorViewModel {
     // A `disk swap` / `disk select` / `disk eject` executed by this tick has to
     // reach the UI now, not when playback ends — hence before the `ongoing`
     // guard below.
-    syncScriptMountsIfChanged(player: player)
+    syncScriptMountsIfChanged(s, player: player)
     guard !ongoing else { return }
-    // Playback finished. Reflect state on main; capture the player so
-    // `driveMount` can still be queried.
-    scriptPlayer = nil
+    // Playback finished. Reflect state on main, from the mounts as they are
+    // now: the player stays on this thread.
+    s.script.player = nil
+    let mounts = player.driveMounts
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
       self.isPlayingScript = false
-      self.rebuildDriveInfoFromScript(player: player)
+      self.rebuildDriveInfoFromScript(mounts: mounts)
       self.showToast(String(localized: "Script playback finished",
                             comment: "Toast shown when .b88script playback ends"))
     }
@@ -195,18 +262,22 @@ extension EmulatorViewModel {
 
   /// Cancels a script in progress, for the Develop menu's stop and for resets.
   func cancelScriptPlayback() {
-    guard let player = scriptPlayer else { return }
-    // `scriptPlayer` is read by the emulation loop every frame, so clearing it
-    // happens under the queue together with the cancellation — otherwise the
-    // loop could tick a player that has already been torn down.
-    emuQueue.sync {
-      scriptPlayer = nil
+    // The emulation loop ticks the player every frame, so it comes out under
+    // the queue together with the cancellation — otherwise the loop could
+    // tick a player that has already been torn down.
+    // The mounts are read there too, and only they come back: the player never
+    // leaves the emulation thread once installed.
+    let mounts = emu.sync { s -> [ScriptPlayer.DriveMount?]? in
+      guard let player = s.script.player else { return nil }
+      s.script.player = nil
       player.cancelLive()
+      return player.driveMounts
     }
+    guard let mounts else { return }
     isPlayingScript = false
     // Rebuild driveXInfo from the mount details so that disks left in the drives
     // at cancellation stay selectable, just as after a manual mount.
-    rebuildDriveInfoFromScript(player: player)
+    rebuildDriveInfoFromScript(mounts: mounts)
   }
 
   /// Adopts a script's setup (`boot` / `clock` / `dipsw1/2`) as the app's current
@@ -297,14 +368,12 @@ extension EmulatorViewModel {
   /// assignment is dispatched to main. Drives the script never touched are left
   /// alone — unlike `rebuildDriveInfoFromScript` this never consults
   /// `machine.subSystem.drives`, which would race `machine.runFrame()`.
-  nonisolated func syncScriptMountsIfChanged(player: ScriptPlayer) {
+  nonisolated func syncScriptMountsIfChanged(_ s: EmulationState, player: ScriptPlayer) {
     var updates: [(drive: Int, state: DriveState)] = []
     for drive in 0..<2 {
       let mount = player.driveMount(drive)
-      let key = mount.map { ScriptMountKey(path: $0.path, imageIndex: $0.imageIndex) }
-      guard key != scriptMountSnapshot[drive] else { continue }
-      scriptMountSnapshot[drive] = key
-      if let mount, let scriptDir {
+      guard s.script.noteMount(mount.map(ScriptMountKey.init), drive: drive) else { continue }
+      if let mount, let scriptDir = s.script.dir {
         updates.append((drive, makeScriptDriveState(mount, scriptDir: scriptDir)))
       } else {
         updates.append((drive, .empty))
@@ -318,8 +387,9 @@ extension EmulatorViewModel {
     }
   }
 
-  /// Rebuilds `MountedDiskInfo` for each drive from the mount details, after
-  /// playback finishes or is cancelled.
+  /// Rebuilds `MountedDiskInfo` for each drive from the script's mounts
+  /// (`ScriptPlayer.driveMounts`), when playback starts, finishes or is
+  /// cancelled.
   ///
   /// A script drives `machine` directly, which leaves `driveXInfo` empty and —
   /// unlike a manual mount — makes image selection unavailable from the Disk
@@ -329,29 +399,32 @@ extension EmulatorViewModel {
   /// status bar's stop button and Develop ▸ Stop Script Playback, both through
   /// `cancelScriptPlayback()`, and the playback-finished hop in
   /// `tickScriptPlayer` — so the machine's own drive state is sampled once
-  /// under `emuQueue` rather than read straight off `machine`:
+  /// under the queue rather than read straight off `machine`:
   /// `SubSystem.commitPendingMounts()` writes `drives[i]` from the emulation
   /// thread at the top of every sub-CPU run, which is exactly the swap-delay
   /// case noted below (`THREADING.md` §2). Only ever
   /// reached from main — `tickScriptPlayer` hops through
   /// `DispatchQueue.main.async` first — so taking the queue cannot deadlock
   /// against `runFrameForMetal`.
-  func rebuildDriveInfoFromScript(player: ScriptPlayer) {
-    let scriptDir = self.scriptDir
-    let machineDriveNames: [String?] = emuQueue.sync {
-      (0..<2).map { pc88.mountedDisk(drive: $0)?.name }
+  func rebuildDriveInfoFromScript(mounts: [ScriptPlayer.DriveMount?]) {
+    // Prefer what the script mounted in each drive. During the swap delay of
+    // a disk swap or select, machine.subSystem.drives[drive] is briefly nil,
+    // but pendingMount is always committed eventually — so rebuild from
+    // the script's mounts rather than from the machine's instantaneous state.
+    // The session notes the same mounts, so the next tick of a playing script
+    // reports only what changes after this.
+    let (scriptDir, machineDriveNames) = emu.sync { s -> (URL?, [String?]) in
+      for drive in 0..<2 {
+        let used = s.script.dir == nil ? nil : mounts[drive]
+        _ = s.script.noteMount(used.map(ScriptMountKey.init), drive: drive)
+      }
+      return (s.script.dir, (0..<2).map { pc88.mountedDisk(drive: $0)?.name })
     }
     for drive in 0..<2 {
-      // Prefer what the script mounted in this drive. During the swap delay of
-      // a disk swap or select, machine.subSystem.drives[drive] is briefly nil,
-      // but pendingMount is always committed eventually — so rebuild from
-      // driveMount rather than from the machine's instantaneous state.
-      if let mount = player.driveMount(drive), let scriptDir {
-        scriptMountSnapshot[drive] = ScriptMountKey(path: mount.path, imageIndex: mount.imageIndex)
+      if let mount = mounts[drive], let scriptDir {
         applyDriveState(makeScriptDriveState(mount, scriptDir: scriptDir), drive: drive)
         continue
       }
-      scriptMountSnapshot[drive] = nil
       // Drives the script never touched follow the machine's actual state, as
       // sampled above — one read, so the presence check and the name can no
       // longer disagree across a commit.

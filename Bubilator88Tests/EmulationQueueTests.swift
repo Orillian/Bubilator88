@@ -27,4 +27,11 @@ struct EmulationQueueTests {
     emu.sync { $0.rewind.push(RewindSnapshot(state: Data([1]), thumbnail: nil)) }
     #expect(emu.sync { $0.rewind.count } == 1)
   }
+
+  @Test func scriptSessionLivesInTheState() {
+    let emu = EmulationQueue(label: "test.emu")
+    let dir = URL(filePath: "/tmp/scripts", directoryHint: .isDirectory)
+    emu.sync { $0.script.dir = dir }
+    #expect(emu.sync { $0.script.dir } == dir)
+  }
 }

@@ -21,6 +21,10 @@ import Dispatch
 nonisolated final class EmulationState {
   /// Rewind snapshots and their pacing (`EmulatorViewModel+Rewind.swift`).
   var rewind = RewindRing()
+
+  /// Script playback and operation recording
+  /// (`EmulatorViewModel+Script.swift`, `+ScriptRecord.swift`).
+  var script = ScriptSession()
 }
 
 /// The emulation queue, together with the state only it may touch.

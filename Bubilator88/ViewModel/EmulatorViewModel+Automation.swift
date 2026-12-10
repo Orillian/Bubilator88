@@ -124,11 +124,11 @@ nonisolated final class AppAutomationHost: AutomationHost, @unchecked Sendable {
     // wait for it, are not held up for the whole run.
     var frames = 0
     while frames < count {
-      let ran = emuQueue.sync { () -> Bool in
+      let ran = viewModel.emu.sync { s -> Bool in
         // The user resumed real time: leave the machine to it.
         guard !viewModel.emulationLoop.shouldRun, beforeEach(pc88) else { return false }
-        viewModel.applyPendingInput()
-        viewModel.runHostFrame()
+        viewModel.applyPendingInput(s)
+        viewModel.runHostFrame(s)
         afterEach(pc88)
         // Nothing plays while paused; drop the sound rather than let it
         // burst out when real time resumes.
