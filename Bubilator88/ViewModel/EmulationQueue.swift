@@ -22,6 +22,15 @@ nonisolated final class EmulationState {
   /// Rewind snapshots and their pacing (`EmulatorViewModel+Rewind.swift`).
   var rewind = RewindRing()
 
+  /// The frame the loop draws and the counters that pace what it sends out
+  /// (`EmulatorViewModel+Rendering.swift`).
+  var render = RenderState()
+
+  /// The main thread's display and feedback settings, as the loop last saw
+  /// them. Kept out of `render`, so a call that writes `&s.render.pixels` can
+  /// still read them as arguments.
+  var loopSettings = LoopSettings()
+
   /// Script playback and operation recording
   /// (`EmulatorViewModel+Script.swift`, `+ScriptRecord.swift`).
   var script = ScriptSession()

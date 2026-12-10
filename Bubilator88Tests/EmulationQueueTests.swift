@@ -28,6 +28,12 @@ struct EmulationQueueTests {
     #expect(emu.sync { $0.rewind.count } == 1)
   }
 
+  @Test func loopSettingsLiveInTheState() {
+    let emu = EmulationQueue(label: "test.emu")
+    emu.sync { $0.loopSettings.hapticEnabled = true }
+    #expect(emu.sync { $0.loopSettings.hapticEnabled })
+  }
+
   @Test func scriptSessionLivesInTheState() {
     let emu = EmulationQueue(label: "test.emu")
     let dir = URL(filePath: "/tmp/scripts", directoryHint: .isDirectory)

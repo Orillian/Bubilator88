@@ -628,16 +628,6 @@ final class EmulatorViewModel {
   /// fills/clears.
   var rewindSnapshotCount: Int = 0
 
-  /// Last frame rate handed to the pacer. Emulation-thread only (it lives
-  /// inside the `emuQueue` critical section), and only exists so the
-  /// main-thread publish happens on change rather than every frame.
-  @ObservationIgnored nonisolated(unsafe) var publishedFrameRate: Double = 0.0
-
-  /// Next slice of the current frame on the x1 path
-  /// (`runFrameSliceForMetal`). Emulation-thread only, like
-  /// `publishedFrameRate`. 0 means the next tick starts a frame.
-  @ObservationIgnored nonisolated(unsafe) var frameSliceIndex: Int = 0
-
   /// True while the user is holding the rewind key. Gates audio/recording UI.
   ///
   /// `@Observable` UI state, so it stays on the main thread. The emulation
@@ -814,19 +804,6 @@ final class EmulatorViewModel {
   /// internals through the `@_spi(Debug)` members (PC88+Debug.swift).
   let pc88: PC88
 
-  /// The 640×400 RGBA frame the emulation loop renders into.
-  ///
-  /// **Isolation:** owned by the emulation thread, which writes it under
-  /// `emuQueue` and hands finished copies to the renderer via
-  /// `framePublisher`. The Metal view never reads this buffer — it reads the
-  /// published `FrameSlot`. Other code reaches it only through `emuQueue`:
-  /// `renderScreen()` and `renderSingleFrame()` draw into it there, and
-  /// `captureThumbnail()` copies it out there.
-  @ObservationIgnored nonisolated(unsafe) var pixelBuffer: [UInt8]
-
-  /// UI update throttle counter (emulation thread)
-  @ObservationIgnored nonisolated(unsafe) var uiUpdateCounter: Int = 0
-
   /// Set on the main thread when the translation overlay wants a fresh screen
   /// sample; consumed by the emulation loop on its next 4Hz tick.
   ///
@@ -839,21 +816,8 @@ final class EmulatorViewModel {
   /// applied by the emulation loop at a frame boundary. See `InputEvent`.
   @ObservationIgnored let inputQueue = InputEventQueue()
 
-  /// Display and feedback settings the emulation loop consults every frame.
-  ///
-  /// They are main-actor UI state, so the loop reads a snapshot instead of the
-  /// live properties. `syncLoopSettings()` refreshes it from the main thread
-  /// whenever one of the inputs changes; a frame that races the update simply
-  /// uses the previous value, exactly as it would have before the split.
-  struct LoopSettings {
-    var debugTextLayerEnabled = true
-    var markTextPixels = false
-    var hapticEnabled = false
-  }
-
-  @ObservationIgnored nonisolated(unsafe) var loopSettings = LoopSettings()
-
-  /// Refresh `loopSettings` from the live UI state. Main thread only.
+  /// Refresh the loop's `LoopSettings` from the live UI state. Main thread
+  /// only.
   ///
   /// The write goes through `emuQueue` even though a stale frame would be
   /// harmless: the loop reads these fields every frame, and an unsynchronized
@@ -865,7 +829,7 @@ final class EmulatorViewModel {
       markTextPixels: markTextPixelsForDisplay,
       hapticEnabled: Settings.shared.controllerHapticEnabled
     )
-    emuQueue.sync { loopSettings = snapshot }
+    emu.sync { $0.loopSettings = snapshot }
   }
 
   /// Host-side mirrors of the queued bus-mouse settings, so the corresponding
@@ -1018,7 +982,7 @@ final class EmulatorViewModel {
 
   /// Trigger OCR immediately with current pixel buffer.
   func triggerImmediateOCR() {
-    let buffer = emuQueue.sync { Array(pixelBuffer) }
+    let buffer = emu.sync { $0.render.pixels }
     Task {
       await translationManager.processOCR(pixelBuffer: buffer, width: 640, height: 400)
     }
@@ -1040,8 +1004,6 @@ final class EmulatorViewModel {
       ?? "/tmp/bubilator88-text-dma-trigger"
   }()
 
-  @ObservationIgnored nonisolated(unsafe) var textDMASnapshotAutoDumped = false
-
   #endif
 
   // MARK: - Init
@@ -1050,7 +1012,6 @@ final class EmulatorViewModel {
     let machine = PC88()
     self.pc88 = machine
     self.builtInFont = (0...255).flatMap { machine.glyph(for: UInt8($0)) }
-    self.pixelBuffer = Array(repeating: 0, count: PC88.frameBufferSize)
     activeClock8MHz = clock8MHz
     pc88.dipSw1 = _bootModeStorage.dipSw1
     // Drive 0 is always empty at init → ROM boot (bit 3 = 1)
@@ -1314,8 +1275,8 @@ final class EmulatorViewModel {
   /// `run_frames` show what they did this way, without resuming the loop.
   ///
   /// Does nothing while the loop runs: its next frame shows the same state,
-  /// and drawing here as well would put a second writer on `pixelBuffer` and
-  /// the machine. Both callers can get here after the user resumed — Step
+  /// and drawing here as well would put a second writer on the frame and the
+  /// machine. Both callers can get here after the user resumed — Step
   /// hops through `emuQueue.async` and a `Task` first, and `run_frames` stops
   /// at the frame where it notices the resume.
   func renderSingleFrame() {
@@ -1323,9 +1284,9 @@ final class EmulatorViewModel {
     let textLayer = debugTextLayerEnabled
     // The loop is stopped, but the debugger and AI tools still use the machine
     // through the queue.
-    emuQueue.sync {
-      renderCurrentFrame(into: &pixelBuffer, blinkCursor: false, debugTextLayerEnabled: textLayer)
-      publishFrame(counted: false)
+    emu.sync { s in
+      renderCurrentFrame(into: &s.render.pixels, blinkCursor: false, debugTextLayerEnabled: textLayer)
+      publishFrame(s, counted: false)
     }
     metalView?.draw()
   }
@@ -1438,7 +1399,7 @@ final class EmulatorViewModel {
   }
 
   func makeDissolveSnapshot() -> NSImage? {
-    let buf = emuQueue.sync { Array(pixelBuffer) }
+    let buf = emu.sync { $0.render.pixels }
     guard let cg = createCGImage(from: buf) else { return nil }
     return NSImage(cgImage: cg, size: NSSize(width: 640, height: 400))
   }
@@ -1610,15 +1571,15 @@ final class EmulatorViewModel {
       ?? (try? Data(contentsOf: thumbnailPath(for: statePath)))
   }
 
-  /// Make a thumbnail of the frame in `pixelBuffer`.
+  /// Make a thumbnail of the loop's current frame.
   ///
-  /// The buffer is copied out under `emuQueue`, where everything that draws
+  /// The frame is copied out under the queue, where everything that draws
   /// into it runs; the scaling happens outside.
   private func captureThumbnail() -> Data? {
     let srcWidth = 640
     let srcHeight = 400
-    // Create full-size CGImage from pixelBuffer (RGBA)
-    let pixels = emuQueue.sync { Data(pixelBuffer) }
+    // Create full-size CGImage from the frame (RGBA)
+    let pixels = Data(emu.sync { $0.render.pixels })
     let dataProvider = CGDataProvider(data: pixels as CFData)!
     guard let fullImage = CGImage(
       width: srcWidth, height: srcHeight,
