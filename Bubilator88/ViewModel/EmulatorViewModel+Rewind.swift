@@ -179,7 +179,7 @@ extension EmulatorViewModel {
 
     let raw = Data(pc88.createSaveState())
     let compressed = (try? (raw as NSData).compressed(using: .lz4) as Data) ?? raw
-    let thumb = captureRewindThumbnail()
+    let thumb = captureRewindThumbnail(of: s.render.pixels)
     s.rewind.push(RewindSnapshot(state: compressed, thumbnail: thumb))
     publishRewindSnapshotCount()
   }
@@ -313,14 +313,14 @@ extension EmulatorViewModel {
     (try? (data as NSData).decompressed(using: .lz4) as Data) ?? data
   }
 
-  /// Capture a 160×100 RGBA thumbnail from the current pixel buffer.
+  /// Capture a 160×100 RGBA thumbnail from the loop's current frame.
   /// The pixel buffer is RGBA premultiplied-last; we draw it scaled
   /// into a fresh CGContext so the result is a standalone CGImage
   /// (no shared backing with the live framebuffer).
-  nonisolated private func captureRewindThumbnail() -> CGImage? {
+  nonisolated private func captureRewindThumbnail(of pixels: [UInt8]) -> CGImage? {
     let srcWidth = 640
     let srcHeight = 400
-    let dataProvider = CGDataProvider(data: Data(pixelBuffer) as CFData)
+    let dataProvider = CGDataProvider(data: Data(pixels) as CFData)
     guard let provider = dataProvider,
           let fullImage = CGImage(
             width: srcWidth, height: srcHeight,

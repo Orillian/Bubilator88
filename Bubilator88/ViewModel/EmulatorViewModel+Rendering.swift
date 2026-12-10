@@ -10,6 +10,65 @@ nonisolated private let renderLog = Logger(label: "App.Rendering")
 
 // MARK: - Rendering
 
+/// The frame the emulation loop draws, and the counters that pace what it
+/// sends out.
+///
+/// Lives in `EmulationState`: the loop draws into `pixels` every frame, so
+/// the main thread copies it out through `emu.sync` only. The Metal view never
+/// reads it; it reads the frame `framePublisher` hands over.
+nonisolated struct RenderState {
+  /// The 640×400 RGBA frame the loop renders into. About 1 MB: draw into it in
+  /// place (`&s.render.pixels`) and copy it only to hand it elsewhere. While a
+  /// call holds `&s.render.pixels`, nothing else may read `s.render`, which
+  /// is one property of a class and traps as a simultaneous access.
+  var pixels = [UInt8](repeating: 0, count: PC88.frameBufferSize)
+
+  /// Next slice of the current frame on the x1 path
+  /// (`runFrameSliceForMetal`). 0 means the next tick starts a frame.
+  var sliceIndex = 0
+
+  /// Frames since the last UI update.
+  private var uiTick = 0
+
+  /// Last frame rate handed to the pacer.
+  private var publishedFrameRate = 0.0
+
+  #if DEBUG
+  /// Whether the startup text DMA dump (`BUBILATOR88_TEXT_DMA_SNAPSHOT`) has
+  /// been written.
+  var textDMASnapshotAutoDumped = false
+  #endif
+
+  /// Counts a frame, and returns whether the throttled UI update (disk lamps,
+  /// tape progress, the OCR sample) is due: every 15th frame, about 4Hz.
+  mutating func countUITick() -> Bool {
+    uiTick += 1
+    guard uiTick >= 15 else { return false }
+    uiTick = 0
+    return true
+  }
+
+  /// Records the machine's frame rate, and returns whether it moved enough
+  /// (more than 0.01 Hz) to publish to the main thread.
+  mutating func noteFrameRate(_ rate: Double) -> Bool {
+    guard abs(rate - publishedFrameRate) > 0.01 else { return false }
+    publishedFrameRate = rate
+    return true
+  }
+}
+
+/// Display and feedback settings the emulation loop consults every frame.
+///
+/// They are main-actor UI state, so the loop reads a snapshot instead of the
+/// live properties. `syncLoopSettings()` refreshes it from the main thread
+/// whenever one of the inputs changes; a frame that races the update simply
+/// uses the previous value.
+nonisolated struct LoopSettings: Sendable {
+  var debugTextLayerEnabled = true
+  var markTextPixels = false
+  var hapticEnabled = false
+}
+
 extension EmulatorViewModel {
 
   // MARK: - Frame Rendering
@@ -67,8 +126,7 @@ extension EmulatorViewModel {
       if rate > 0 {
         let ticksPerFrame = sliced ? Double(Self.audioSlicesPerFrame) : 1
         emulationLoop.setFrameInterval(1.0 / (rate * ticksPerFrame))
-        if abs(rate - publishedFrameRate) > 0.01 {
-          publishedFrameRate = rate
+        if s.render.noteFrameRate(rate) {
           Task { @MainActor [weak self] in self?.targetFrameRate = rate }
         }
       }
@@ -87,15 +145,15 @@ extension EmulatorViewModel {
     applyPendingInput(s)
     if s.rewind.isActive {
       // Snapshots sit on frame boundaries; resume forward play at slice 0.
-      frameSliceIndex = 0
+      s.render.sliceIndex = 0
       // Reverse playback at 1/Nth the raw step rate so the buffer
       // doesn't drain in a single wall-clock second.
       if s.rewind.countHoldTick() {
         stepRewindBack(s)
-        renderCurrentFrame(into: &pixelBuffer, blinkCursor: false,
-                           debugTextLayerEnabled: loopSettings.debugTextLayerEnabled,
-                           markTextPixels: loopSettings.markTextPixels)
-        publishFrame()
+        renderCurrentFrame(into: &s.render.pixels, blinkCursor: false,
+                           debugTextLayerEnabled: s.loopSettings.debugTextLayerEnabled,
+                           markTextPixels: s.loopSettings.markTextPixels)
+        publishFrame(s)
       }
       return
     }
@@ -119,17 +177,17 @@ extension EmulatorViewModel {
   /// after the slice that ends the frame, so both still sit on the frame
   /// boundary.
   nonisolated func runFrameSliceForMetal(_ s: EmulationState) {
-    if frameSliceIndex == 0 {
+    if s.render.sliceIndex == 0 {
       applyPendingInput(s)
       beginHostFrame(s)
     }
-    let ended = pc88.runFrameSlice(frameSliceIndex, of: Self.audioSlicesPerFrame)
+    let ended = pc88.runFrameSlice(s.render.sliceIndex, of: Self.audioSlicesPerFrame)
     audio.drainSamples()
     guard ended else {
-      frameSliceIndex += 1
+      s.render.sliceIndex += 1
       return
     }
-    frameSliceIndex = 0
+    s.render.sliceIndex = 0
     endHostFrame(s)
     finishFrame(s)
   }
@@ -142,7 +200,7 @@ extension EmulatorViewModel {
     // forward mid-frame, or an AI agent running frames after a pause):
     // runFrame() stops at the same boundary.
     pc88.runFrame()
-    frameSliceIndex = 0
+    s.render.sliceIndex = 0
     endHostFrame(s)
   }
 
@@ -180,31 +238,31 @@ extension EmulatorViewModel {
     // pinned execution. Otherwise the 60Hz Metal loop would keep
     // toggling the cursor even as T-states stop advancing.
     let blink = !(pc88.debugger?.isPaused ?? false)
-    renderCurrentFrame(into: &pixelBuffer, blinkCursor: blink,
-                       debugTextLayerEnabled: loopSettings.debugTextLayerEnabled,
-                       markTextPixels: loopSettings.markTextPixels)
-    publishFrame()
+    renderCurrentFrame(into: &s.render.pixels, blinkCursor: blink,
+                       debugTextLayerEnabled: s.loopSettings.debugTextLayerEnabled,
+                       markTextPixels: s.loopSettings.markTextPixels)
+    publishFrame(s)
 
     // Snapshot recording happens after render so the thumbnail
-    // captured from `pixelBuffer` matches the state we just saved.
+    // captured from the frame matches the state we just saved.
     recordRewindSnapshotIfNeeded(s)
 
     // Video recorder frame tap. Emulation speed is locked to x1 while recording,
     // so frameCount is always 1 here — one wall-clock frame = one file frame.
     if videoRecorder.isRecordingFlag {
-      videoRecorder.appendFrame(pixelBuffer, width: 640, height: 400)
+      videoRecorder.appendFrame(s.render.pixels, width: 640, height: 400)
     }
-    instantReplayRecorder.appendFrame(pixelBuffer, width: 640, height: 400)
+    instantReplayRecorder.appendFrame(s.render.pixels, width: 640, height: 400)
 
     #if DEBUG
-    dumpTextDMASnapshotIfRequested()
+    dumpTextDMASnapshotIfRequested(s)
 
     #endif
 
     // SSG noise → haptic feedback detection
     let soundState = pc88.soundState
     gameController.detectSSGNoiseHaptic(sound: soundState,
-                                        hapticEnabled: loopSettings.hapticEnabled)
+                                        hapticEnabled: s.loopSettings.hapticEnabled)
 
     #if DEBUG
     // SSG noise state logging (for haptic feedback research)
@@ -226,9 +284,7 @@ extension EmulatorViewModel {
     #endif
 
     // Update disk access indicators (throttled to ~4Hz to reduce SwiftUI overhead)
-    uiUpdateCounter += 1
-    if uiUpdateCounter >= 15 {
-      uiUpdateCounter = 0
+    if s.render.countUITick() {
       let diskActivity = pc88.takeDiskActivity()
       let d0 = diskActivity[0]
       let d1 = diskActivity[1]
@@ -246,7 +302,7 @@ extension EmulatorViewModel {
       // atomic request; only the pixel copy happens on the emulation thread.
       let ocrPixelBuffer: [UInt8]? =
         ocrSampleRequested.exchange(false, ordering: .relaxed)
-          ? Array(pixelBuffer) : nil
+          ? s.render.pixels : nil
 
       // `DispatchQueue.main.async`, not `Task { @MainActor }`: this fires from
       // the emulation thread several times a second and the hops must land in
@@ -286,7 +342,7 @@ extension EmulatorViewModel {
     }
   }
 
-  /// Hand the just-rendered contents of `pixelBuffer` to the renderer,
+  /// Hand the just-rendered frame (`RenderState.pixels`) to the renderer,
   /// together with the display metadata needed to interpret them.
   ///
   /// `is400LineMode` travels with the frame because the Metal view can no
@@ -294,8 +350,8 @@ extension EmulatorViewModel {
   /// could have changed since this frame was drawn.
   /// - Parameter counted: false for a frame rendered on the main thread while
   ///   the loop is parked, so it does not inflate the FPS readout.
-  nonisolated func publishFrame(counted: Bool = true) {
-    framePublisher.publish(pixels: pixelBuffer,
+  nonisolated func publishFrame(_ s: EmulationState, counted: Bool = true) {
+    framePublisher.publish(pixels: s.render.pixels,
                            is400LineMode: pc88.is400LineMode,
                            counted: counted)
   }
@@ -307,16 +363,16 @@ extension EmulatorViewModel {
   /// while paused.
   ///
   /// Takes `emuQueue`. Even with the loop stopped, a debugger window or an AI
-  /// tool may be using the machine, and `pixelBuffer` is drawn only there.
+  /// tool may be using the machine, and the frame is drawn only there.
   func renderScreen() {
     assertLoopStopped()
     let textLayer = debugTextLayerEnabled
-    emuQueue.sync {
-      renderCurrentFrame(into: &pixelBuffer, blinkCursor: false, debugTextLayerEnabled: textLayer)
-      publishFrame(counted: false)
+    emu.sync { s in
+      renderCurrentFrame(into: &s.render.pixels, blinkCursor: false, debugTextLayerEnabled: textLayer)
+      publishFrame(s, counted: false)
 
       #if DEBUG
-      dumpTextDMASnapshotIfRequested()
+      dumpTextDMASnapshotIfRequested(s)
       #endif
     }
   }
@@ -511,10 +567,10 @@ extension EmulatorViewModel {
     }
   }
 
-  nonisolated func dumpTextDMASnapshotIfRequested() {
+  nonisolated func dumpTextDMASnapshotIfRequested(_ s: EmulationState) {
     var triggerReason: String?
-    if textDMASnapshotAutoDumpRequested, !textDMASnapshotAutoDumped {
-      textDMASnapshotAutoDumped = true
+    if textDMASnapshotAutoDumpRequested, !s.render.textDMASnapshotAutoDumped {
+      s.render.textDMASnapshotAutoDumped = true
       triggerReason = "startup"
     } else if FileManager.default.fileExists(atPath: textDMASnapshotTriggerPath) {
       triggerReason = "trigger"

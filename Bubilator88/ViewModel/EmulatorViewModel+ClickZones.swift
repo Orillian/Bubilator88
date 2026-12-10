@@ -165,7 +165,7 @@ extension EmulatorViewModel {
   /// many zones were added.
   func detectClickZones() async -> Int {
     guard let layoutID = clickZoneEditingLayout?.id else { return 0 }
-    let buffer = emuQueue.sync { Array(pixelBuffer) }
+    let buffer = emu.sync { $0.render.pixels }
     let lines = await Task.detached(priority: .userInitiated) {
       await ScreenTextRecognizer.recognize(pixelBuffer: buffer, width: 640, height: 400)
     }.value
