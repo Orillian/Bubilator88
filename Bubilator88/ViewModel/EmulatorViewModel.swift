@@ -638,30 +638,14 @@ final class EmulatorViewModel {
   /// `publishedFrameRate`. 0 means the next tick starts a frame.
   @ObservationIgnored nonisolated(unsafe) var frameSliceIndex: Int = 0
 
-  /// The emulation loop's copy of `isRewinding`.
+  /// True while the user is holding the rewind key. Gates audio/recording UI.
   ///
-  /// `isRewinding` itself is `@Observable` UI state and must stay on the main
-  /// thread; the loop consults this mirror, flipped under `emuQueue` at the
-  /// same moment.
-  @ObservationIgnored nonisolated(unsafe) var rewindActive: Bool = false
-
-  /// True while the user is holding the rewind key. Drives reverse
-  /// playback in the emulation loop and gates audio/recording UI.
+  /// `@Observable` UI state, so it stays on the main thread. The emulation
+  /// loop drives reverse playback from its own copy, `RewindRing.isActive`,
+  /// which flips under the queue at the same moment. The ring buffer of
+  /// snapshots and its counters live in `EmulationState` too (see
+  /// `EmulatorViewModel+Rewind.swift`).
   var isRewinding: Bool = false
-
-  /// Ring buffer of save-state snapshots (oldest at index 0). The emulation
-  /// loop pushes and pops them; the main thread reads and clears the ring
-  /// inside `emuQueue.sync` (see `EmulatorViewModel+Rewind.swift`).
-  @ObservationIgnored nonisolated(unsafe) var rewindSnapshots: [RewindSnapshot] = []
-
-  /// Frame counter feeding `rewindSnapshotInterval` cadence.
-  @ObservationIgnored nonisolated(unsafe) var rewindFrameCounter: Int = 0
-
-  /// Counts down draw-frames between snapshot pops during reverse
-  /// playback. Driven by `EmulatorViewModel.rewindStepDivider`; a
-  /// value of 4 means we pop one snapshot every 4 draws (≈ 1/4 the
-  /// raw rate, so 30s of buffered history rewinds in ~4 wall seconds).
-  @ObservationIgnored nonisolated(unsafe) var rewindStepCounter: Int = 0
 
   /// Snapshot count captured when the user pressed the rewind key.
   /// Used to compute "how far back the user has rewound" for the
@@ -789,7 +773,15 @@ final class EmulatorViewModel {
   /// `runFrameForMetal`** — the queue is serial, so re-entering it deadlocks.
   /// Equally, nothing reachable from there may *block* on the main thread:
   /// main → emulation may wait, emulation → main must always be `async`.
-  let emuQueue = DispatchQueue(label: "com.bubio.bubilator88.emu", qos: .userInteractive)
+  ///
+  /// This is `emu.queue`, under the name the code took it by before
+  /// `EmulationQueue`. State that has moved into `EmulationState` is reached
+  /// through `emu.sync` instead; the rest still guards itself with this.
+  nonisolated var emuQueue: DispatchQueue { emu.queue }
+
+  /// The emulation queue, with the state only the emulation thread may touch.
+  /// Reach that state through `emu.sync { s in … }`; see `EmulationState`.
+  let emu = EmulationQueue(label: "com.bubio.bubilator88.emu")
 
   /// Traps in DEBUG builds unless the caller runs on `emuQueue`: on the
   /// emulation thread inside a frame, or inside an `emuQueue.sync` or `async`
