@@ -289,11 +289,11 @@ final class EmulatorViewModel {
     comment: "Toast and window subtitle while the mouse is captured")
 
   /// Whether a timeline script is currently playing back (live mode).
-  /// UI-facing flag; the player itself lives in `scriptPlayer`.
+  /// UI-facing flag; the player itself lives in `ScriptSession.player`.
   var isPlayingScript: Bool = false
 
   /// Whether operation recording is in progress (real input → `.b88script`).
-  /// UI-facing flag; the recorder itself lives in `scriptRecorder`.
+  /// UI-facing flag; the recorder itself lives in `ScriptSession.recorder`.
   var isRecordingScript: Bool = false
 
   // MARK: - Notifications (toast + alert)
@@ -923,10 +923,6 @@ final class EmulatorViewModel {
   /// The incremental converter; mutated only on the main thread (key monitor).
   @ObservationIgnored var romajiConverter = RomajiKanaConverter()
 
-  /// Active timeline-script player (live mode). Driven once per machine
-  /// frame from `runFrameForMetal()`, same thread as `tickPasteQueue`.
-  @ObservationIgnored nonisolated(unsafe) var scriptPlayer: ScriptPlayer?
-
   /// A `.b88script` opened (double-click) before the emulator was ready
   /// to play it. Consumed by `consumePendingScript()` from
   /// `ContentView.onAppear`, right after the run loop is started.
@@ -963,42 +959,6 @@ final class EmulatorViewModel {
   /// (`ContentView.onAppear`), so a window re-creation never re-boots the
   /// game the user launched with.
   @ObservationIgnored var didConsumeCommandLine = false
-
-  /// Directory of the script being replayed. Kept so that relative disk paths in
-  /// the script can be resolved when each drive's `MountedDiskInfo` is rebuilt
-  /// after playback.
-  @ObservationIgnored nonisolated(unsafe) var scriptDir: URL?
-
-  /// What each drive's `MountedDiskInfo` was last rebuilt from during live
-  /// script playback: the mounted path and image index, or nil for an empty
-  /// drive. `tickScriptPlayer()` compares the player's mounts against this every
-  /// frame so a mid-script `disk swap` / `disk select` / `disk eject` shows up in
-  /// the status bar and the Disk menu right away, not only when playback ends.
-  @ObservationIgnored nonisolated(unsafe) var scriptMountSnapshot: [ScriptMountKey?] = [nil, nil]
-
-  /// Identity of one drive's script mount, for change detection only.
-  struct ScriptMountKey: Equatable {
-    let path: String
-    let imageIndex: Int
-  }
-
-  /// Active operation recorder. Fed real key/disk events; its `frameIndex`
-  /// is advanced once per machine frame from `endHostFrame()`.
-  ///
-  /// Belongs to the emulation thread: it is installed, removed and read only on
-  /// `emuQueue`, and DEBUG builds trap anywhere else. Main-thread code asks
-  /// `isRecordingScript` whether a recording is running.
-  nonisolated var scriptRecorder: ScriptRecorder? {
-    get {
-      assertOnEmuQueue()
-      return scriptRecorderStorage
-    }
-    set {
-      assertOnEmuQueue()
-      scriptRecorderStorage = newValue
-    }
-  }
-  @ObservationIgnored nonisolated(unsafe) private var scriptRecorderStorage: ScriptRecorder?
 
   /// Audio output for YM2608 SSG sound
   let audio = AudioOutput()
@@ -2381,15 +2341,17 @@ final class EmulatorViewModel {
     // while the final frame is still running. Taking the queue is correct
     // whatever the flag says, and free when the loop really is parked.
     if !isLoopActive {
-      emuQueue.sync { applyPendingInput() }
+      emu.sync { applyPendingInput($0) }
     }
   }
 
-  /// Apply everything queued to the machine. Called at the frame boundary by
-  /// the emulation loop, and inline by `postInput` while the loop is parked.
-  nonisolated func applyPendingInput() {
+  /// Apply everything queued to the machine, and hand the user's own key
+  /// events to an operation recording. Called at the frame boundary by the
+  /// emulation loop, and inline by `postInput` while the loop is parked.
+  nonisolated func applyPendingInput(_ s: EmulationState) {
     for event in inputQueue.drain() {
       apply(event)
+      s.script.record(event)
     }
   }
 
@@ -2400,14 +2362,10 @@ final class EmulatorViewModel {
   nonisolated func apply(_ event: InputEvent) {
     assertOnEmuQueue()
     switch event {
-    case .pressKey(let key, let record):
+    case .pressKey(let key, _):
       pc88.pressKey(key)
-      // Only real user input is recorded; the script player and the paste
-      // queue inject keys that a recording must not capture.
-      if record { scriptRecorder?.keyDown(key) }
-    case .releaseKey(let key, let record):
+    case .releaseKey(let key, _):
       pc88.releaseKey(key)
-      if record { scriptRecorder?.keyUp(key) }
     case .releaseAllKeys:
       pc88.releaseAllKeys()
     case .mouseMovement(let dx, let dy):

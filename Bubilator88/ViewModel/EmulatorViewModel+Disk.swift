@@ -535,7 +535,7 @@ extension EmulatorViewModel {
     // `ScriptRecorder` is otherwise only touched on the emulation thread
     // (key events ride the input queue), so main-thread recording of a disk
     // operation goes through the queue.
-    emuQueue.sync { scriptRecorder?.diskSelect(drive: drive, image: index) }
+    emu.sync { $0.script.recorder?.diskSelect(drive: drive, image: index) }
   }
 
   /// Toggle the write-protect flag on the disk mounted in the specified drive.
@@ -566,7 +566,7 @@ extension EmulatorViewModel {
     }
     clearRewindBuffer()
     applyDriveState(.empty, drive: drive)
-    emuQueue.sync { scriptRecorder?.diskEject(drive: drive) }
+    emu.sync { $0.script.recorder?.diskEject(drive: drive) }
     // FDD boot is always the default; no need to revert to ROM boot
     // (eject confirmation not shown)
   }

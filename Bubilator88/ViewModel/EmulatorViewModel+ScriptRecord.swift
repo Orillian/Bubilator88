@@ -55,15 +55,15 @@ extension EmulatorViewModel {
     let use8 = clock8MHz
     let recorder = ScriptRecorder(setup: setup)
     recorder.frameIndex = 0
-    emuQueue.sync {
+    emu.sync { s in
       pc88.cdDriveInstalled = false  // as in playScript
       pc88.ejectCD()
       pc88.reset(preserveRAM: false)
       pc88.applyBootStrap()  // re-derive bit 3 from the current drive state (disk boot)
       pc88.clock8MHz = use8
       // Installed with the reset it starts from. The recorder is the emulation
-      // thread's from here on (see `scriptRecorder`).
-      scriptRecorder = recorder
+      // thread's from here on (see `ScriptSession.recorder`).
+      s.script.recorder = recorder
     }
 
     clearCDDisplay()
@@ -76,33 +76,33 @@ extension EmulatorViewModel {
   }
 
   /// Takes the recorder away from the emulation thread, for stopping or
-  /// discarding a recording.
+  /// discarding a recording, and returns what it recorded (`keep`) or an
+  /// empty list. Nil when nothing was recording.
   ///
   /// The loop may still be running: a reset, a state load or a launch calls
   /// this before its `stop()`, and so does quitting. The emulation thread uses
-  /// the recorder every frame, so it comes out under `emuQueue`, the same way
-  /// `cancelScriptPlayback()` takes the player out. Once out, nothing else
-  /// holds it, and `finish()` is safe on the main thread.
-  private func detachScriptRecorder() -> ScriptRecorder? {
+  /// the recorder every frame, so it comes out under the queue, the same way
+  /// `cancelScriptPlayback()` takes the player out, and `finish()` runs there
+  /// too: only the steps come back, never the recorder.
+  private func detachScriptRecorder(keep: Bool) -> [ScriptStep]? {
     guard isRecordingScript else { return nil }
     isRecordingScript = false
-    return emuQueue.sync { () -> ScriptRecorder? in
-      let recorder = scriptRecorder
-      scriptRecorder = nil
-      return recorder
+    return emu.sync { s -> [ScriptStep]? in
+      guard let recorder = s.script.recorder else { return nil }
+      s.script.recorder = nil
+      return keep ? recorder.finish() : []
     }
   }
 
   /// Finalizes the recording and saves it as a `.b88script`.
   func stopScriptRecordingAndSave() {
-    guard let recorder = detachScriptRecorder() else { return }
-    let steps = recorder.finish()
+    guard let steps = detachScriptRecorder(keep: true) else { return }
     saveRecordedScript(ScriptWriter.write(steps))
   }
 
   /// Discards the recording, for when a reset or a save-state load interrupts it.
   func cancelScriptRecording() {
-    guard detachScriptRecorder() != nil else { return }
+    guard detachScriptRecorder(keep: false) != nil else { return }
     showToast(String(localized: "Recording cancelled",
                      comment: "Toast shown when operation recording is discarded by a reset or state load"))
   }
@@ -113,8 +113,8 @@ extension EmulatorViewModel {
   /// the configured directory regardless of the setting, rather than losing the
   /// data. Called from `AppDelegate.applicationWillTerminate`.
   func flushScriptRecordingIfNeeded() {
-    guard let recorder = detachScriptRecorder() else { return }
-    let text = ScriptWriter.write(recorder.finish())
+    guard let steps = detachScriptRecorder(keep: true) else { return }
+    let text = ScriptWriter.write(steps)
     let dir = Settings.shared.scriptRecordingDirectory ?? (NSHomeDirectory() + "/Documents")
     let dirURL = URL(filePath: dir, directoryHint: .isDirectory)
     try? FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
@@ -130,10 +130,8 @@ extension EmulatorViewModel {
     guard let path = info?.sourceURL?.path else { return }  // data-backed mounts have no URL to record
     let image = info?.currentImageIndex ?? 0
     // Main thread: take the queue, since the recorder belongs to the emulation
-    // thread (see `scriptRecorder`).
-    emuQueue.sync {
-      scriptRecorder?.diskSwap(drive: drive, path: path, image: image)
-    }
+    // thread (see `ScriptSession.recorder`).
+    emu.sync { $0.script.recorder?.diskSwap(drive: drive, path: path, image: image) }
   }
 
   // MARK: - Setup header

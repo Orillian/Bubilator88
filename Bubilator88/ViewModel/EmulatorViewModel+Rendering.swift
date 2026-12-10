@@ -84,7 +84,7 @@ extension EmulatorViewModel {
     // Take host input at the frame boundary, before any machine time passes.
     // This is where key presses used to land anyway — the main thread could
     // only run between draws — so the timing is unchanged.
-    applyPendingInput()
+    applyPendingInput(s)
     if s.rewind.isActive {
       // Snapshots sit on frame boundaries; resume forward play at slice 0.
       frameSliceIndex = 0
@@ -100,7 +100,7 @@ extension EmulatorViewModel {
       return
     }
     for _ in 0..<frameCount {
-      runHostFrame()
+      runHostFrame(s)
     }
 
     // Drain audio immediately after emulation, before the potentially
@@ -120,8 +120,8 @@ extension EmulatorViewModel {
   /// boundary.
   nonisolated func runFrameSliceForMetal(_ s: EmulationState) {
     if frameSliceIndex == 0 {
-      applyPendingInput()
-      beginHostFrame()
+      applyPendingInput(s)
+      beginHostFrame(s)
     }
     let ended = pc88.runFrameSlice(frameSliceIndex, of: Self.audioSlicesPerFrame)
     audio.drainSamples()
@@ -130,37 +130,37 @@ extension EmulatorViewModel {
       return
     }
     frameSliceIndex = 0
-    endHostFrame()
+    endHostFrame(s)
     finishFrame(s)
   }
 
   /// Run one whole machine frame with the host's per-frame work around it.
   /// Under `emuQueue`, like `runFrameForMetal`.
-  nonisolated func runHostFrame() {
-    beginHostFrame()
+  nonisolated func runHostFrame(_ s: EmulationState) {
+    beginHostFrame(s)
     // Finishes a frame the sliced path left part-way (switching to fast
     // forward mid-frame, or an AI agent running frames after a pause):
     // runFrame() stops at the same boundary.
     pc88.runFrame()
     frameSliceIndex = 0
-    endHostFrame()
+    endHostFrame(s)
   }
 
   /// The host work that runs before each machine frame: paste, auto-boot,
   /// script playback and cheats.
-  nonisolated func beginHostFrame() {
+  nonisolated func beginHostFrame(_ s: EmulationState) {
     tickPasteQueue()
     tickTapeAutoBoot()
     tickMemoryImageBoot()
     tickClickZonePlayer()
-    tickScriptPlayer()
+    tickScriptPlayer(s)
     applyCheats()
   }
 
   /// The host work that runs after each machine frame.
-  nonisolated func endHostFrame() {
+  nonisolated func endHostFrame(_ s: EmulationState) {
     // Advance the recording clock in lockstep with machine frames.
-    if let r = scriptRecorder { r.frameIndex += 1 }
+    if let r = s.script.recorder { r.frameIndex += 1 }
   }
 
   /// The frame-end half of a loop tick: debugger check, render, publish,
