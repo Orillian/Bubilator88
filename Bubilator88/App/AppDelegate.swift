@@ -42,6 +42,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // model — and therefore before Bubilator88Core builds its loggers. See
     // bootstrapLogging() for why that ordering matters.
     bootstrapLogging()
+    // The command line belongs to `LaunchRequest`, not to AppKit. By default
+    // AppKit reads the arguments as `-key value` pairs and opens whatever is
+    // left over as a document: a lone disk path (`Bubilator88 game.d88`), or
+    // the value stranded when a flag that takes none shifts the pairing
+    // (`-romboot -AppleLanguages (en)` leaves `(en)`). Launched with a
+    // document to open, SwiftUI does not open the main window, so the app
+    // came up with no window at all. Registered here, before
+    // `NSApplication` finishes launching and reads it.
+    UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": false])
   }
 
   /// Set by the root SwiftUI scene so terminate hooks can reach the
