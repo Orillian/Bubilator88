@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build the substitute kanji ROMs (KANJI1.ROM / KANJI2.ROM) from Shinonome.
+"""Build the substitute kanji ROMs from Shinonome and the original 8x8 ANK font.
 
 The app loads these when the user has no kanji ROM of their own. The glyphs
-come from the Shinonome bitmap fonts, which are in the public domain; only the
-layout follows the real ROMs:
+come from the public-domain Shinonome bitmap fonts and the original 8x8 ANK
+font in scripts/font/ank.txt. The layout follows the real ROMs:
 
   * One ROM address holds two bytes: the left 8 dots (even byte, ports
     0xE9/0xED) and the right 8 dots (odd byte, ports 0xE8/0xEC). A full-width
@@ -13,28 +13,22 @@ layout follows the real ROMs:
   * Half-width codes 0x80-0x9F and 0xE0-0xFF hold hiragana, in the order of
     the katakana 0x20 away. Shinonome has no half-width hiragana, so these
     are its full-width ones squeezed to half the width.
-  * KANJI1 0x1000-0x17FF holds an 8x8 font in the FONT.ROM layout. It is
-    copied from the core's built-in font (QUASI88's `built_in_font_ANK`),
-    read through `b88_glyph` in the core's C ABI library.
+  * KANJI1 0x1000-0x17FF holds the original 8x8 font in the FONT.ROM layout.
+    The same source also generates the core's built-in font.
   * Full-width glyphs sit at the word address computed by `jis_to_address`.
   * Unassigned slots hold a filler pattern on the real ROMs; here they are 0.
 
-The core library is built with
-  swift build --package-path ../Bubilator88Core --product Bubilator88C
-
 Usage:
-  scripts/make_substitute_kanji_rom.py                 # write Shared/SubstituteKanji/
-  scripts/make_substitute_kanji_rom.py --compare K1 K2 # check slot coverage
-  scripts/make_substitute_kanji_rom.py --compare K1 K2 --show 3021 3033
+  python3 scripts/make_substitute_kanji_rom.py                 # write Shared/SubstituteKanji/
+  python3 scripts/make_substitute_kanji_rom.py --compare K1 K2 # check slot coverage
+  python3 scripts/make_substitute_kanji_rom.py --compare K1 K2 --show 3021 3033
 
 `--compare` reads real ROMs only to report where they and the substitute
 disagree; nothing from them is written out.
 """
 
 import argparse
-import ctypes
 import hashlib
-import os
 import sys
 import tarfile
 import tempfile
@@ -42,7 +36,9 @@ import unicodedata
 import urllib.request
 from pathlib import Path
 
-FONT_URL = "http://openlab.ring.gr.jp/efont/dist/shinonome/shinonome-0.9.11p1.tar.bz2"
+from generate_ank_font import load_ank_font
+
+FONT_URL = "https://ftp.netbsd.org/pub/pkgsrc/distfiles/shinonome-0.9.11p1.tar.bz2"
 FONT_SHA256 = "95663c95c92ba5765f63ccbdf033eb93b707be01812a989c548db943479c838f"
 FONT_ROOT = "shinonome-0.9.11"
 FULL_WIDTH_BDF = "bdf/shnmk16.bdf"
@@ -50,9 +46,6 @@ HALF_WIDTH_BDF = "bdf/shnm8x16r.bdf"
 
 ROM_SIZE = 0x20000
 OUT_DIR = Path(__file__).resolve().parent.parent / "Shared" / "SubstituteKanji"
-CORE_DIR = Path(os.environ.get("BUBILATOR88_CORE_DIR",
-                               Path(__file__).resolve().parent.parent.parent / "Bubilator88Core"))
-CORE_LIB = CORE_DIR / ".build" / "debug" / "libBubilator88C.dylib"
 FONT_8X8_OFFSET = 0x1000
 
 
@@ -121,37 +114,22 @@ def parse_bdf(path):
 def fetch_font_dir(work):
   """Download and unpack Shinonome into `work`, checking its digest."""
   archive = work / "shinonome.tar.bz2"
-  with urllib.request.urlopen(FONT_URL) as response:
+  with urllib.request.urlopen(FONT_URL, timeout=30) as response:
     archive.write_bytes(response.read())
   digest = hashlib.sha256(archive.read_bytes()).hexdigest()
   if digest != FONT_SHA256:
     sys.exit(f"unexpected SHA-256 for {FONT_URL}: {digest}")
-  unpacked = work / "unpacked"
+  font_dir = work / FONT_ROOT
   with tarfile.open(archive) as tar:
-    tar.extractall(unpacked, filter="data")
-  return unpacked / FONT_ROOT
-
-
-def builtin_font(lib_path):
-  """The core's built-in 8x8 font, 8 bytes per code for all 256 codes."""
-  if not lib_path.exists():
-    sys.exit(f"{lib_path} is missing; build it with\n"
-             f"  swift build --package-path {CORE_DIR} --product Bubilator88C")
-  lib = ctypes.CDLL(str(lib_path))
-  lib.b88_create.restype = ctypes.c_void_p
-  lib.b88_destroy.argtypes = [ctypes.c_void_p]
-  lib.b88_glyph.argtypes = [ctypes.c_void_p, ctypes.c_int32,
-                            ctypes.POINTER(ctypes.c_uint8), ctypes.c_int32]
-  lib.b88_glyph.restype = ctypes.c_int32
-  handle = lib.b88_create()
-  font = bytearray()
-  for code in range(256):
-    cell = (ctypes.c_uint8 * 8)()
-    if lib.b88_glyph(handle, code, cell, 8) != 8:
-      sys.exit(f"b88_glyph returned no glyph for {code:02X}")
-    font += bytes(cell)
-  lib.b88_destroy(handle)
-  return font
+    for name in (FULL_WIDTH_BDF, HALF_WIDTH_BDF, "LICENSE"):
+      target = font_dir / name
+      target.parent.mkdir(parents=True, exist_ok=True)
+      member = tar.getmember(f"{FONT_ROOT}/{name}")
+      if not member.isfile():
+        sys.exit(f"expected a file for {member.name}")
+      with tar.extractfile(member) as source:
+        target.write_bytes(source.read())
+  return font_dir
 
 
 def half_width_hiragana(half, full):
@@ -177,7 +155,7 @@ def half_width_hiragana(half, full):
   return glyphs
 
 
-def build(font_dir, lib_path):
+def build(font_dir):
   """Return (KANJI1, KANJI2) as bytearrays."""
   roms = {1: bytearray(ROM_SIZE), 2: bytearray(ROM_SIZE)}
   used = set()
@@ -190,7 +168,7 @@ def build(font_dir, lib_path):
   for code, rows in half_width.items():
     roms[1][code * 16:code * 16 + 16] = bytes(rows)
 
-  font = builtin_font(lib_path)
+  font = load_ank_font()
   roms[1][FONT_8X8_OFFSET:FONT_8X8_OFFSET + len(font)] = font
 
   for code, rows in full.items():
@@ -284,8 +262,6 @@ def main():
   parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
   parser.add_argument("--font-dir", type=Path, help="an unpacked Shinonome tree (skips the download)")
   parser.add_argument("--out-dir", type=Path, default=OUT_DIR)
-  parser.add_argument("--core-lib", type=Path, default=CORE_LIB,
-                      help="the core's C ABI library, for the built-in 8x8 font")
   parser.add_argument("--compare", nargs=2, metavar=("KANJI1", "KANJI2"),
                       help="real ROMs to check slot coverage against; nothing is written")
   parser.add_argument("--show", nargs="+", metavar="JIS", help="JIS codes (hex) to print")
@@ -293,7 +269,7 @@ def main():
 
   with tempfile.TemporaryDirectory() as work:
     font_dir = args.font_dir or fetch_font_dir(Path(work))
-    generated = build(font_dir, args.core_lib)
+    generated = build(font_dir)
     if args.compare or args.show:
       if args.compare:
         compare(generated, args.compare)
