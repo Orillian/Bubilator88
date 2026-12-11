@@ -306,14 +306,14 @@ struct AudioPane: View {
 
   private func pollOnce() {
     // Underrun counters live on AudioOutput itself (audio-thread atomics), not
-    // pc88.soundState, so they're read directly rather than via emuQueue.
+    // the machine's soundState, so they're read directly rather than through
+    // the emulation queue.
     underrun = viewModel.audio.underrunSnapshot()
 
-    let pc88 = viewModel.pc88
     // Use DispatchQueue.main.async instead of Task { @MainActor } to avoid
     // per-poll Task allocation overhead at the 100 ms polling rate.
-    viewModel.emuQueue.async {
-      let state = pc88.soundState
+    viewModel.emu.async { s in
+      let state = s.pc88.soundState
       let fm    = state.fmKeyOn
       let vols  = (state.ssgVolume[0],
                    state.ssgVolume[1],

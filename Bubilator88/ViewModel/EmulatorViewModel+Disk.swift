@@ -10,7 +10,7 @@ extension EmulatorViewModel {
 
   /// Load ROMs from Application Support directory.
   ///
-  /// The files are read first and handed to the machine in one `emuQueue`
+  /// The files are read first and handed to the machine in one emulation queue
   /// block. Usually the loop is stopped (a reset, a launch), but a launch or a
   /// script that finds no ROMs loaded calls this before stopping it, and a
   /// debugger window or an AI tool may use the machine either way.
@@ -40,24 +40,24 @@ extension EmulatorViewModel {
     let rhythms = RhythmSamples.load(userDirectory: forceBuiltInRhythm ? nil : appSupport)
     let extRAMCards = Settings.shared.extramCards
 
-    fontGlyphs = emuQueue.sync {
+    fontGlyphs = emu.sync { s in
       for (rom, data) in roms + overrides {
-        pc88.loadROM(rom, data: data)
+        s.pc88.loadROM(rom, data: data)
       }
       if let dictionary {
-        pc88.loadDictionaryROM(dictionary)
+        s.pc88.loadDictionaryROM(dictionary)
       }
       // Install extended RAM (capacity from Settings; default 128KB) only when
       // the capacity changes: installing replaces the contents, which the RESET
       // key keeps on real hardware. A power cycle clears them in the core.
-      if pc88.extRAMCards != extRAMCards {
-        pc88.installExtRAM(cards: extRAMCards, banksPerCard: 4)
+      if s.pc88.extRAMCards != extRAMCards {
+        s.pc88.installExtRAM(cards: extRAMCards, banksPerCard: 4)
       }
       for rhythm in rhythms {
-        pc88.loadRhythmSample(index: rhythm.index, data: rhythm.samples,
-                              sampleRate: rhythm.sampleRate)
+        s.pc88.loadRhythmSample(index: rhythm.index, data: rhythm.samples,
+                                sampleRate: rhythm.sampleRate)
       }
-      return (0...255).flatMap { pc88.glyph(for: UInt8($0)) }
+      return (0...255).flatMap { s.pc88.glyph(for: UInt8($0)) }
     }
 
     if roms.contains(where: { $0.0 == .n88Basic }) {
@@ -404,8 +404,8 @@ extension EmulatorViewModel {
   /// Mount a parsed D88Disk directly to a specific drive with full metadata.
   private func mountDiskImageDirect(_ req: DirectMountRequest) {
     diskWriteBackScheduler.flushNow(drive: req.drive)
-    emuQueue.sync {
-      pc88.mountDisk(drive: req.drive, disk: req.disk)
+    emu.sync { s in
+      s.pc88.mountDisk(drive: req.drive, disk: req.disk)
     }
     clearRewindBuffer()
     let info = MountedDiskInfo(sourceURL: req.sourceURL,
@@ -503,8 +503,8 @@ extension EmulatorViewModel {
                                   originArchiveURL: originArchiveURL)
     let displayName = info.imageNames[info.currentImageIndex]
     diskWriteBackScheduler.flushNow(drive: drive)
-    emuQueue.sync {
-      pc88.mountDisk(drive: drive, disk: disk)
+    emu.sync { s in
+      s.pc88.mountDisk(drive: drive, disk: disk)
     }
     clearRewindBuffer()
     applyDriveState(
@@ -521,8 +521,8 @@ extension EmulatorViewModel {
           index >= 0, index < info.allImages.count else { return }
     diskWriteBackScheduler.flushNow(drive: drive)
     let disk = info.allImages[index]
-    emuQueue.sync {
-      pc88.mountDisk(drive: drive, disk: disk)
+    emu.sync { s in
+      s.pc88.mountDisk(drive: drive, disk: disk)
     }
     clearRewindBuffer()
     var updated = info
@@ -550,8 +550,8 @@ extension EmulatorViewModel {
   func setWriteProtect(drive: Int, protected newValue: Bool) {
     let name = drive == 0 ? drive0Name : drive1Name
     guard name != "Empty" else { return }
-    emuQueue.sync {
-      pc88.setWriteProtect(drive: drive, protected: newValue)
+    emu.sync { s in
+      s.pc88.setWriteProtect(drive: drive, protected: newValue)
     }
     if drive == 0 {
       drive0WriteProtected = newValue
@@ -562,8 +562,8 @@ extension EmulatorViewModel {
 
   func ejectDisk(drive: Int) {
     diskWriteBackScheduler.flushNow(drive: drive)
-    emuQueue.sync {
-      pc88.ejectDisk(drive: drive)
+    emu.sync { s in
+      s.pc88.ejectDisk(drive: drive)
     }
     clearRewindBuffer()
     applyDriveState(.empty, drive: drive)
@@ -782,14 +782,14 @@ extension EmulatorViewModel {
 
   /// The actual write, called by the scheduler. Assumes the main thread.
   func performDiskWriteBack(drive: Int) {
-    // Take the snapshot and test-and-clear dirty in **one emuQueue.sync**.
+    // Take the snapshot and test-and-clear dirty in **one `emu.sync`**.
     // Doing them as two separate syncs lets a write in between set dirty=true,
     // only for the later `dirty = false` to swallow it — the known Phase 2 race.
     //
     // Clearing dirty up front means a write that arrives while this one is in
     // flight is guaranteed to be written back on the scheduler's next firing.
     // dirty is restored only if the write fails.
-    let snapshot: [UInt8]? = emuQueue.sync { pc88.takeDirtyDiskImage(drive: drive) }
+    let snapshot: [UInt8]? = emu.sync { s in s.pc88.takeDirtyDiskImage(drive: drive) }
     guard let bankBytes = snapshot else { return }
 
     let info = (drive == 0 ? drive0Info : drive1Info)
@@ -817,8 +817,8 @@ extension EmulatorViewModel {
                                     url: writeURL)
     } catch {
       // Write failed: restore dirty so it can be retried, and fall back to recovery.
-      emuQueue.sync {
-        pc88.markDiskDirty(drive: drive)
+      emu.sync { s in
+        s.pc88.markDiskDirty(drive: drive)
       }
       DiskWriteBackIO.writeBankToRecovery(
         bankBytes: bankBytes,

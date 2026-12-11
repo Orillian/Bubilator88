@@ -59,11 +59,11 @@ extension EmulatorViewModel {
   }
 
   /// Advance the sequence by one frame. Emulation thread, next to
-  /// `tickPasteQueue()`, so the keys are applied directly.
-  nonisolated func tickClickZonePlayer() {
+  /// `tickPasteQueue(_:)`, so the keys are applied directly.
+  nonisolated func tickClickZonePlayer(_ s: EmulationState) {
     clickZonePlayer.tick { event in
       apply(event.down ? .pressKey(event.key, record: false)
-        : .releaseKey(event.key, record: false))
+        : .releaseKey(event.key, record: false), to: s.pc88)
     }
   }
 

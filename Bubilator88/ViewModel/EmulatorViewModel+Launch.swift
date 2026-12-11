@@ -237,24 +237,24 @@ extension EmulatorViewModel {
     // omitting them falls back to deciding from whether a disk is present.
     let forcedBootStrap = req.bootStrap
     refreshCDBios()
-    emuQueue.sync {
-      pc88.dipSw1 = sw1
+    emu.sync { s in
+      s.pc88.dipSw1 = sw1
       // Set before the reset: the monitor decides the CRTC's reset geometry
       // (same constraint as EmulatorViewModel.init()).
-      pc88.monitorType = Settings.shared.monitorType
-      pc88.memoryWaitDip = Settings.shared.memoryWaitDip
-      pc88.cdDriveInstalled = pc88.isCDMounted  // as in performReset
-      pc88.reset(preserveRAM: false)
+      s.pc88.monitorType = Settings.shared.monitorType
+      s.pc88.memoryWaitDip = Settings.shared.memoryWaitDip
+      s.pc88.cdDriveInstalled = s.pc88.isCDMounted  // as in performReset
+      s.pc88.reset(preserveRAM: false)
       switch forcedBootStrap {
       case .rom:
-        pc88.dipSw2 = PC88.resolvedBootStrap(base: sw2Base, hasDiskInDrive0: false)
+        s.pc88.dipSw2 = PC88.resolvedBootStrap(base: sw2Base, hasDiskInDrive0: false)
       case .disk:
-        pc88.dipSw2 = PC88.resolvedBootStrap(base: sw2Base, hasDiskInDrive0: true)
+        s.pc88.dipSw2 = PC88.resolvedBootStrap(base: sw2Base, hasDiskInDrive0: true)
       case nil:
-        pc88.applyBootStrap(base: sw2Base)
+        s.pc88.applyBootStrap(base: sw2Base)
       }
-      pc88.clock8MHz = use8MHz
-      pc88.cpuOverclock = cpuOverclock
+      s.pc88.clock8MHz = use8MHz
+      s.pc88.cpuOverclock = cpuOverclock
     }
     syncActiveClockFromMachine()
     if romLoaded { loadROMs() }

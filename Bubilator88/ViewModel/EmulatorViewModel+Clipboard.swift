@@ -5,12 +5,12 @@ extension EmulatorViewModel {
 
   /// Copy the current text screen as Unicode text to the general pasteboard.
   ///
-  /// The read takes `emuQueue`: this runs on the main thread from a menu
+  /// The read takes the emulation queue: this runs on the main thread from a menu
   /// command, while the emulation thread is writing text VRAM every frame.
   /// One delayed frame at ⌘C is not worth noticing (`THREADING.md`
   /// §2).
   func copyTextToPasteboard() {
-    let text = emuQueue.sync { pc88.copyTextAsUnicode() }
+    let text = emu.sync { s in s.pc88.copyTextAsUnicode() }
     let pb = NSPasteboard.general
     pb.clearContents()
     pb.setString(text, forType: .string)
@@ -62,7 +62,7 @@ extension EmulatorViewModel {
   /// Runs on the emulation thread inside the frame, so the keys are applied
   /// directly rather than posted — they are already at the frame boundary, and
   /// injected keys must not be captured by a script recording.
-  nonisolated func tickPasteQueue() {
+  nonisolated func tickPasteQueue(_ s: EmulationState) {
     var events: [TextPasteQueue.KeyEvent] = []
     pasteQueueLock.lock()
     pasteQueue.tick { events.append($0) }
@@ -70,7 +70,7 @@ extension EmulatorViewModel {
 
     for event in events {
       apply(event.down ? .pressKey(event.key, record: false)
-        : .releaseKey(event.key, record: false))
+        : .releaseKey(event.key, record: false), to: s.pc88)
     }
   }
 }

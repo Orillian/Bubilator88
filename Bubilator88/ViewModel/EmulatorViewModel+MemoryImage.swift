@@ -57,9 +57,9 @@ extension EmulatorViewModel {
   }
 
   /// Advance the memory-image load by one frame. Called from the frame loop
-  /// right after `tickTapeAutoBoot()`, on the emulation thread, so the machine
-  /// is touched directly rather than through `emuQueue`.
-  nonisolated func tickMemoryImageBoot() {
+  /// right after `tickTapeAutoBoot(_:)`, on the emulation thread, so the
+  /// machine comes from the step's `s` rather than through `emu.sync`.
+  nonisolated func tickMemoryImageBoot(_ s: EmulationState) {
     pasteQueueLock.lock()
     guard memoryImageBoot.isActive else {
       pasteQueueLock.unlock()
@@ -67,10 +67,10 @@ extension EmulatorViewModel {
     }
     switch memoryImageBoot.tick(
       typingIdle: pasteQueue.isEmpty,
-      screen: { pc88.copyTextAsUnicode() }
+      screen: { s.pc88.copyTextAsUnicode() }
     ) {
     case .restore(let image):
-      pc88.restoreMemoryImage(image)
+      s.pc88.restoreMemoryImage(image)
     case .type(let text):
       pasteQueue.enqueue(text)
     case nil:

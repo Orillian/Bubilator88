@@ -24,7 +24,7 @@ extension EmulatorViewModel {
     // Breakpoints stay: the window shares them.
     debugger.removeAllWatches()
     debugger.isTrackingWrites = false
-    emuQueue.async { [pc88] in pc88.profiler = nil }
+    emu.async { $0.pc88.profiler = nil }
     let settings = Settings.shared
     guard settings.automationEnabled,
           Settings.automationPortRange.contains(settings.automationPort),
@@ -80,18 +80,16 @@ extension EmulatorViewModel {
 /// The app's side of the AI tools: the machine the user sees, driven so that
 /// the window, the debugger window and Settings follow along.
 ///
-/// Called on the server's queue. Machine access goes through `emuQueue`;
+/// Called on the server's queue. Machine access goes through `emu`;
 /// anything that touches the view model hops to the main thread first.
 nonisolated final class AppAutomationHost: AutomationHost, @unchecked Sendable {
   private weak var viewModel: EmulatorViewModel?
-  private let pc88: PC88
-  private let emuQueue: DispatchQueue
+  private let emu: EmulationQueue
   let debugger: Debugger
 
   @MainActor init(viewModel: EmulatorViewModel) {
     self.viewModel = viewModel
-    pc88 = viewModel.pc88
-    emuQueue = viewModel.emuQueue
+    emu = viewModel.emu
     debugger = viewModel.debugger
   }
 
@@ -106,7 +104,8 @@ nonisolated final class AppAutomationHost: AutomationHost, @unchecked Sendable {
   }
 
   func withMachine<T>(_ body: (PC88) throws -> T) throws -> T {
-    try emuQueue.sync { try body(pc88) }
+    // The core's protocol leaves `T` unbounded, so this cannot be `emu.sync`.
+    try emu.withMachineForAutomation(body)
   }
 
   func runFrames(_ count: Int, beforeEach: (PC88) -> Bool) throws -> Int {
@@ -126,13 +125,13 @@ nonisolated final class AppAutomationHost: AutomationHost, @unchecked Sendable {
     while frames < count {
       let ran = viewModel.emu.sync { s -> Bool in
         // The user resumed real time: leave the machine to it.
-        guard !viewModel.emulationLoop.shouldRun, beforeEach(pc88) else { return false }
+        guard !viewModel.emulationLoop.shouldRun, beforeEach(s.pc88) else { return false }
         viewModel.applyPendingInput(s)
         viewModel.runHostFrame(s)
-        afterEach(pc88)
+        afterEach(s.pc88)
         // Nothing plays while paused; drop the sound rather than let it
         // burst out when real time resumes.
-        _ = pc88.takeAudioSamples()
+        _ = s.pc88.takeAudioSamples()
         return true
       }
       guard ran else { break }

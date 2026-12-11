@@ -17,7 +17,7 @@ struct FontGlyphsTests {
   @Test func glyphMatchesTheMachine() {
     let vm = EmulatorViewModel()
     for code: UInt8 in [0x00, 0x41, 0xA1, 0xFF] {
-      let machine = vm.emuQueue.sync { vm.pc88.glyph(for: code) }
+      let machine = vm.emu.sync { $0.pc88.glyph(for: code) }
       #expect(Array(vm.fontGlyph(for: code)) == machine)
     }
   }

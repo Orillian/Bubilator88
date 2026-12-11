@@ -208,7 +208,7 @@ final class ThreadSoakUITests: XCTestCase {
   }
 
   /// Item 8 (attach/detach only — stepping stays manual): the debugger takes
-  /// `emuQueue` from the main thread while the emulation thread holds it every
+  /// the emulation queue from the main thread while the emulation thread holds it every
   /// frame.
   func testDebuggerWindowCycle() throws {
     for round in 1...3 {
@@ -224,7 +224,7 @@ final class ThreadSoakUITests: XCTestCase {
     }
   }
 
-  /// Item 10: hold-to-rewind flips its flags under `emuQueue` from the main
+  /// Item 10: hold-to-rewind flips its flags under the emulation queue from the main
   /// thread while the emulation thread pops snapshots, and the key release at
   /// the end goes through the input queue.
   ///
@@ -309,7 +309,7 @@ final class ThreadSoakUITests: XCTestCase {
 
   /// A reset while an operation recording is running. The emulation thread
   /// reads the recorder every frame, so the reset has to take it out under
-  /// `emuQueue`. Recording starts from the Develop menu, which has no shortcut.
+  /// the emulation queue. Recording starts from the Develop menu, which has no shortcut.
   ///
   /// Each round ends with the reset cancelling the recording, so nothing is
   /// left to auto-save into the recording folder when the app quits.
@@ -333,7 +333,7 @@ final class ThreadSoakUITests: XCTestCase {
   }
 
   /// Save, load and reset with the debugger window open, paused and running.
-  /// The debugger polls the machine through `emuQueue` even while the loop is
+  /// The debugger polls the machine through the emulation queue even while the loop is
   /// stopped, so it overlaps the stopped windows of these operations —
   /// which `testMixedSoak` never reaches, since it closes the debugger first.
   ///

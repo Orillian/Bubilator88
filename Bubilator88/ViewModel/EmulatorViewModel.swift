@@ -7,7 +7,7 @@ import WidgetKit
 /// ViewModel that drives the emulator and provides screen output to SwiftUI.
 ///
 /// The machine runs on `EmulationLoop`'s dedicated thread, serialized by
-/// `emuQueue`. Completed frames reach the Metal view through `FramePublisher`;
+/// the emulation queue. Completed frames reach the Metal view through `FramePublisher`;
 /// host input reaches the machine through `InputEventQueue`.
 @Observable
 final class EmulatorViewModel {
@@ -379,7 +379,7 @@ final class EmulatorViewModel {
     didSet {
       let clamped = [1, 2, 4].contains(cpuOverclock) ? cpuOverclock : 1
       if clamped != cpuOverclock { cpuOverclock = clamped; return }
-      emuQueue.sync { pc88.cpuOverclock = clamped }
+      emu.sync { $0.pc88.cpuOverclock = clamped }
     }
   }
 
@@ -400,7 +400,7 @@ final class EmulatorViewModel {
 
   /// Pseudo-stereo chorus effect on mono FM — persisted via Settings.
   ///
-  /// The flag lands on `emuQueue`, like the debug masks in `+Audio.swift`.
+  /// The flag lands through `emu.async`, like the debug masks in `+Audio.swift`.
   /// These setters run on the main thread from the settings window while the
   /// sound core reads the same flags to generate samples
   /// (`THREADING.md` §1, §2).
@@ -409,9 +409,7 @@ final class EmulatorViewModel {
     set {
       Settings.shared.pseudoStereo = newValue
       let enabled = newValue && !immersiveAudio
-      emuQueue.async { [weak self] in
-        self?.pc88.pseudoStereoEnabled = enabled
-      }
+      emu.async { $0.pc88.pseudoStereoEnabled = enabled }
     }
   }
 
@@ -420,9 +418,7 @@ final class EmulatorViewModel {
     get { Settings.shared.cdMix }
     set {
       Settings.shared.cdMix = newValue
-      emuQueue.async { [weak self] in
-        self?.pc88.cdMixEnabled = newValue
-      }
+      emu.async { $0.pc88.cdMixEnabled = newValue }
     }
   }
 
@@ -436,10 +432,9 @@ final class EmulatorViewModel {
       // *first* avoids a window where both flags are true and chorus-processed
       // FM leaks into the spatial buffer. A serial queue keeps that ordering,
       // which two separate hops would not guarantee.
-      emuQueue.async { [weak self] in
-        guard let self else { return }
-        pc88.pseudoStereoEnabled = chorus
-        pc88.immersiveOutputEnabled = newValue
+      emu.async { s in
+        s.pc88.pseudoStereoEnabled = chorus
+        s.pc88.immersiveOutputEnabled = newValue
       }
       restartAudio()
     }
@@ -491,12 +486,12 @@ final class EmulatorViewModel {
   /// **Call only with the loop stopped.** Both call sites (`performLaunch`,
   /// `adoptScriptSetup` via `playScript`) sit inside a `stop()` … `start()`
   /// window, so the values are the ones the loop will start from. The read
-  /// still takes `emuQueue`: an AI agent's `run_frames` plays script steps
+  /// still takes the queue: an AI agent's `run_frames` plays script steps
   /// even while the loop is stopped, and `ScriptPlayer` writes
   /// `machine.clock8MHz` on a `clock` or `reset` step (`THREADING.md` §2).
   func syncActiveClockFromMachine() {
     assertLoopStopped()
-    let (clock, monitor) = emuQueue.sync { (pc88.clock8MHz, pc88.monitorType) }
+    let (clock, monitor) = emu.sync { s in (s.pc88.clock8MHz, s.pc88.monitorType) }
     activeClock8MHz = clock
     activeMonitorType = monitor
   }
@@ -671,15 +666,13 @@ final class EmulatorViewModel {
 
   /// Force YM2203 (OPN) mode — programs see register 0xFF as 0x00
   ///
-  /// Set from the Develop menu on the main thread; goes through `emuQueue` for
+  /// Set from the Develop menu on the main thread; goes through the queue for
   /// the same reason the other sound flags do (§3.3(c), §9.6). This one was
   /// named in the plan as taking no queue at all.
   var forceOPNMode: Bool = false {
     didSet {
       let value = forceOPNMode
-      emuQueue.async { [weak self] in
-        self?.pc88.forceOPNMode = value
-      }
+      emu.async { $0.pc88.forceOPNMode = value }
     }
   }
 
@@ -718,8 +711,8 @@ final class EmulatorViewModel {
   /// breakpoints need it.
   func updateDebuggerAttachment() {
     let attach = debugWindowNeedsDebugger || automationNeedsDebugger
-    emuQueue.async { [pc88, debugger] in
-      pc88.debugger = attach ? debugger : nil
+    emu.async { [debugger] s in
+      s.pc88.debugger = attach ? debugger : nil
     }
   }
 
@@ -762,46 +755,10 @@ final class EmulatorViewModel {
 
   // MARK: - Internal (shared across extension files)
 
-  /// All Machine access is serialized on this queue — including the run loop.
-  ///
-  /// `emuQueue` is the mutual-exclusion token that every Machine toucher
-  /// takes. The emulation step runs on `EmulationLoop`'s dedicated thread and
-  /// takes it too, which is what keeps the `emuQueue.async` writers (debugger
-  /// attach/detach, YM2608 debug masks, the Debug window's snapshot capture)
-  /// off the running machine.
-  ///
-  /// Since the emulation thread split, `emuQueue.sync` from the main thread is
-  /// a **real cross-thread wait** of up to one machine frame, where it used to
-  /// run inline. Heavy operations therefore still `stop()` the loop first.
-  ///
-  /// **Do not call `emuQueue.sync` from anything reachable inside
-  /// `runFrameForMetal`** — the queue is serial, so re-entering it deadlocks.
-  /// Equally, nothing reachable from there may *block* on the main thread:
-  /// main → emulation may wait, emulation → main must always be `async`.
-  ///
-  /// This is `emu.queue`, under the name the code took it by before
-  /// `EmulationQueue`. State that has moved into `EmulationState` is reached
-  /// through `emu.sync` instead; the rest still guards itself with this.
-  nonisolated var emuQueue: DispatchQueue { emu.queue }
-
-  /// The emulation queue, with the state only the emulation thread may touch.
-  /// Reach that state through `emu.sync { s in … }`; see `EmulationState`.
-  let emu = EmulationQueue(label: "com.bubio.bubilator88.emu")
-
-  /// Traps in DEBUG builds unless the caller runs on `emuQueue`: on the
-  /// emulation thread inside a frame, or inside an `emuQueue.sync` or `async`
-  /// block from any thread.
-  ///
-  /// For emulation-thread state the compiler cannot guard. `nonisolated(unsafe)`
-  /// switches off the check from the main side as well, so a main-thread access
-  /// outside the queue compiles and races in silence (`THREADING.md` §2). This
-  /// makes it fail the first time it runs, instead of waiting for a TSan soak
-  /// to happen to reach it.
-  nonisolated func assertOnEmuQueue() {
-    #if DEBUG
-    dispatchPrecondition(condition: .onQueue(emuQueue))
-    #endif
-  }
+  /// The emulation queue, with the machine and the state only the emulation
+  /// thread may touch. Reach them through `emu.sync { s in … }`; see
+  /// `EmulationQueue` and `EmulationState`.
+  let emu: EmulationQueue
 
   /// The emulation thread. Created in `init`, started by `start()`.
   ///
@@ -814,10 +771,6 @@ final class EmulatorViewModel {
   /// Completed frames handed to the Metal view. See `FramePublisher`.
   @ObservationIgnored let framePublisher =
     FramePublisher(pixelCount: PC88.frameBufferSize)
-
-  /// The emulated machine. The debugger and development tools reach its
-  /// internals through the `@_spi(Debug)` members (PC88+Debug.swift).
-  let pc88: PC88
 
   /// Set on the main thread when the translation overlay wants a fresh screen
   /// sample; consumed by the emulation loop on its next 4Hz tick.
@@ -834,7 +787,7 @@ final class EmulatorViewModel {
   /// Refresh the loop's `LoopSettings` from the live UI state. Main thread
   /// only.
   ///
-  /// The write goes through `emuQueue` even though a stale frame would be
+  /// The write goes through the emulation queue even though a stale frame would be
   /// harmless: the loop reads these fields every frame, and an unsynchronized
   /// write is a data race whatever the semantics. It fires a few times a second
   /// at most.
@@ -870,10 +823,6 @@ final class EmulatorViewModel {
   /// Plays the key sequence of a clicked control zone; ticked next to the paste
   /// queue. Carries its own lock.
   @ObservationIgnored nonisolated let clickZonePlayer = ClickZonePlayer()
-
-  /// The enabled cheat groups of the active set, run by `applyCheats()` each
-  /// frame. Written on `emuQueue` by `syncActiveCheats()`.
-  @ObservationIgnored nonisolated(unsafe) var activeCheatCodes: [[PATCode]] = []
 
   /// The user layout being edited, while the control-zone editor is open. Edits
   /// go to this copy and are written to `ClickZoneStore` as each completes.
@@ -1025,38 +974,44 @@ final class EmulatorViewModel {
 
   init() {
     let machine = PC88()
-    self.pc88 = machine
     self.builtInFont = (0...255).flatMap { machine.glyph(for: UInt8($0)) }
     self.fontGlyphs = builtInFont
+    // From here on the machine is reached only through `emu`; nothing keeps
+    // `machine`.
+    self.emu = EmulationQueue(label: "com.bubio.bubilator88.emu", machine: machine)
     activeClock8MHz = clock8MHz
-    pc88.dipSw1 = _bootModeStorage.dipSw1
+    let sw1 = _bootModeStorage.dipSw1
     // Drive 0 is always empty at init → ROM boot (bit 3 = 1)
-    pc88.dipSw2 = _bootModeStorage.dipSw2 | 0x08
-    // Set before the reset: the monitor decides the CRTC's reset geometry.
-    pc88.monitorType = Settings.shared.monitorType
-    activeMonitorType = Settings.shared.monitorType
-    pc88.memoryWaitDip = Settings.shared.memoryWaitDip
+    let sw2 = _bootModeStorage.dipSw2 | 0x08
+    let monitor = Settings.shared.monitorType
+    let memoryWait = Settings.shared.memoryWaitDip
+    emu.sync { s in
+      s.pc88.dipSw1 = sw1
+      s.pc88.dipSw2 = sw2
+      // Set before the reset: the monitor decides the CRTC's reset geometry.
+      s.pc88.monitorType = monitor
+      s.pc88.memoryWaitDip = memoryWait
+    }
+    activeMonitorType = monitor
     // No CD is in yet, so no drive (see `performReset`).
     refreshCDBios()
-    pc88.reset()
-    pc88.clock8MHz = clock8MHz
-    pc88.immersiveOutputEnabled = Settings.shared.immersiveAudio
-    pc88.pseudoStereoEnabled = pseudoStereo && !immersiveAudio
-    pc88.cdMixEnabled = Settings.shared.cdMix
+    let clock = clock8MHz
+    let immersive = Settings.shared.immersiveAudio
+    let chorus = pseudoStereo && !immersiveAudio
+    let cdMix = Settings.shared.cdMix
+    emu.sync { s in
+      s.pc88.reset()
+      s.pc88.clock8MHz = clock
+      s.pc88.immersiveOutputEnabled = immersive
+      s.pc88.pseudoStereoEnabled = chorus
+      s.pc88.cdMixEnabled = cdMix
+    }
     audio.recorder = audioRecorder
     audio.videoRecorder = videoRecorder
     audio.instantReplayRecorder = instantReplayRecorder
     installInstantReplayFailureHandler()
 
-    // FDD sounds, played as the drive mechanism events happen.
-    pc88.onFDDEvent = { [weak self] drive, event in
-      switch event {
-      case .seekStep: self?.fddSound.playSeekStep(drive: drive)
-      case .access:   self?.fddSound.playReadAccess(drive: drive)
-      }
-    }
-
-    // The emulation thread. The step takes `emuQueue` exactly as the draw
+    // The emulation thread. The step takes the emulation queue exactly as the draw
     // callback used to, and re-checks `shouldRun` under it so `stop()` can
     // guarantee no frame is in flight once it returns.
     emulationLoop = EmulationLoop { [weak self] batch in
@@ -1068,9 +1023,20 @@ final class EmulatorViewModel {
       self?.performDiskWriteBack(drive: drive)
     }
 
-    // Take write notifications from SubSystem and schedule them with debouncing.
-    pc88.onDiskWritten = { [weak self] drive in
-      self?.diskDirtyNotification(drive: drive)
+    emu.sync { s in
+      // FDD sounds, played as the drive mechanism events happen. The core
+      // calls this mid-frame on the emulation thread.
+      s.pc88.onFDDEvent = { [weak self] drive, event in
+        switch event {
+        case .seekStep: self?.fddSound.playSeekStep(drive: drive)
+        case .access:   self?.fddSound.playReadAccess(drive: drive)
+        }
+      }
+      // Take write notifications from SubSystem and schedule them with
+      // debouncing. Also mid-frame, on the emulation thread.
+      s.pc88.onDiskWritten = { [weak self] drive in
+        self?.diskDirtyNotification(drive: drive)
+      }
     }
 
     // The saved filter can name a model that is not on this Mac — removed
@@ -1134,7 +1100,7 @@ final class EmulatorViewModel {
   ///
   /// For work that belongs between two runs of the machine rather than between
   /// two of its frames: reading back a state just loaded, re-attaching its CD,
-  /// writing a save. Such work takes `emuQueue` for its machine access anyway,
+  /// writing a save. Such work takes the emulation queue for its machine access anyway,
   /// because a debugger window or an AI tool uses the machine even while the
   /// loop is stopped; this catches a caller that forgot to `stop()` first.
   func assertLoopStopped(_ function: StaticString = #function) {
@@ -1236,7 +1202,7 @@ final class EmulatorViewModel {
     // Park the emulation thread and wait for the in-flight frame. Callers
     // depend on quiescence: save/load and reset replace machine state
     // wholesale, and a save's thumbnail must come from the frame it saves.
-    emulationLoop.stop { [emuQueue] in emuQueue.sync {} }
+    emulationLoop.stop { [emu] in emu.sync { _ in } }
     metalView?.stopEmulation()
     audio.stop()
     fddSound.stop()
@@ -1292,7 +1258,7 @@ final class EmulatorViewModel {
   /// Does nothing while the loop runs: its next frame shows the same state,
   /// and drawing here as well would put a second writer on the frame and the
   /// machine. Both callers can get here after the user resumed — Step
-  /// hops through `emuQueue.async` and a `Task` first, and `run_frames` stops
+  /// hops through `emu.async` and a `Task` first, and `run_frames` stops
   /// at the frame where it notices the resume.
   func renderSingleFrame() {
     guard !isLoopActive else { return }
@@ -1300,7 +1266,7 @@ final class EmulatorViewModel {
     // The loop is stopped, but the debugger and AI tools still use the machine
     // through the queue.
     emu.sync { s in
-      renderCurrentFrame(into: &s.render.pixels, blinkCursor: false, debugTextLayerEnabled: textLayer)
+      renderCurrentFrame(s.pc88, into: &s.render.pixels, blinkCursor: false, debugTextLayerEnabled: textLayer)
       publishFrame(s, counted: false)
     }
     metalView?.draw()
@@ -1462,27 +1428,27 @@ final class EmulatorViewModel {
     let monitorType = Settings.shared.monitorType
     let memoryWaitDip = Settings.shared.memoryWaitDip
     refreshCDBios()
-    emuQueue.sync {
+    emu.sync { s in
       // Auto-select ROM/DISK boot: if drive 0 is empty, set DIP SW2
       // bit 3 to skip the ~30s disk-boot timeout and go straight to
       // BASIC. When a disk is mounted, clear bit 3 for normal IPL boot.
       // (Machine.applyBootStrap is the single source of truth shared with
       // ScriptPlayer / BootTester.)
-      pc88.dipSw1 = sw1
+      s.pc88.dipSw1 = sw1
       // The CD-ROM drive is there when a CD is in, like a drive the user
       // has connected to use it. It takes effect at the reset below, and the
       // boot strap depends on it.
-      pc88.cdDriveInstalled = pc88.isCDMounted
+      s.pc88.cdDriveInstalled = s.pc88.isCDMounted
       // Like the DIP switches, the monitor type only takes effect on reset.
-      pc88.monitorType = monitorType
-      pc88.memoryWaitDip = memoryWaitDip
+      s.pc88.monitorType = monitorType
+      s.pc88.memoryWaitDip = memoryWaitDip
       // Reset before choosing the boot strap, as `performLaunch` does: the
       // reset seats a disk still in its swap delay, which a reset right
       // after a mount (a dropped disk) would otherwise read as no disk.
-      pc88.reset(preserveRAM: !cold)
-      pc88.applyBootStrap(base: sw2Base)
-      pc88.clock8MHz = use8MHz
-      pc88.cpuOverclock = cpuOverclock
+      s.pc88.reset(preserveRAM: !cold)
+      s.pc88.applyBootStrap(base: sw2Base)
+      s.pc88.clock8MHz = use8MHz
+      s.pc88.cpuOverclock = cpuOverclock
     }
     activeClock8MHz = use8MHz
     activeMonitorType = monitorType
@@ -1646,22 +1612,22 @@ final class EmulatorViewModel {
 
   /// Serializes the machine and its app metadata into `path`. The caller must
   /// have `stop()`ped the run loop: the thumbnail and the state are taken in
-  /// separate trips to `emuQueue`, and must come from the same frame.
+  /// separate trips to the emulation queue, and must come from the same frame.
   func writeSaveState(to path: URL) throws {
     assertLoopStopped()
     let thumbData = captureThumbnail()
     // Only the serialization needs the machine; the file write must stay
     // outside the critical section. Once the emulation loop owns its own
-    // thread, anything held inside `emuQueue` stalls emulation — and disk
+    // thread, anything held inside the emulation queue stalls emulation — and disk
     // I/O is exactly the kind of unbounded stall to keep out of it.
-    let stateData: [UInt8] = emuQueue.sync {
+    let stateData: [UInt8] = emu.sync { s in
       let meta = SaveMeta(
         bootMode: bootMode.rawValue,
         clock8MHz: clock8MHz,
-        monitorType: pc88.monitorType.rawValue,
-        memoryWaitDip: pc88.memoryWaitDip,
-        disk0: pc88.mountedDisk(drive: 0)?.name,
-        disk1: pc88.mountedDisk(drive: 1)?.name,
+        monitorType: s.pc88.monitorType.rawValue,
+        memoryWaitDip: s.pc88.memoryWaitDip,
+        disk0: s.pc88.mountedDisk(drive: 0)?.name,
+        disk1: s.pc88.mountedDisk(drive: 1)?.name,
         drive0Name: self.drive0Name == "Empty" ? nil : self.drive0Name,
         drive1Name: self.drive1Name == "Empty" ? nil : self.drive1Name,
         drive0FileName: self.drive0FileName,
@@ -1672,11 +1638,11 @@ final class EmulatorViewModel {
         drive1ImageIndex: self.drive1Info?.currentImageIndex,
         drive0ArchiveEntry: self.drive0Info?.archiveEntryName,
         drive1ArchiveEntry: self.drive1Info?.archiveEntryName,
-        tapeName: pc88.isTapeLoaded ? self.tapeName : nil,
-        tapeSourceURL: pc88.isTapeLoaded ? self.tapeSourceURL?.absoluteString : nil,
-        tapeFormatT88: pc88.isTapeLoaded ? (self.tapeFormat == .t88) : nil,
-        cdName: pc88.isCDMounted ? self.cdName : nil,
-        cdSourceURL: pc88.isCDMounted ? self.cdSourceURL?.path(percentEncoded: false) : nil
+        tapeName: s.pc88.isTapeLoaded ? self.tapeName : nil,
+        tapeSourceURL: s.pc88.isTapeLoaded ? self.tapeSourceURL?.absoluteString : nil,
+        tapeFormatT88: s.pc88.isTapeLoaded ? (self.tapeFormat == .t88) : nil,
+        cdName: s.pc88.isCDMounted ? self.cdName : nil,
+        cdSourceURL: s.pc88.isCDMounted ? self.cdSourceURL?.path(percentEncoded: false) : nil
       )
       let metaJSON = try? JSONEncoder().encode(meta)
       // Thumbnail and app metadata go inside the .b88s so the file stands on
@@ -1688,8 +1654,8 @@ final class EmulatorViewModel {
       if let metaJSON {
         extraSections.append((tag: SaveStateFileAccess.appMetaTag, data: Array(metaJSON)))
       }
-      return pc88.createSaveState(thumbnail: thumbData.map { Array($0) },
-                                  extraSections: extraSections)
+      return s.pc88.createSaveState(thumbnail: thumbData.map { Array($0) },
+                                    extraSections: extraSections)
     }
     try? FileManager.default.createDirectory(at: Self.saveStateDir, withIntermediateDirectories: true)
     try Data(stateData).write(to: path, options: .atomic)
@@ -1730,12 +1696,12 @@ final class EmulatorViewModel {
     if wasRunning { stop() }
     let restored: LoadedMachine
     do {
-      restored = try emuQueue.sync {
-        try pc88.loadSaveState(Array(fileData))
+      restored = try emu.sync { s in
+        try s.pc88.loadSaveState(Array(fileData))
         // What the UI reads back from the loaded machine, in the same trip: a
         // debugger window or an AI tool may use the machine as soon as the
         // queue is free, stopped loop or not.
-        return LoadedMachine(pc88)
+        return LoadedMachine(s.pc88)
       }
     } catch {
       if wasRunning { start() }
@@ -1752,7 +1718,7 @@ final class EmulatorViewModel {
     // metadata predates 1.5.0, when port 0x40 bit 1 always read 0 — so its
     // geometry was programmed for a 24kHz monitor.
     let restoredMonitor = meta?.monitorType.flatMap(MonitorType.init(rawValue:)) ?? .khz24
-    emuQueue.sync { pc88.monitorType = restoredMonitor }
+    emu.sync { s in s.pc88.monitorType = restoredMonitor }
     activeMonitorType = restoredMonitor
     // Mirror it into Settings the way `clock8MHz` is mirrored, so the picker
     // agrees with the machine and the next Reset does not silently change the
@@ -1763,7 +1729,7 @@ final class EmulatorViewModel {
     Settings.shared.extramCards = restored.extRAMCards
     if let meta {
       if let memoryWait = meta.memoryWaitDip {
-        emuQueue.sync { pc88.memoryWaitDip = memoryWait }
+        emu.sync { s in s.pc88.memoryWaitDip = memoryWait }
         Settings.shared.memoryWaitDip = memoryWait
       }
       if let mode = BootMode(rawValue: meta.bootMode) {
@@ -1779,9 +1745,9 @@ final class EmulatorViewModel {
           Settings.shared.dipSw2Base = mode.dipSw2
           let sw1 = mode.dipSw1
           let sw2 = mode.dipSw2
-          emuQueue.sync {
-            pc88.dipSw1 = sw1
-            pc88.dipSw2 = sw2
+          emu.sync { s in
+            s.pc88.dipSw1 = sw1
+            s.pc88.dipSw2 = sw2
           }
         }
       }
@@ -1829,7 +1795,7 @@ final class EmulatorViewModel {
   }
 
   /// What `applySaveState` reads back from the machine once a state is in.
-  /// Taken under `emuQueue` in the same trip as the load.
+  /// Taken under the emulation queue in the same trip as the load.
   private nonisolated struct LoadedMachine {
     let extRAMCards: Int
     /// Indexed by drive.
@@ -1870,7 +1836,7 @@ final class EmulatorViewModel {
   /// Otherwise, build minimal info from the restored single disk.
   ///
   /// `disk` is what the loaded state has in the drive, read by the caller under
-  /// `emuQueue`; nothing here touches the machine.
+  /// the emulation queue; nothing here touches the machine.
   private func reconstructDiskInfo(drive: Int, disk: D88Disk?, meta: SaveMeta?) -> MountedDiskInfo? {
     guard let disk else { return nil }
     let fileName = (drive == 0 ? drive0FileName : drive1FileName) ?? "Disk"
@@ -2009,11 +1975,11 @@ final class EmulatorViewModel {
       // A failed load may leave the machine partly restored, including disks
       // the UI does not know about. Nothing was mounted before this point, so
       // ejecting everything and resetting gives an ordinary cold boot.
-      emuQueue.sync {
-        pc88.ejectDisk(drive: 0)
-        pc88.ejectDisk(drive: 1)
-        pc88.ejectTape()
-        pc88.ejectCD()
+      emu.sync { s in
+        s.pc88.ejectDisk(drive: 0)
+        s.pc88.ejectDisk(drive: 1)
+        s.pc88.ejectTape()
+        s.pc88.ejectCD()
       }
       clearCDDisplay()
       performReset(resetTranslation: false)
@@ -2326,32 +2292,32 @@ final class EmulatorViewModel {
   /// emulation loop, and inline by `postInput` while the loop is parked.
   nonisolated func applyPendingInput(_ s: EmulationState) {
     for event in inputQueue.drain() {
-      apply(event)
+      apply(event, to: s.pc88)
       s.script.record(event)
     }
   }
 
-  /// Apply one input event to the machine. On `emuQueue` only: the emulation
+  /// Apply one input event to the machine. On the emulation queue only: the emulation
   /// thread at a frame boundary, or `postInput` taking the queue while the loop
   /// is parked. Main-thread code posts the event instead (`pressKey`,
   /// `releaseKey`, `releaseAllKeys`), which keeps it in order with the rest.
-  nonisolated func apply(_ event: InputEvent) {
-    assertOnEmuQueue()
+  nonisolated func apply(_ event: InputEvent, to machine: PC88) {
+    emu.assertOnQueue()
     switch event {
     case .pressKey(let key, _):
-      pc88.pressKey(key)
+      machine.pressKey(key)
     case .releaseKey(let key, _):
-      pc88.releaseKey(key)
+      machine.releaseKey(key)
     case .releaseAllKeys:
-      pc88.releaseAllKeys()
+      machine.releaseAllKeys()
     case .mouseMovement(let dx, let dy):
-      pc88.moveMouse(dx: dx, dy: dy)
+      machine.moveMouse(dx: dx, dy: dy)
     case .mouseButtons(let left, let right):
-      pc88.setMouseButtons(left: left, right: right)
+      machine.setMouseButtons(left: left, right: right)
     case .mouseEnabled(let on):
-      pc88.mouseEnabled = on
+      machine.mouseEnabled = on
     case .mouseJoyMode(let on):
-      pc88.mouseJoystickMode = on
+      machine.mouseJoystickMode = on
     }
   }
 }

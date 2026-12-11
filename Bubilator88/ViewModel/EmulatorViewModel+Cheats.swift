@@ -96,13 +96,13 @@ extension EmulatorViewModel {
   /// whenever the mounted disks or the store change.
   func syncActiveCheats() {
     let codes = activeCheatSet.map { CheatStore.shared.enabledCodes(of: $0) } ?? []
-    emuQueue.sync { activeCheatCodes = codes }
+    emu.sync { s in s.activeCheatCodes = codes }
   }
 
-  /// Run the enabled groups once. On `emuQueue`, between frames.
-  nonisolated func applyCheats() {
-    for group in activeCheatCodes {
-      pc88.runPATCodes(group)
+  /// Run the enabled groups once. On the emulation thread, between frames.
+  nonisolated func applyCheats(_ s: EmulationState) {
+    for group in s.activeCheatCodes {
+      s.pc88.runPATCodes(group)
     }
   }
 }

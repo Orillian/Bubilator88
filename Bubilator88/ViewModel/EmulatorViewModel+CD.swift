@@ -45,7 +45,7 @@ extension EmulatorViewModel {
   /// Put a CD in the drive and show it, without resetting: the drive and
   /// the CD BIOS come in at the next reset.
   func insertCD(url: URL) throws {
-    try emuQueue.sync { try pc88.mountCD(url: url) }
+    try emu.sync { s in try s.pc88.mountCD(url: url) }
     Settings.shared.addRecentFile(url: url, kind: .cd)
     cdName = url.deletingPathExtension().lastPathComponent
     cdSourceURL = url
@@ -74,16 +74,16 @@ extension EmulatorViewModel {
 
   /// Load CDBIOS.ROM into the machine, or drop it when the file has gone,
   /// ahead of a reset. Call with the emulation loop stopped; the hand-over
-  /// still takes `emuQueue`, which a debugger window or an AI tool may be
+  /// still takes the emulation queue, which a debugger window or an AI tool may be
   /// using meanwhile.
   func refreshCDBios() {
     assertLoopStopped()
     let data = BIOSFiles.loadCDBios(from: BIOSFiles.directory)
-    emuQueue.sync {
+    emu.sync { s in
       if let data {
-        pc88.loadCDBios(data)
+        s.pc88.loadCDBios(data)
       } else {
-        pc88.unloadCDBios()
+        s.pc88.unloadCDBios()
       }
     }
     cdBiosAvailable = data != nil
@@ -104,7 +104,7 @@ extension EmulatorViewModel {
 
   /// Take the CD out.
   func ejectCD() {
-    emuQueue.sync { pc88.ejectCD() }
+    emu.sync { s in s.pc88.ejectCD() }
     clearCDDisplay()
     // A snapshot from before the eject would put the drive back mid-read
     // with no disc to read from.
@@ -122,23 +122,23 @@ extension EmulatorViewModel {
   /// but not the disc, so put back the one it was saved with, or none if it
   /// was saved empty. Called with the emulation loop stopped.
   ///
-  /// The machine work takes `emuQueue`, which a debugger window or an AI tool
+  /// The machine work takes the emulation queue, which a debugger window or an AI tool
   /// may be using meanwhile. `reattachCD` reads the image inside it; with the
   /// loop stopped, only they wait for that.
   func restoreCD(from meta: SaveMeta?) {
     assertLoopStopped()
     let url = meta?.cdSourceURL.map { URL(fileURLWithPath: $0) }
     // nil: nothing to put back. false: the image could not be attached.
-    let attached: Bool? = emuQueue.sync {
-      guard pc88.isCDDriveActive, let url else {
-        pc88.ejectCD()
+    let attached: Bool? = emu.sync { s in
+      guard s.pc88.isCDDriveActive, let url else {
+        s.pc88.ejectCD()
         return nil
       }
       do {
-        try pc88.reattachCD(url: url)
+        try s.pc88.reattachCD(url: url)
         return true
       } catch {
-        pc88.ejectCD()
+        s.pc88.ejectCD()
         return false
       }
     }
