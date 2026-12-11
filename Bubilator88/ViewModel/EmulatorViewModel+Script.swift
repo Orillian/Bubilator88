@@ -309,7 +309,6 @@ extension EmulatorViewModel {
   /// nothing past it. The reads still take the emulation queue, which a debugger window
   /// or an AI tool may be using meanwhile (`THREADING.md` §2).
   func adoptScriptSetup(_ steps: [ScriptStep]) {
-    assertLoopStopped()
     // Persist the clock/monitor/memwait only when the script stated them, so an
     // omitted header never rewrites the user's setting. The display always
     // tracks the machine's actual value.
@@ -332,7 +331,7 @@ extension EmulatorViewModel {
     // Boot mode: map the machine's DIPSW back onto a preset. On a match adopt
     // that mode's canonical DIPSW; otherwise take the raw values as Custom.
     // Same shape as performLoad.
-    let (sw1, sw2) = emu.sync { s in (s.pc88.dipSw1, s.pc88.dipSw2) }
+    let (sw1, sw2) = whileStopped { s in (s.pc88.dipSw1, s.pc88.dipSw2) }
     let preset = BootModePreset.from(dipSw1: sw1, dipSw2Base: sw2)
     if preset == .custom {
       _bootModeStorage = .custom

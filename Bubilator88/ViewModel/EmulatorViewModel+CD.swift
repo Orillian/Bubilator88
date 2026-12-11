@@ -77,9 +77,8 @@ extension EmulatorViewModel {
   /// still takes the emulation queue, which a debugger window or an AI tool may be
   /// using meanwhile.
   func refreshCDBios() {
-    assertLoopStopped()
     let data = BIOSFiles.loadCDBios(from: BIOSFiles.directory)
-    emu.sync { s in
+    whileStopped { s in
       if let data {
         s.pc88.loadCDBios(data)
       } else {
@@ -126,10 +125,9 @@ extension EmulatorViewModel {
   /// may be using meanwhile. `reattachCD` reads the image inside it; with the
   /// loop stopped, only they wait for that.
   func restoreCD(from meta: SaveMeta?) {
-    assertLoopStopped()
     let url = meta?.cdSourceURL.map { URL(fileURLWithPath: $0) }
     // nil: nothing to put back. false: the image could not be attached.
-    let attached: Bool? = emu.sync { s in
+    let attached: Bool? = whileStopped { s in
       guard s.pc88.isCDDriveActive, let url else {
         s.pc88.ejectCD()
         return nil

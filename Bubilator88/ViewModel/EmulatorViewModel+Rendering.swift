@@ -366,9 +366,8 @@ extension EmulatorViewModel {
   /// Takes the queue. Even with the loop stopped, a debugger window or an AI
   /// tool may be using the machine, and the frame is drawn only there.
   func renderScreen() {
-    assertLoopStopped()
     let textLayer = debugTextLayerEnabled
-    emu.sync { s in
+    whileStopped { s in
       renderCurrentFrame(s.pc88, into: &s.render.pixels, blinkCursor: false, debugTextLayerEnabled: textLayer)
       publishFrame(s, counted: false)
 

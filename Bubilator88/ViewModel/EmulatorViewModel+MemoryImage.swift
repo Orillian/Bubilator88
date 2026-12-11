@@ -1,5 +1,6 @@
 import SwiftUI
 import Bubilator88Core
+import Synchronization
 
 // MARK: - Memory Image (.n80)
 
@@ -40,9 +41,8 @@ extension EmulatorViewModel {
     // Resets the machine, and the reset cancels anything in flight, so the
     // sequencer is started only afterwards.
     bootMode = .n
-    pasteQueueLock.lock()
-    memoryImageBoot.start(image: Array(data))
-    pasteQueueLock.unlock()
+    let image = Array(data)
+    typing.withLock { $0.startMemoryImageBoot(image: image) }
     // The sequencer is ticked by the frame loop, so a machine that is paused,
     // or has not been started yet, has to run for it to get anywhere.
     resume()
@@ -51,33 +51,15 @@ extension EmulatorViewModel {
 
   /// Whether a memory image is still being loaded.
   var isMemoryImageBootActive: Bool {
-    pasteQueueLock.lock()
-    defer { pasteQueueLock.unlock() }
-    return memoryImageBoot.isActive
+    typing.withLock { $0.isMemoryImageBootActive }
   }
 
   /// Advance the memory-image load by one frame. Called from the frame loop
   /// right after `tickTapeAutoBoot(_:)`, on the emulation thread, so the
   /// machine comes from the step's `s` rather than through `emu.sync`.
   nonisolated func tickMemoryImageBoot(_ s: EmulationState) {
-    pasteQueueLock.lock()
-    guard memoryImageBoot.isActive else {
-      pasteQueueLock.unlock()
-      return
-    }
-    switch memoryImageBoot.tick(
-      typingIdle: pasteQueue.isEmpty,
-      screen: { s.pc88.copyTextAsUnicode() }
-    ) {
-    case .restore(let image):
-      s.pc88.restoreMemoryImage(image)
-    case .type(let text):
-      pasteQueue.enqueue(text)
-    case nil:
-      break
-    }
-    let failed = memoryImageBoot.phase == .failed
-    pasteQueueLock.unlock()
+    let pc88 = s.pc88
+    let failed = typing.withLock { $0.tickMemoryImageBoot(pc88) }
 
     if failed {
       DispatchQueue.main.async { [weak self] in

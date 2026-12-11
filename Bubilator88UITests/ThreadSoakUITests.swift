@@ -273,7 +273,7 @@ final class ThreadSoakUITests: XCTestCase {
   /// ESC during a clipboard paste. The cancel releases the key the paste is
   /// holding, and the matrix belongs to the emulation thread, which scans the
   /// keyboard every frame. The ESC check also reads the paste queue, which
-  /// `tickPasteQueue()` drains under `pasteQueueLock`.
+  /// `tickPasteQueue(_:)` drains under the `typing` lock.
   ///
   /// Pasting goes through the general pasteboard, so whatever the person
   /// running the suite has copied is put back afterwards.

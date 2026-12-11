@@ -1,12 +1,13 @@
 import AppKit
 import Bubilator88Core
+import Synchronization
 
 /// Host-side romaji → half-width katakana IME. Converted kana is fed into the
-/// existing `pasteQueue`, which already knows how to press the right matrix key
+/// existing paste queue (`typing`), which already knows how to press the right matrix key
 /// with the KANA modifier and correct timing — so no Bubilator88Core change is
 /// needed and the result matches real KANA-mode typing.
 ///
-/// Ordering: kana is injected through `pasteQueue` (async, ~200ms/char), while
+/// Ordering: kana is injected through the paste queue (async, ~200ms/char), while
 /// un-converted keys normally hit the matrix immediately. To stop a pass-through
 /// key (notably Return) from racing ahead of still-draining kana, any key that
 /// arrives while the queue/buffer is non-empty is routed through the SAME queue
@@ -96,8 +97,6 @@ extension EmulatorViewModel {
   }
 
   private func enqueuePaste(_ text: String) {
-    pasteQueueLock.lock()
-    pasteQueue.enqueue(text)
-    pasteQueueLock.unlock()
+    typing.withLock { $0.enqueue(text) }
   }
 }

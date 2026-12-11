@@ -490,8 +490,7 @@ final class EmulatorViewModel {
   /// even while the loop is stopped, and `ScriptPlayer` writes
   /// `machine.clock8MHz` on a `clock` or `reset` step (`THREADING.md` §2).
   func syncActiveClockFromMachine() {
-    assertLoopStopped()
-    let (clock, monitor) = emu.sync { s in (s.pc88.clock8MHz, s.pc88.monitorType) }
+    let (clock, monitor) = whileStopped { s in (s.pc88.clock8MHz, s.pc88.monitorType) }
     activeClock8MHz = clock
     activeMonitorType = monitor
   }
@@ -806,19 +805,11 @@ final class EmulatorViewModel {
   @ObservationIgnored var mouseEnabledMirror: Bool = false
   @ObservationIgnored var mouseJoyModeMirror: Bool = false
 
-  /// Paste queue that replays clipboard text as simulated keystrokes.
-  @ObservationIgnored nonisolated(unsafe) let pasteQueue = TextPasteQueue()
-  @ObservationIgnored nonisolated let pasteQueueLock = NSLock()
-
-  /// Types `LOAD "CAS:"` and `RUN` for Tape > Auto Boot. It types through
-  /// `pasteQueue` and is ticked next to it; both share `pasteQueueLock`.
-  @ObservationIgnored nonisolated(unsafe) let tapeAutoBoot = TapeAutoBoot()
-
-  /// Restores a `.n80` memory image once N-BASIC is up, and types `RUN` if it
-  /// needs it. Types through `pasteQueue`, is ticked next to it, and shares
-  /// `pasteQueueLock`, so whatever cancels typing (ESC, a reset, a state
-  /// load) cancels it.
-  @ObservationIgnored nonisolated(unsafe) let memoryImageBoot = MemoryImageBoot()
+  /// Pasted text, romaji, Tape > Auto Boot and memory-image loads, typed into
+  /// the machine by the emulation loop. Reached only through `withLock`; see
+  /// `HostTyping`. Whatever cancels typing (ESC, a reset, a state load)
+  /// cancels all of them.
+  @ObservationIgnored nonisolated let typing = Mutex(HostTyping())
 
   /// Plays the key sequence of a clicked control zone; ticked next to the paste
   /// queue. Carries its own lock.
@@ -838,7 +829,7 @@ final class EmulatorViewModel {
   @ObservationIgnored var clickZoneEditPausedEmulation = false
 
   /// Romaji → half-width katakana input mode (host-side IME). When on, typed
-  /// letters are converted to kana and injected via `pasteQueue` instead of
+  /// letters are converted to kana and injected via `typing` instead of
   /// reaching the matrix directly. Intentionally NOT persisted — always starts
   /// OFF each launch (a session-only toggle).
   var romajiInputEnabled: Bool = false {
@@ -1096,15 +1087,25 @@ final class EmulatorViewModel {
   /// Whether frames are executing right now.
   var isLoopActive: Bool { control.loopShouldRun }
 
-  /// Traps in DEBUG builds unless the run loop is stopped.
+  /// Runs `body` with the emulation state, under the queue, and traps in
+  /// DEBUG builds unless the run loop is stopped.
   ///
   /// For work that belongs between two runs of the machine rather than between
   /// two of its frames: reading back a state just loaded, re-attaching its CD,
-  /// writing a save. Such work takes the emulation queue for its machine access anyway,
-  /// because a debugger window or an AI tool uses the machine even while the
-  /// loop is stopped; this catches a caller that forgot to `stop()` first.
-  func assertLoopStopped(_ function: StaticString = #function) {
+  /// writing a save. Such work still takes the queue, because a debugger
+  /// window or an AI tool uses the machine even while the loop is stopped; the
+  /// assertion catches a caller that forgot to `stop()` first. Putting both in
+  /// one call leaves no way to write the one without the other.
+  ///
+  /// The assertion is DEBUG-only on purpose: a stray call with the loop
+  /// running is still serialized by the queue, and trapping in a release build
+  /// would turn it into a crash (`VIEWMODEL_STRUCTURE.md` step 1).
+  func whileStopped<T: Sendable>(
+    _ function: StaticString = #function,
+    _ body: (EmulationState) throws -> T
+  ) rethrows -> T {
     assert(!isLoopActive, "\(function) needs the run loop stopped")
+    return try emu.sync(body)
   }
 
   /// Whether a launch, CD or script request can run now rather than wait for
@@ -1556,11 +1557,11 @@ final class EmulatorViewModel {
   ///
   /// The frame is copied out under the queue, where everything that draws
   /// into it runs; the scaling happens outside.
-  private func captureThumbnail() -> Data? {
+  private func captureThumbnail(_ frame: [UInt8]) -> Data? {
     let srcWidth = 640
     let srcHeight = 400
     // Create full-size CGImage from the frame (RGBA)
-    let pixels = Data(emu.sync { $0.render.pixels })
+    let pixels = Data(frame)
     let dataProvider = CGDataProvider(data: pixels as CFData)!
     guard let fullImage = CGImage(
       width: srcWidth, height: srcHeight,
@@ -1614,13 +1615,12 @@ final class EmulatorViewModel {
   /// have `stop()`ped the run loop: the thumbnail and the state are taken in
   /// separate trips to the emulation queue, and must come from the same frame.
   func writeSaveState(to path: URL) throws {
-    assertLoopStopped()
-    let thumbData = captureThumbnail()
+    let thumbData = captureThumbnail(whileStopped { $0.render.pixels })
     // Only the serialization needs the machine; the file write must stay
     // outside the critical section. Once the emulation loop owns its own
     // thread, anything held inside the emulation queue stalls emulation — and disk
     // I/O is exactly the kind of unbounded stall to keep out of it.
-    let stateData: [UInt8] = emu.sync { s in
+    let stateData: [UInt8] = whileStopped { s in
       let meta = SaveMeta(
         bootMode: bootMode.rawValue,
         clock8MHz: clock8MHz,
@@ -2172,8 +2172,7 @@ final class EmulatorViewModel {
     // normally (PC88Key.esc at row 9 / bit 7).
     // Tape Auto Boot and a memory-image load count too: they wait with the
     // queue empty.
-    if keyCode == 0x35
-      && (!pasteQueueIsEmpty() || isTapeAutoBootActive || isMemoryImageBootActive) {
+    if keyCode == 0x35 && typing.withLock({ $0.isBusy }) {
       cancelPasteQueue()
       return
     }
