@@ -44,8 +44,8 @@ extension EmulatorViewModel {
       tapeData = first.data
     }
 
-    let format: TapeFormat = emuQueue.sync {
-      pc88.mountTape(data: tapeData)
+    let format: TapeFormat = emu.sync { s in
+      s.pc88.mountTape(data: tapeData)
     }
     Settings.shared.addRecentFile(url: url, kind: .tape)
     tapeName = url.deletingPathExtension().lastPathComponent
@@ -122,19 +122,19 @@ extension EmulatorViewModel {
   }
 
   /// Advance Auto Boot by one frame. Called from the frame loop right after
-  /// `tickPasteQueue()`, on the emulation thread, so the machine is read
-  /// directly rather than through `emuQueue`.
-  nonisolated func tickTapeAutoBoot() {
+  /// `tickPasteQueue(_:)`, on the emulation thread, so the machine comes from
+  /// the step's `s` rather than through `emu.sync`.
+  nonisolated func tickTapeAutoBoot(_ s: EmulationState) {
     pasteQueueLock.lock()
     guard tapeAutoBoot.isActive else {
       pasteQueueLock.unlock()
       return
     }
     if let text = tapeAutoBoot.tick(
-      motorRunning: pc88.isTapeMotorRunning,
-      tapeProgress: pc88.tapeProgress,
+      motorRunning: s.pc88.isTapeMotorRunning,
+      tapeProgress: s.pc88.tapeProgress,
       typingIdle: pasteQueue.isEmpty,
-      screen: { pc88.copyTextAsUnicode() }
+      screen: { s.pc88.copyTextAsUnicode() }
     ) {
       pasteQueue.enqueue(text)
     }
@@ -153,8 +153,8 @@ extension EmulatorViewModel {
 
   /// Rewind tape to the beginning (keep it loaded).
   func rewindTape() {
-    emuQueue.sync {
-      pc88.rewindTape()
+    emu.sync { s in
+      s.pc88.rewindTape()
     }
     tapeProgress = 0
   }
@@ -162,8 +162,8 @@ extension EmulatorViewModel {
   /// Eject the currently-loaded tape.
   func ejectTape() {
     cancelTapeAutoBoot()
-    emuQueue.sync {
-      pc88.ejectTape()
+    emu.sync { s in
+      s.pc88.ejectTape()
     }
     tapeName = "Empty"
     tapeSourceURL = nil

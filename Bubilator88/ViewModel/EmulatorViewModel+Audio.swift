@@ -22,9 +22,8 @@ extension EmulatorViewModel {
 
   func applyDebugAudioMask() {
     let mask = debugAudioMask
-    emuQueue.async { [weak self] in
-      guard let self else { return }
-      pc88.debugOutputMask = mask
+    emu.async { s in
+      s.pc88.debugOutputMask = mask
     }
   }
 
@@ -33,8 +32,8 @@ extension EmulatorViewModel {
   /// Not persisted across app launches, but survives emulator reset so the
   /// user's selection in the debug pane is not lost.
   func applyDebugChannelMask(_ mask: PC88.DebugChannelMask) {
-    emuQueue.async { [weak self] in
-      self?.pc88.debugChannelMask = mask
+    emu.async { s in
+      s.pc88.debugChannelMask = mask
     }
   }
 
@@ -123,8 +122,8 @@ extension EmulatorViewModel {
     // restores the setting. Stereo mode reads the main mix and needs no toggle.
     let needsImmersive = (effectiveSeparation == .separated)
     if needsImmersive {
-      emuQueue.async { [weak self] in
-        self?.pc88.immersiveOutputEnabled = true
+      emu.async { s in
+        s.pc88.immersiveOutputEnabled = true
       }
     }
 
@@ -140,8 +139,8 @@ extension EmulatorViewModel {
       showToast(String(localized: "Recording failed", comment: "Recording error toast"))
       if needsImmersive {
         let restore = Settings.shared.immersiveAudio
-        emuQueue.async { [weak self] in
-          self?.pc88.immersiveOutputEnabled = restore
+        emu.async { s in
+          s.pc88.immersiveOutputEnabled = restore
         }
       }
     }
@@ -179,8 +178,8 @@ extension EmulatorViewModel {
                        error.localizedDescription))
       return
     }
-    emuQueue.async { [weak self] in
-      self?.pc88.startVGMLogging()
+    emu.async { s in
+      s.pc88.startVGMLogging()
     }
     showToast(String(format: String(localized: "Recording to %@",
                                     comment: "Recording started toast"),
@@ -191,7 +190,7 @@ extension EmulatorViewModel {
   /// during app termination.
   private func stopVGMRecording() {
     let gameName = vgmRecorder.gameName
-    let log = emuQueue.sync { pc88.stopVGMLogging(gameName: gameName) }
+    let log = emu.sync { s in s.pc88.stopVGMLogging(gameName: gameName) }
     let url: URL
     do {
       // No log means the core's session was gone and no file was written;
@@ -221,8 +220,8 @@ extension EmulatorViewModel {
     let url = audioRecorder.lastOutputURL
     audioRecorder.stop()
     let restore = Settings.shared.immersiveAudio
-    emuQueue.async { [weak self] in
-      self?.pc88.immersiveOutputEnabled = restore
+    emu.async { s in
+      s.pc88.immersiveOutputEnabled = restore
     }
     if let url {
       NSWorkspace.shared.activateFileViewerSelecting([url])

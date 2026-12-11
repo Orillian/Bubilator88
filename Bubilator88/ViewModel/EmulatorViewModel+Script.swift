@@ -41,6 +41,11 @@ nonisolated struct ScriptSession {
   /// The live script being replayed, ticked before each machine frame.
   var player: ScriptPlayer?
 
+  /// The player `playScript` has built and set up but not installed yet. It
+  /// holds the machine, so it waits here rather than on the main thread
+  /// until `player` takes it.
+  var staged: ScriptPlayer?
+
   /// The operation recording in progress. Fed real key and disk events; its
   /// `frameIndex` advances after each machine frame.
   var recorder: ScriptRecorder?
@@ -175,20 +180,22 @@ extension EmulatorViewModel {
     turboMode = false
     cancelPasteQueue()
 
-    let player = ScriptPlayer(pc88: pc88, loader: loader)
     var setupError: Error?
     let mounts = emu.sync { s -> [ScriptPlayer.DriveMount?] in
+      let player = ScriptPlayer(pc88: s.pc88, loader: loader)
       s.script.dir = scriptDir
       // Scripts do not record the CD drive; leaving it out keeps playback
       // booting the way the recording did. The disc comes out with it, so
       // the status bar and later save states agree with the machine.
-      pc88.cdDriveInstalled = false
-      pc88.ejectCD()
-      pc88.reset(preserveRAM: false)
+      s.pc88.cdDriveInstalled = false
+      s.pc88.ejectCD()
+      s.pc88.reset(preserveRAM: false)
       do {
         try player.beginLive(steps)
+        s.script.staged = player
       } catch {
         setupError = error
+        player.cancelLive()
       }
       return player.driveMounts
     }
@@ -196,7 +203,6 @@ extension EmulatorViewModel {
     clearCDDisplay()
 
     if let setupError {
-      emu.sync { _ in player.cancelLive() }
       renderScreen()
       showAlert(title: String(localized: "Script Playback Error",
                               comment: "Alert title: playing a .b88script failed"),
@@ -216,7 +222,10 @@ extension EmulatorViewModel {
     // the emulation thread ticks the player and notes its mounts, and an AI
     // agent's `run_frames` does so even before `start()`, so everything above
     // has to be done by then.
-    emu.sync { $0.script.player = player }
+    emu.sync { s in
+      s.script.player = s.script.staged
+      s.script.staged = nil
+    }
     showToast(String(localized: "Script playback started",
                      comment: "Toast shown when .b88script playback begins"))
     start()
@@ -224,7 +233,7 @@ extension EmulatorViewModel {
 
   /// Call every frame, **immediately before** the machine frame, from
   /// `beginHostFrame(_:)`. Runs on the emulation thread and touches `machine`
-  /// directly, like `tickPasteQueue` — the caller already holds `emuQueue`, so
+  /// directly, like `tickPasteQueue` — the caller already holds the emulation queue, so
   /// nothing here may take it again.
   nonisolated func tickScriptPlayer(_ s: EmulationState) {
     guard let player = s.script.player else { return }
@@ -297,7 +306,7 @@ extension EmulatorViewModel {
   ///
   /// **Call only with the loop stopped.** The single call site is `playScript`,
   /// between its `stop()` and its `start()`, so the machine shows the setup and
-  /// nothing past it. The reads still take `emuQueue`, which a debugger window
+  /// nothing past it. The reads still take the emulation queue, which a debugger window
   /// or an AI tool may be using meanwhile (`THREADING.md` §2).
   func adoptScriptSetup(_ steps: [ScriptStep]) {
     assertLoopStopped()
@@ -323,7 +332,7 @@ extension EmulatorViewModel {
     // Boot mode: map the machine's DIPSW back onto a preset. On a match adopt
     // that mode's canonical DIPSW; otherwise take the raw values as Custom.
     // Same shape as performLoad.
-    let (sw1, sw2) = emuQueue.sync { (pc88.dipSw1, pc88.dipSw2) }
+    let (sw1, sw2) = emu.sync { s in (s.pc88.dipSw1, s.pc88.dipSw2) }
     let preset = BootModePreset.from(dipSw1: sw1, dipSw2Base: sw2)
     if preset == .custom {
       _bootModeStorage = .custom
@@ -348,8 +357,8 @@ extension EmulatorViewModel {
   /// Builds the `DriveState` a script mount corresponds to — the same shape a
   /// manual mount (`mountDiskImage`) produces, so image selection from the Disk
   /// menu keeps working. Pure ViewModel state: it touches neither `machine` nor
-  /// `emuQueue`. The latter is what makes it callable from the emulation
-  /// thread — that path holds `emuQueue`, so taking it here would deadlock.
+  /// the emulation queue. The latter is what makes it callable from the emulation
+  /// thread — that path holds the emulation queue, so taking it here would deadlock.
   nonisolated func makeScriptDriveState(_ mount: ScriptPlayer.DriveMount, scriptDir: URL) -> DriveState {
     let url = resolveScriptDiskURL(mount.path, scriptDir: scriptDir)
     let fileName = url.deletingPathExtension().lastPathComponent
@@ -418,7 +427,7 @@ extension EmulatorViewModel {
         let used = s.script.dir == nil ? nil : mounts[drive]
         _ = s.script.noteMount(used.map(ScriptMountKey.init), drive: drive)
       }
-      return (s.script.dir, (0..<2).map { pc88.mountedDisk(drive: $0)?.name })
+      return (s.script.dir, (0..<2).map { s.pc88.mountedDisk(drive: $0)?.name })
     }
     for drive in 0..<2 {
       if let mount = mounts[drive], let scriptDir {

@@ -77,18 +77,19 @@ extension EmulatorViewModel {
   /// them from scanline dimming. Only the on-screen path passes it; snapshot
   /// and export callers leave it off so their pixels stay untouched.
   nonisolated func renderCurrentFrame(
+    _ machine: PC88,
     into pixelBuffer: inout [UInt8],
     blinkCursor: Bool,
     debugTextLayerEnabled: Bool = true,
     markTextPixels: Bool = false
   ) {
-    pc88.render(into: &pixelBuffer, blinkCursor: blinkCursor,
-                textLayerEnabled: debugTextLayerEnabled,
-                markTextPixels: markTextPixels)
+    machine.render(into: &pixelBuffer, blinkCursor: blinkCursor,
+                   textLayerEnabled: debugTextLayerEnabled,
+                   markTextPixels: markTextPixels)
   }
 
   /// One tick of the emulation loop: run `frameCount` machine frames under
-  /// `emuQueue`, unless the loop was parked in the meantime.
+  /// the emulation queue, unless the loop was parked in the meantime.
   ///
   /// The `shouldRun` re-check has to happen *inside* the critical section.
   /// `stop()` clears the flag and then joins by taking the queue; without the
@@ -121,8 +122,8 @@ extension EmulatorViewModel {
       // changes when software reprograms the CRTC (a 20-row screen on a 24kHz
       // monitor is 56.4Hz, a 25-row one 55.4Hz) — reading it here keeps the
       // pacer correct without the host having to be told.
-      fddSound.updateTapeMotor(running: pc88.isTapeMotorRunning)
-      let rate = pc88.frameRate
+      fddSound.updateTapeMotor(running: s.pc88.isTapeMotorRunning)
+      let rate = s.pc88.frameRate
       if rate > 0 {
         let ticksPerFrame = sliced ? Double(Self.audioSlicesPerFrame) : 1
         emulationLoop.setFrameInterval(1.0 / (rate * ticksPerFrame))
@@ -136,7 +137,7 @@ extension EmulatorViewModel {
   /// Run emulation frame(s) and render the result.
   ///
   /// Called on the emulation thread from `runEmulationStep`, which already
-  /// holds `emuQueue`: taking it again (`emu.sync`, `emuQueue.sync`) from
+  /// holds the emulation queue: taking it again (`emu.sync`) from
   /// anything reachable here deadlocks.
   nonisolated func runFrameForMetal(_ s: EmulationState, frameCount: Int = 1) {
     // Take host input at the frame boundary, before any machine time passes.
@@ -150,7 +151,7 @@ extension EmulatorViewModel {
       // doesn't drain in a single wall-clock second.
       if s.rewind.countHoldTick() {
         stepRewindBack(s)
-        renderCurrentFrame(into: &s.render.pixels, blinkCursor: false,
+        renderCurrentFrame(s.pc88, into: &s.render.pixels, blinkCursor: false,
                            debugTextLayerEnabled: s.loopSettings.debugTextLayerEnabled,
                            markTextPixels: s.loopSettings.markTextPixels)
         publishFrame(s)
@@ -163,7 +164,7 @@ extension EmulatorViewModel {
 
     // Drain audio immediately after emulation, before the potentially
     // expensive pixel rendering step, to minimize ring buffer underruns.
-    audio.drainSamples(from: pc88)
+    audio.drainSamples(from: s.pc88)
     finishFrame(s)
   }
 
@@ -172,7 +173,7 @@ extension EmulatorViewModel {
 
   /// Run the next slice of the current frame, and render once it ends.
   ///
-  /// Same emuQueue contract as `runFrameForMetal`. The per-frame host work
+  /// Same queue contract as `runFrameForMetal`. The per-frame host work
   /// (input, paste, script) happens before slice 0, and the frame-end work
   /// after the slice that ends the frame, so both still sit on the frame
   /// boundary.
@@ -181,8 +182,8 @@ extension EmulatorViewModel {
       applyPendingInput(s)
       beginHostFrame(s)
     }
-    let ended = pc88.runFrameSlice(s.render.sliceIndex, of: Self.audioSlicesPerFrame)
-    audio.drainSamples(from: pc88)
+    let ended = s.pc88.runFrameSlice(s.render.sliceIndex, of: Self.audioSlicesPerFrame)
+    audio.drainSamples(from: s.pc88)
     guard ended else {
       s.render.sliceIndex += 1
       return
@@ -193,13 +194,13 @@ extension EmulatorViewModel {
   }
 
   /// Run one whole machine frame with the host's per-frame work around it.
-  /// Under `emuQueue`, like `runFrameForMetal`.
+  /// Under the emulation queue, like `runFrameForMetal`.
   nonisolated func runHostFrame(_ s: EmulationState) {
     beginHostFrame(s)
     // Finishes a frame the sliced path left part-way (switching to fast
     // forward mid-frame, or an AI agent running frames after a pause):
     // runFrame() stops at the same boundary.
-    pc88.runFrame()
+    s.pc88.runFrame()
     s.render.sliceIndex = 0
     endHostFrame(s)
   }
@@ -207,12 +208,12 @@ extension EmulatorViewModel {
   /// The host work that runs before each machine frame: paste, auto-boot,
   /// script playback and cheats.
   nonisolated func beginHostFrame(_ s: EmulationState) {
-    tickPasteQueue()
-    tickTapeAutoBoot()
-    tickMemoryImageBoot()
-    tickClickZonePlayer()
+    tickPasteQueue(s)
+    tickTapeAutoBoot(s)
+    tickMemoryImageBoot(s)
+    tickClickZonePlayer(s)
     tickScriptPlayer(s)
-    applyCheats()
+    applyCheats(s)
   }
 
   /// The host work that runs after each machine frame.
@@ -228,7 +229,7 @@ extension EmulatorViewModel {
     // mid-frame, tear the run loop down the same way the user
     // Pause button does. This ensures the cursor blink (which
     // uses wall-clock time, not T-states) also freezes.
-    if let dbg = pc88.debugger, dbg.isPaused {
+    if let dbg = s.pc88.debugger, dbg.isPaused {
       Task { @MainActor [weak self] in
         self?.pause()
       }
@@ -237,8 +238,8 @@ extension EmulatorViewModel {
     // Skip the wall-clock cursor blink when the debugger has
     // pinned execution. Otherwise the 60Hz Metal loop would keep
     // toggling the cursor even as T-states stop advancing.
-    let blink = !(pc88.debugger?.isPaused ?? false)
-    renderCurrentFrame(into: &s.render.pixels, blinkCursor: blink,
+    let blink = !(s.pc88.debugger?.isPaused ?? false)
+    renderCurrentFrame(s.pc88, into: &s.render.pixels, blinkCursor: blink,
                        debugTextLayerEnabled: s.loopSettings.debugTextLayerEnabled,
                        markTextPixels: s.loopSettings.markTextPixels)
     publishFrame(s)
@@ -260,7 +261,7 @@ extension EmulatorViewModel {
     #endif
 
     // SSG noise → haptic feedback detection
-    let soundState = pc88.soundState
+    let soundState = s.pc88.soundState
     gameController.detectSSGNoiseHaptic(sound: soundState,
                                         hapticEnabled: s.loopSettings.hapticEnabled)
 
@@ -285,16 +286,16 @@ extension EmulatorViewModel {
 
     // Update disk access indicators (throttled to ~4Hz to reduce SwiftUI overhead)
     if s.render.countUITick() {
-      let diskActivity = pc88.takeDiskActivity()
+      let diskActivity = s.pc88.takeDiskActivity()
       let d0 = diskActivity[0]
       let d1 = diskActivity[1]
-      let cd = pc88.takeCDActivity()
-      let tapeProgressSample = pc88.tapeProgress
+      let cd = s.pc88.takeCDActivity()
+      let tapeProgressSample = s.pc88.tapeProgress
       // Sampled here, on the thread that owns the deck, for the same reason
       // progress is: the UI must never read `machine.cassette` itself. A
       // rewind can swap the mounted tape out from under the UI, and this is
       // what notices.
-      let tapeMountedSample = pc88.isTapeLoaded
+      let tapeMountedSample = s.pc88.isTapeLoaded
 
       // Capture OCR snapshot if translation enabled (piggyback on 4Hz UI
       // update). `TranslationManager` is main-actor state, so the *decision*
@@ -352,7 +353,7 @@ extension EmulatorViewModel {
   ///   the loop is parked, so it does not inflate the FPS readout.
   nonisolated func publishFrame(_ s: EmulationState, counted: Bool = true) {
     framePublisher.publish(pixels: s.render.pixels,
-                           is400LineMode: pc88.is400LineMode,
+                           is400LineMode: s.pc88.is400LineMode,
                            counted: counted)
   }
 
@@ -362,13 +363,13 @@ extension EmulatorViewModel {
   /// not drawing: after a reset or a load, or when a display setting changes
   /// while paused.
   ///
-  /// Takes `emuQueue`. Even with the loop stopped, a debugger window or an AI
+  /// Takes the queue. Even with the loop stopped, a debugger window or an AI
   /// tool may be using the machine, and the frame is drawn only there.
   func renderScreen() {
     assertLoopStopped()
     let textLayer = debugTextLayerEnabled
     emu.sync { s in
-      renderCurrentFrame(into: &s.render.pixels, blinkCursor: false, debugTextLayerEnabled: textLayer)
+      renderCurrentFrame(s.pc88, into: &s.render.pixels, blinkCursor: false, debugTextLayerEnabled: textLayer)
       publishFrame(s, counted: false)
 
       #if DEBUG
@@ -476,11 +477,11 @@ extension EmulatorViewModel {
     // Fallback: raw unfiltered 640×400 (Metal unavailable)
     var buffer = Array(repeating: UInt8(0), count: PC88.frameBufferSize)
     // Reached on the main thread from a menu command, so the render has to take
-    // `emuQueue` — it reads GVRAM and text VRAM while the emulation thread is
+    // the emulation queue — it reads GVRAM and text VRAM while the emulation thread is
     // writing them (`THREADING.md` §2).
     let debugTextLayer = debugTextLayerEnabled
-    emuQueue.sync {
-      renderCurrentFrame(into: &buffer, blinkCursor: false,
+    emu.sync { s in
+      renderCurrentFrame(s.pc88, into: &buffer, blinkCursor: false,
                          debugTextLayerEnabled: debugTextLayer)
     }
     return createCGImage(from: buffer).flatMap { Self.imageData(from: $0, format: format) }
@@ -527,16 +528,15 @@ extension EmulatorViewModel {
     panel.canCreateDirectories = true
     let response = panel.runModal()
     guard response == .OK, let url = panel.url else { return }
+    let metadata = [
+      "boot_mode": bootMode.rawValue,
+      "disk0": drive0FileName ?? "-",
+      "disk1": drive1FileName ?? "-",
+    ]
     do {
-      let files = try MemoryDump.write(
-        pc88: pc88,
-        to: url,
-        metadata: [
-          "boot_mode": bootMode.rawValue,
-          "disk0": drive0FileName ?? "-",
-          "disk1": drive1FileName ?? "-",
-        ]
-      )
+      let files = try emu.sync { s in
+        try MemoryDump.write(pc88: s.pc88, to: url, metadata: metadata)
+      }
       // (dump success confirmation not shown)
       _ = files
     } catch {
@@ -551,9 +551,10 @@ extension EmulatorViewModel {
   // MARK: - Debug Text DMA Snapshot
 
   func dumpTextDMASnapshotToDefaultPath() {
+    let report = emu.sync { $0.pc88.textDMADebugSnapshot().debugReport() }
     let payload = """
     trigger: menu
-    \(pc88.textDMADebugSnapshot().debugReport())
+    \(report)
     """
 
     do {
@@ -578,7 +579,7 @@ extension EmulatorViewModel {
     }
     guard let triggerReason else { return }
 
-    let report = pc88.textDMADebugSnapshot().debugReport()
+    let report = s.pc88.textDMADebugSnapshot().debugReport()
     let payload = """
     trigger: \(triggerReason)
     \(report)

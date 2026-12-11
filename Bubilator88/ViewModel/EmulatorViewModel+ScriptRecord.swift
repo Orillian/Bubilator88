@@ -56,11 +56,11 @@ extension EmulatorViewModel {
     let recorder = ScriptRecorder(setup: setup)
     recorder.frameIndex = 0
     emu.sync { s in
-      pc88.cdDriveInstalled = false  // as in playScript
-      pc88.ejectCD()
-      pc88.reset(preserveRAM: false)
-      pc88.applyBootStrap()  // re-derive bit 3 from the current drive state (disk boot)
-      pc88.clock8MHz = use8
+      s.pc88.cdDriveInstalled = false  // as in playScript
+      s.pc88.ejectCD()
+      s.pc88.reset(preserveRAM: false)
+      s.pc88.applyBootStrap()  // re-derive bit 3 from the current drive state (disk boot)
+      s.pc88.clock8MHz = use8
       // Installed with the reset it starts from. The recorder is the emulation
       // thread's from here on (see `ScriptSession.recorder`).
       s.script.recorder = recorder

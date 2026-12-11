@@ -32,7 +32,7 @@ extension EmulatorViewModel {
       durationSeconds: Settings.shared.instantReplayDurationSeconds
     )
     if !enabled {
-      emuQueue.sync { instantReplayRecorder.beginTick(open: false) }
+      emu.sync { _ in instantReplayRecorder.beginTick(open: false) }
     }
   }
 

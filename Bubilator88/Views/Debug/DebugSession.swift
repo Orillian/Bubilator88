@@ -185,7 +185,7 @@ final class DebugSession {
   /// main actor.
   ///
   /// The capture runs off the main thread, but it is not free of it: the run
-  /// loop holds `emuQueue` for each frame, so this block waits for a frame
+  /// loop holds the emulation queue for each frame, so this block waits for a frame
   /// boundary and the next frame waits for this block. That is the point —
   /// reading Z80/VRAM state while `machine.runFrame()` mutates it is a data
   /// race. At the 0.5–1 s poll cadence the cost is a single delayed frame.
@@ -195,11 +195,10 @@ final class DebugSession {
     let pinnedMain: UInt16? = (focusedCPU == .main && !disasmFollowsPC) ? disasmPinnedAddress : nil
     let pinnedSub:  UInt16? = (focusedCPU == .sub  && !disasmFollowsPC) ? disasmPinnedAddress : nil
     let disasmEnabled = settings.disasmEnabled
-    let pc88 = viewModel.pc88
     let debugger = self.debugger
-    viewModel.emuQueue.async { [weak self] in
+    viewModel.emu.async { [weak self] s in
       let snap = Self.captureSnapshot(
-        pc88: pc88,
+        pc88: s.pc88,
         debugger: debugger,
         hexBase: hexBase,
         hexCount: hexCount,
@@ -335,8 +334,8 @@ final class DebugSession {
       viewModel.pause()
     }
     let vm = viewModel
-    vm.emuQueue.async { [weak self] in
-      vm.pc88.stepInstruction(.main)
+    vm.emu.async { [weak self] s in
+      s.pc88.stepInstruction(.main)
       Task { @MainActor [weak self] in
         guard let self else { return }
         vm.renderSingleFrame()
@@ -354,8 +353,8 @@ final class DebugSession {
       viewModel.pause()
     }
     let vm = viewModel
-    vm.emuQueue.async { [weak self] in
-      vm.pc88.stepInstruction(.sub)
+    vm.emu.async { [weak self] s in
+      s.pc88.stepInstruction(.sub)
       Task { @MainActor [weak self] in
         guard let self else { return }
         vm.renderSingleFrame()
@@ -415,9 +414,8 @@ final class DebugSession {
   /// emulator queue and publish them back to the main actor.
   /// Increments `gvramVersion` on completion.
   func captureGVRAM() {
-    let pc88 = viewModel.pc88
-    viewModel.emuQueue.async { [weak self] in
-      let capture = pc88.captureGVRAM()
+    viewModel.emu.async { [weak self] s in
+      let capture = s.pc88.captureGVRAM()
       Task { @MainActor [weak self] in
         guard let self else { return }
         self.gvramBlue        = capture.blue
@@ -470,11 +468,10 @@ final class DebugSession {
   /// All font rendering runs on the emu queue so `FontROM` is accessed from its
   /// home thread; only the finished `Data` is transferred back to main.
   func captureTextVRAM() {
-    let pc88 = viewModel.pc88
-    viewModel.emuQueue.async { [weak self] in
+    viewModel.emu.async { [weak self] s in
       // Dark grey behind the text, so text cells stand out from graphics
       // masked to black.
-      let capture = pc88.captureTextVRAM(backgroundGray: 0x1A)
+      let capture = s.pc88.captureTextVRAM(backgroundGray: 0x1A)
       let imageData = Data(capture.image)
 
       Task { @MainActor [weak self] in

@@ -11,18 +11,18 @@ import QuartzCore
 ///
 /// **Ownership contract.** `Machine` stays confined to a single thread, as
 /// `Machine.swift` requires — the owner simply changed from the main thread to
-/// this one. The `step` closure is expected to take `emuQueue`, which is still
+/// this one. The `step` closure is expected to take the emulation queue, which is still
 /// the mutual-exclusion token every other Machine toucher takes; the
-/// difference is that `emuQueue.sync` from the main thread is now a real
+/// difference is that `emu.sync` from the main thread is now a real
 /// cross-thread wait of up to one frame.
 ///
-/// **Direction rule.** Main → emulation may block (`emuQueue.sync`, or
+/// **Direction rule.** Main → emulation may block (`emu.sync`, or
 /// `setRunning(false)` + `join()`). Emulation → main must always be `async`.
 /// A blocking wait in the other direction deadlocks, and Thread Sanitizer does
 /// not catch deadlocks.
 nonisolated final class EmulationLoop: @unchecked Sendable {
   /// Runs one batch of machine frames. Called on the emulation thread, and
-  /// responsible for taking `emuQueue` and re-checking `shouldRun` under it
+  /// responsible for taking the emulation queue and re-checking `shouldRun` under it
   /// (see `stop()` for why the re-check has to happen there).
   private let step: (Int) -> Void
 
@@ -44,7 +44,7 @@ nonisolated final class EmulationLoop: @unchecked Sendable {
 
   // MARK: - State
 
-  /// Whether a frame may run right now. Re-checked inside the `emuQueue`
+  /// Whether a frame may run right now. Re-checked inside the emulation queue
   /// critical section so that `stop()` can guarantee quiescence.
   var shouldRun: Bool {
     condition.lock()
@@ -112,7 +112,7 @@ nonisolated final class EmulationLoop: @unchecked Sendable {
   /// Park the loop and wait until no frame is in flight.
   ///
   /// The flag is cleared *before* the join, and `step` re-checks `shouldRun`
-  /// inside the `emuQueue` critical section. Without that re-check the loop
+  /// inside the emulation queue critical section. Without that re-check the loop
   /// could have decided to run a frame just before the flag was cleared and
   /// then queue it behind the join barrier — leaving a frame running after
   /// `stop()` returned. Callers rely on quiescence here (save/load replace

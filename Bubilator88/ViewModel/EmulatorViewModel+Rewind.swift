@@ -154,7 +154,7 @@ extension EmulatorViewModel {
   /// save-state load, or disk mount/eject. Also resets all hold-mode
   /// transient state so a subsequent rewind starts from a clean slate.
   ///
-  /// Always called from the main thread, and never from inside an `emuQueue`
+  /// Always called from the main thread, and never from inside an emulation queue
   /// block, so taking the queue here is safe.
   func clearRewindBuffer() {
     emu.sync { s in
@@ -177,7 +177,7 @@ extension EmulatorViewModel {
 
     guard s.rewind.countFrame() else { return }
 
-    let raw = Data(pc88.createSaveState())
+    let raw = Data(s.pc88.createSaveState())
     let compressed = (try? (raw as NSData).compressed(using: .lz4) as Data) ?? raw
     let thumb = captureRewindThumbnail(of: s.render.pixels)
     s.rewind.push(RewindSnapshot(state: compressed, thumbnail: thumb))
@@ -238,7 +238,7 @@ extension EmulatorViewModel {
   nonisolated func stepRewindBack(_ s: EmulationState) {
     guard let last = s.rewind.popLast() else { return }
     let raw = decompressSnapshotState(last.state)
-    try? pc88.loadSaveState(Array(raw))
+    try? s.pc88.loadSaveState(Array(raw))
     publishRewindSnapshotCount()
   }
 
@@ -265,9 +265,9 @@ extension EmulatorViewModel {
     audio.setVolume(0)
     let raw = decompressSnapshotState(oldest.state)
     var loadError: Error?
-    emuQueue.sync {
+    emu.sync { s in
       do {
-        try pc88.loadSaveState(Array(raw))
+        try s.pc88.loadSaveState(Array(raw))
       } catch {
         loadError = error
       }
@@ -282,7 +282,7 @@ extension EmulatorViewModel {
     // The restored state carries its own cassette contents, so the mount may
     // have changed. Refresh under the queue rather than letting the UI read the
     // deck, and rather than waiting on the 4Hz sampler.
-    isTapeMounted = emuQueue.sync { pc88.isTapeLoaded }
+    isTapeMounted = emu.sync { s in s.pc88.isTapeLoaded }
     if !isLoopActive { renderScreen() }
 
     let fmt = String(localized: "Rewound %.1fs", comment: "")
@@ -295,7 +295,7 @@ extension EmulatorViewModel {
   /// the strip overlay bind to. Called from the emulation thread, so the write
   /// hops to the main thread — SwiftUI observation is not thread-safe.
   ///
-  /// The depth is re-read under `emuQueue` once the hop lands rather than
+  /// The depth is re-read under the emulation queue once the hop lands rather than
   /// carried across it. A `clearRewindBuffer()` that runs in between would
   /// otherwise be overwritten by this stale count, leaving the Rewind menu
   /// enabled over an empty buffer.
