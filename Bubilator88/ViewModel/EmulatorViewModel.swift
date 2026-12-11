@@ -1465,127 +1465,12 @@ final class EmulatorViewModel {
 
   // MARK: - Save State
 
-  private static let saveStateDir: URL = {
-    let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-    return appSupport.appending(component: "Bubilator88/SaveStates", directoryHint: .isDirectory)
-  }()
+  /// The save-state files on disk. See `SaveStateStore`.
+  let saveStore = SaveStateStore()
 
-  private func saveStatePath(slot: Int) -> URL {
-    Self.saveStateDir.appending(component: "slot_\(slot).b88s")
-  }
-
-  /// Public accessor for sheet view.
+  /// Public accessor for the Touch Bar.
   func saveStatePath(forSlot slot: Int) -> URL {
-    saveStatePath(slot: slot)
-  }
-
-  private var quickSavePath: URL {
-    Self.saveStateDir.appending(component: "quicksave.b88s")
-  }
-
-  /// App-level metadata saved alongside the machine state.
-  struct SaveMeta: Codable {
-    var bootMode: String
-    var clock8MHz: Bool
-    /// Monitor type (DIP SW1 bit 8) the state was captured under.
-    ///
-    /// It has to travel with the state even though DIP switches do not, and
-    /// the difference is that this one has a *consequence* baked into the
-    /// serialized machine: the CRTC geometry software programmed after
-    /// reading port 0x40 bit 1. Restoring 25×16 = 448 lines into a machine
-    /// running at 15,980 Hz yields 35.7Hz — a combination no real machine can
-    /// be in, because on a 15kHz monitor the ROM programs 25×8 = 256 instead.
-    ///
-    /// Optional so states written before 1.5.0 still decode; see
-    /// `performLoad` for why they default to 24kHz.
-    var monitorType: Int?
-    /// Memory wait DIP (SW1-6) the state was captured under. It only changes
-    /// the speed, like the clock, and travels for the same reason. Optional
-    /// so older states decode; they keep the current setting.
-    var memoryWaitDip: Bool?
-    var disk0: String?
-    var disk1: String?
-    var drive0Name: String?
-    var drive1Name: String?
-    var drive0FileName: String?
-    var drive1FileName: String?
-    var drive0SourceURL: String?
-    var drive1SourceURL: String?
-    var drive0ImageIndex: Int?
-    var drive1ImageIndex: Int?
-    var drive0ArchiveEntry: String?
-    var drive1ArchiveEntry: String?
-    /// Cassette metadata (nil fields when no tape was mounted). The tape
-    /// bytes themselves round-trip via the CMT section in the state file
-    /// proper; these are only for restoring the UI's mount display.
-    var tapeName: String?
-    var tapeSourceURL: String?
-    var tapeFormatT88: Bool?
-    /// The CD in the drive. Unlike a tape, the disc is not inside the state
-    /// file — only the drive's position is — so it is mounted again from here.
-    var cdName: String?
-    var cdSourceURL: String?
-  }
-
-  /// Sidecar paths, read-only: saves stopped writing these once `AMTA` / `THMB`
-  /// went inside the `.b88s`. Slots written by older builds still have them.
-  private func metaPath(for statePath: URL) -> URL {
-    statePath.deletingPathExtension().appendingPathExtension("meta.json")
-  }
-
-  private func thumbnailPath(for statePath: URL) -> URL {
-    statePath.deletingPathExtension().appendingPathExtension("thumb.png")
-  }
-
-  /// App metadata for a state file: from the `AMTA` section when present,
-  /// otherwise from the sidecar JSON written by builds before the section
-  /// existed. States saved by those builds must keep loading correctly.
-  private func loadMeta(for statePath: URL) -> SaveMeta? {
-    let data = SaveStateFileAccess.readSection(SaveStateFileAccess.appMetaTag, from: statePath)
-      ?? (try? Data(contentsOf: metaPath(for: statePath)))
-    guard let data else { return nil }
-    return try? JSONDecoder().decode(SaveMeta.self, from: data)
-  }
-
-  /// Thumbnail PNG for a state file, with the same in-file-then-sidecar order.
-  private func loadThumbnailData(for statePath: URL) -> Data? {
-    SaveStateFileAccess.readSection(SaveStateFileAccess.thumbnailTag, from: statePath)
-      ?? (try? Data(contentsOf: thumbnailPath(for: statePath)))
-  }
-
-  /// Make a thumbnail of the loop's current frame.
-  ///
-  /// The frame is copied out under the queue, where everything that draws
-  /// into it runs; the scaling happens outside.
-  private func captureThumbnail(_ frame: [UInt8]) -> Data? {
-    let srcWidth = 640
-    let srcHeight = 400
-    // Create full-size CGImage from the frame (RGBA)
-    let pixels = Data(frame)
-    let dataProvider = CGDataProvider(data: pixels as CFData)!
-    guard let fullImage = CGImage(
-      width: srcWidth, height: srcHeight,
-      bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: srcWidth * 4,
-      space: CGColorSpaceCreateDeviceRGB(),
-      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-      provider: dataProvider,
-      decode: nil, shouldInterpolate: true,
-      intent: .defaultIntent
-    ) else { return nil }
-    // Draw scaled down to 320x200
-    let thumbWidth = 320
-    let thumbHeight = 200
-    guard let ctx = CGContext(
-      data: nil, width: thumbWidth, height: thumbHeight,
-      bitsPerComponent: 8, bytesPerRow: thumbWidth * 4,
-      space: CGColorSpaceCreateDeviceRGB(),
-      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-    ) else { return nil }
-    ctx.interpolationQuality = .medium
-    ctx.draw(fullImage, in: CGRect(x: 0, y: 0, width: thumbWidth, height: thumbHeight))
-    guard let thumbImage = ctx.makeImage() else { return nil }
-    let rep = NSBitmapImageRep(cgImage: thumbImage)
-    return rep.representation(using: .png, properties: [:])
+    saveStore.slotURL(slot)
   }
 
   private func performSave(to path: URL) {
@@ -1602,7 +1487,7 @@ final class EmulatorViewModel {
   func quickSaveReportingErrors() throws {
     let wasRunning = isLoopActive
     if wasRunning { stop() }
-    let result = Result { try writeSaveState(to: quickSavePath) }
+    let result = Result { try writeSaveState(to: saveStore.quickSaveURL) }
     // Restart before the toast, as `performSave` does: `start()` shows its
     // own "Running" toast, which would otherwise replace "State saved".
     if wasRunning { start() }
@@ -1615,7 +1500,7 @@ final class EmulatorViewModel {
   /// have `stop()`ped the run loop: the thumbnail and the state are taken in
   /// separate trips to the emulation queue, and must come from the same frame.
   func writeSaveState(to path: URL) throws {
-    let thumbData = captureThumbnail(whileStopped { $0.render.pixels })
+    let thumbData = SaveStateStore.thumbnailPNG(fromFrame: whileStopped { $0.render.pixels })
     // Only the serialization needs the machine; the file write must stay
     // outside the critical section. Once the emulation loop owns its own
     // thread, anything held inside the emulation queue stalls emulation — and disk
@@ -1649,7 +1534,7 @@ final class EmulatorViewModel {
       // its own when copied or shared. The `.meta.json` / `.thumb.png` sidecars
       // are no longer written — the Quick Look extensions cover what they were
       // for in Finder — but they are still read as a fallback, and existing
-      // ones are never deleted (see loadMeta / loadThumbnailData).
+      // ones are never deleted (see `SaveStateStore.meta(for:)`).
       var extraSections: [(tag: UInt32, data: [UInt8])] = []
       if let metaJSON {
         extraSections.append((tag: SaveStateFileAccess.appMetaTag, data: Array(metaJSON)))
@@ -1657,7 +1542,7 @@ final class EmulatorViewModel {
       return s.pc88.createSaveState(thumbnail: thumbData.map { Array($0) },
                                     extraSections: extraSections)
     }
-    try? FileManager.default.createDirectory(at: Self.saveStateDir, withIntermediateDirectories: true)
+    try? FileManager.default.createDirectory(at: saveStore.directory, withIntermediateDirectories: true)
     try Data(stateData).write(to: path, options: .atomic)
   }
 
@@ -1710,7 +1595,7 @@ final class EmulatorViewModel {
     // The state carries its own key matrix, which says nothing about what the
     // user is physically holding. Same reasoning as a rewind.
     releaseAllKeys()
-    let meta: SaveMeta? = loadMeta(for: path)
+    let meta: SaveMeta? = saveStore.meta(for: path)
     // Outside the `if let meta` below on purpose. The restored CRTC geometry
     // was chosen by software for one particular monitor; leaving the machine
     // on whatever the picker currently says produces a frame rate no real
@@ -1929,9 +1814,7 @@ final class EmulatorViewModel {
   /// Written on every quit regardless of `Settings.resumeOnLaunch`; the
   /// setting only decides whether the next launch restores it. Kept apart
   /// from the quick-save file and the slots so it never overwrites either.
-  private var resumeStatePath: URL {
-    Self.saveStateDir.appending(component: "resume.b88s")
-  }
+  private var resumeStatePath: URL { saveStore.resumeURL }
 
   /// Saves the machine for the next launch. Called from
   /// `applicationWillTerminate`, so it neither restarts the run loop nor
@@ -2022,7 +1905,7 @@ final class EmulatorViewModel {
       showToast(String(localized: "Save state not found", comment: ""))
       return
     }
-    let leftPath = Self.saveStateDir.appending(component: "resume.swap.b88s")
+    let leftPath = saveStore.resumeSwapURL
     let wasRunning = isLoopActive
     if wasRunning { stop() }
     let kept = (try? writeSaveState(to: leftPath)) != nil
@@ -2046,95 +1929,49 @@ final class EmulatorViewModel {
     WidgetCenter.shared.reloadAllTimelines()
   }
 
-  func quickSave() { performSave(to: quickSavePath) }
-  func quickLoad() { performLoad(from: quickSavePath) }
+  func quickSave() { performSave(to: saveStore.quickSaveURL) }
+  func quickLoad() { performLoad(from: saveStore.quickSaveURL) }
   func saveState(slot: Int) {
     lastUsedSlot = slot
-    performSave(to: saveStatePath(slot: slot))
+    performSave(to: saveStore.slotURL(slot))
     WidgetCenter.shared.reloadAllTimelines()
   }
 
   func loadState(slot: Int) {
     lastUsedSlot = slot
-    performLoad(from: saveStatePath(slot: slot))
+    performLoad(from: saveStore.slotURL(slot))
   }
 
   func hasState(slot: Int) -> Bool {
-    FileManager.default.fileExists(atPath: saveStatePath(slot: slot).path)
+    saveStore.exists(saveStore.slotURL(slot))
   }
 
   var hasQuickSave: Bool {
-    _ = saveStateRevision
-    return FileManager.default.fileExists(atPath: quickSavePath.path)
+    _ = saveStateRevision  // observe, so the menu follows each quick save
+    return saveStore.exists(saveStore.quickSaveURL)
   }
 
-  /// Short info line shown below Quick Load in the menu.
-  /// Incremented after each quick save to trigger SwiftUI menu refresh.
+  /// Incremented after each save to trigger SwiftUI menu refresh.
   var saveStateRevision: Int = 0
 
+  /// Short info line shown below Quick Load in the menu.
   var quickSaveInfo: String {
     _ = saveStateRevision  // observe to trigger refresh
-    guard hasQuickSave,
-          let attrs = try? FileManager.default.attributesOfItem(atPath: quickSavePath.path),
-          let date = attrs[.modificationDate] as? Date else { return "" }
-    let fmt = DateFormatter.stable(pattern: "MM/dd HH:mm")
-    var parts = [fmt.string(from: date)]
-    if let meta = loadMeta(for: quickSavePath) {
-      let name0: String? = meta.drive0FileName ?? meta.drive0Name
-      let name1: String? = meta.drive1FileName ?? meta.drive1Name
-      var names: [String] = []
-      if let n = name0, !n.isEmpty { names.append(n) }
-      if let n = name1, !n.isEmpty, n != name0 { names.append(n) }
-      parts.append(contentsOf: names)
-    }
-    return parts.joined(separator: " — ")
-  }
-
-  var quickSaveLabel: String {
-    guard hasQuickSave,
-          let attrs = try? FileManager.default.attributesOfItem(atPath: quickSavePath.path),
-          let date = attrs[.modificationDate] as? Date else {
-      return "Quick Load"
-    }
-    let fmt = DateFormatter.stable(pattern: "MM/dd HH:mm")
-    var label = "Quick Load — \(fmt.string(from: date))"
-    if let meta = loadMeta(for: quickSavePath) {
-      let disks = [meta.disk0, meta.disk1].compactMap { $0 }.filter { !$0.isEmpty }
-      if !disks.isEmpty {
-        label += " — \(disks.joined(separator: ", "))"
-      }
-    }
-    return label
-  }
-
-  var quickSaveThumbnail: NSImage? {
-    guard let data = loadThumbnailData(for: quickSavePath) else { return nil }
-    return NSImage(data: data)
+    return saveStore.quickSaveInfo()
   }
 
   func loadSlotMeta(_ slot: Int) -> SaveMeta? {
-    loadMeta(for: saveStatePath(slot: slot))
+    saveStore.meta(for: saveStore.slotURL(slot))
   }
 
   func slotThumbnail(_ slot: Int) -> NSImage? {
-    guard let data = loadThumbnailData(for: saveStatePath(slot: slot)) else { return nil }
+    guard let data = saveStore.thumbnail(for: saveStore.slotURL(slot)) else { return nil }
     return NSImage(data: data)
   }
 
-  /// Every slot with its date and disk names, read from the state files once
-  /// so the picker can filter and sort without touching the disk again.
+  /// Every slot with its date and disk names. See `SaveStateStore.slotEntries()`.
   func saveSlotEntries() -> [SaveSlotEntry] {
-    SaveSlotList.slots.map { slot in
-      let path = saveStatePath(slot: slot)
-      let modified = (try? FileManager.default.attributesOfItem(atPath: path.path))?[.modificationDate] as? Date
-      guard modified != nil else { return SaveSlotEntry(slot: slot, modified: nil, diskNames: []) }
-      let meta = loadSlotMeta(slot)
-      var names: [String] = []
-      for name in [meta?.drive0FileName ?? meta?.drive0Name, meta?.drive1FileName ?? meta?.drive1Name] {
-        if let name, !name.isEmpty, !names.contains(name) { names.append(name) }
-      }
-      return SaveSlotEntry(slot: slot, modified: modified, diskNames: names)
-    }
+    saveStore.slotEntries()
   }
 
   /// Drive 0's file name, which groups the picker's "by game" order.
@@ -2144,24 +1981,6 @@ final class EmulatorViewModel {
 
   /// Slot last saved to or loaded from, so the Touch Bar can open on it.
   var lastUsedSlot: Int?
-
-  func slotLabel(_ slot: Int) -> String {
-    let path = saveStatePath(slot: slot)
-    guard FileManager.default.fileExists(atPath: path.path),
-          let attrs = try? FileManager.default.attributesOfItem(atPath: path.path),
-          let date = attrs[.modificationDate] as? Date else {
-      return "Slot \(slot) — Empty"
-    }
-    let fmt = DateFormatter.stable(pattern: "MM/dd HH:mm")
-    var label = "Slot \(slot) — \(fmt.string(from: date))"
-    if let meta = loadSlotMeta(slot) {
-      let disks = [meta.disk0, meta.disk1].compactMap { $0 }.filter { !$0.isEmpty }
-      if !disks.isEmpty {
-        label += " — \(disks.joined(separator: ", "))"
-      }
-    }
-    return label
-  }
 
   // MARK: - Keyboard
 
