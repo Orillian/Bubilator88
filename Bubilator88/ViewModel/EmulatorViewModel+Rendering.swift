@@ -163,7 +163,7 @@ extension EmulatorViewModel {
 
     // Drain audio immediately after emulation, before the potentially
     // expensive pixel rendering step, to minimize ring buffer underruns.
-    audio.drainSamples()
+    audio.drainSamples(from: pc88)
     finishFrame(s)
   }
 
@@ -182,7 +182,7 @@ extension EmulatorViewModel {
       beginHostFrame(s)
     }
     let ended = pc88.runFrameSlice(s.render.sliceIndex, of: Self.audioSlicesPerFrame)
-    audio.drainSamples()
+    audio.drainSamples(from: pc88)
     guard ended else {
       s.render.sliceIndex += 1
       return

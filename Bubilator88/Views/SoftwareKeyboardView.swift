@@ -52,8 +52,8 @@ struct SoftwareKeyboardView: View {
   /// (including when the glyph is blank).
   private func graphGlyph(for cap: PC88KeyCap) -> [UInt8]? {
     guard graphActive, let code = cap.graphCode else { return nil }
-    let glyph = viewModel.pc88.glyph(for: code)
-    return glyph.contains(where: { $0 != 0 }) ? glyph : nil
+    let glyph = viewModel.fontGlyph(for: code)
+    return glyph.contains(where: { $0 != 0 }) ? Array(glyph) : nil
   }
 
   var body: some View {

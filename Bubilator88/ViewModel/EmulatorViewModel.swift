@@ -735,6 +735,21 @@ final class EmulatorViewModel {
   /// overwrites it, for `forceBuiltInFont`.
   @ObservationIgnored private(set) var builtInFont: [UInt8] = []
 
+  /// The font the machine draws text with (256 glyphs × 8 rows), copied out
+  /// for main-thread readers such as the software keyboard's GRPH legends.
+  ///
+  /// The machine belongs to the emulation thread, so views read this copy
+  /// instead of asking it. `loadROMs()` refreshes it, being the only path
+  /// that loads a font into the machine.
+  var fontGlyphs: [UInt8] = []
+
+  /// The 8 rows of `code` in `fontGlyphs`.
+  func fontGlyph(for code: UInt8) -> ArraySlice<UInt8> {
+    let start = Int(code) * 8
+    guard start + 8 <= fontGlyphs.count else { return ArraySlice(repeating: 0, count: 8) }
+    return fontGlyphs[start..<start + 8]
+  }
+
   /// Debug-only experiment: suppress text layer overlay while keeping
   /// graphics and attribute-graphics rendering intact.
   var debugTextLayerEnabled: Bool = true {
@@ -1012,6 +1027,7 @@ final class EmulatorViewModel {
     let machine = PC88()
     self.pc88 = machine
     self.builtInFont = (0...255).flatMap { machine.glyph(for: UInt8($0)) }
+    self.fontGlyphs = builtInFont
     activeClock8MHz = clock8MHz
     pc88.dipSw1 = _bootModeStorage.dipSw1
     // Drive 0 is always empty at init → ROM boot (bit 3 = 1)
@@ -1027,7 +1043,6 @@ final class EmulatorViewModel {
     pc88.immersiveOutputEnabled = Settings.shared.immersiveAudio
     pc88.pseudoStereoEnabled = pseudoStereo && !immersiveAudio
     pc88.cdMixEnabled = Settings.shared.cdMix
-    audio.pc88 = pc88
     audio.recorder = audioRecorder
     audio.videoRecorder = videoRecorder
     audio.instantReplayRecorder = instantReplayRecorder

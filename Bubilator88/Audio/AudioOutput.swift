@@ -40,13 +40,6 @@ final class AudioOutput {
   private var srcNode: AVAudioSourceNode?
   private var speedUnit: (any SpeedControlUnit)?
 
-  /// The machine whose audio `drainSamples()` pulls.
-  ///
-  /// **Isolation:** `nonisolated(unsafe)` because the render callback and the
-  /// emulation thread read it. Wired once during setup, before `start()` puts
-  /// any thread on the audio path, and not reassigned afterwards.
-  nonisolated(unsafe) weak var pc88: PC88?
-
   /// Multichannel recorder tap. When set and actively recording, each
   /// drainSamples() call forwards a copy of FM/SSG/ADPCM/Rhythm/Mix buffers.
   nonisolated(unsafe) weak var recorder: AudioRecorder?
@@ -563,9 +556,13 @@ final class AudioOutput {
 
   // MARK: - Drain Samples
 
-  /// Transfer the samples generated since the last call into ring buffer(s).
-  nonisolated func drainSamples() {
-    guard let pc88 else { return }
+  /// Transfer the samples `pc88` generated since the last call into ring
+  /// buffer(s).
+  ///
+  /// Call on the emulation thread, which owns the machine: the caller passes
+  /// it in rather than this object keeping a reference that other threads
+  /// could reach.
+  nonisolated func drainSamples(from pc88: PC88) {
     let samples = pc88.takeAudioSamples()
 
     // Tap for recording BEFORE draining. For separated mode, per-channel

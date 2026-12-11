@@ -40,7 +40,7 @@ extension EmulatorViewModel {
     let rhythms = RhythmSamples.load(userDirectory: forceBuiltInRhythm ? nil : appSupport)
     let extRAMCards = Settings.shared.extramCards
 
-    emuQueue.sync {
+    fontGlyphs = emuQueue.sync {
       for (rom, data) in roms + overrides {
         pc88.loadROM(rom, data: data)
       }
@@ -57,6 +57,7 @@ extension EmulatorViewModel {
         pc88.loadRhythmSample(index: rhythm.index, data: rhythm.samples,
                               sampleRate: rhythm.sampleRate)
       }
+      return (0...255).flatMap { pc88.glyph(for: UInt8($0)) }
     }
 
     if roms.contains(where: { $0.0 == .n88Basic }) {
