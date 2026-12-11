@@ -5,8 +5,6 @@ import Foundation
 @MainActor
 struct SaveMetaTests {
 
-  typealias SaveMeta = EmulatorViewModel.SaveMeta
-
   // MARK: - SaveMeta Codable
 
   @Test("SaveMeta round-trips with all fields populated")
