@@ -1,5 +1,6 @@
 import AppKit
 import Bubilator88Core
+import Synchronization
 
 extension EmulatorViewModel {
 
@@ -20,17 +21,13 @@ extension EmulatorViewModel {
   func pasteTextFromPasteboard() {
     guard let text = NSPasteboard.general.string(forType: .string),
           !text.isEmpty else { return }
-    pasteQueueLock.lock()
-    pasteQueue.enqueue(text)
-    pasteQueueLock.unlock()
+    typing.withLock { $0.enqueue(text) }
   }
 
   /// Whether the paste queue has nothing left to type. Takes the lock: the
   /// emulation thread drains the queue every frame.
   func pasteQueueIsEmpty() -> Bool {
-    pasteQueueLock.lock()
-    defer { pasteQueueLock.unlock() }
-    return pasteQueue.isEmpty
+    typing.withLock { $0.isPasteEmpty }
   }
 
   /// Cancel any in-flight paste. Called from keyboard handlers (ESC) and reset.
@@ -41,14 +38,9 @@ extension EmulatorViewModel {
   /// and the matrix belongs to the emulation thread. Posting also keeps a
   /// release behind the press the emulation thread may be applying this frame.
   func cancelPasteQueue() {
-    var events: [TextPasteQueue.KeyEvent] = []
-    pasteQueueLock.lock()
-    pasteQueue.cancel { events.append($0) }
     // Whatever cancels typing cancels Auto Boot and a memory-image load with
     // it: ESC, a reset, a state load.
-    tapeAutoBoot.cancel()
-    memoryImageBoot.cancel()
-    pasteQueueLock.unlock()
+    let events = typing.withLock { $0.cancelAll() }
 
     for event in events {
       if event.down { pressKey(event.key) } else { releaseKey(event.key) }
@@ -63,10 +55,7 @@ extension EmulatorViewModel {
   /// directly rather than posted — they are already at the frame boundary, and
   /// injected keys must not be captured by a script recording.
   nonisolated func tickPasteQueue(_ s: EmulationState) {
-    var events: [TextPasteQueue.KeyEvent] = []
-    pasteQueueLock.lock()
-    pasteQueue.tick { events.append($0) }
-    pasteQueueLock.unlock()
+    let events = typing.withLock { $0.tickPaste() }
 
     for event in events {
       apply(event.down ? .pressKey(event.key, record: false)

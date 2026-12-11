@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import Bubilator88Core
+import Synchronization
 
 // MARK: - Cassette Tape Operations
 
@@ -91,9 +92,7 @@ extension EmulatorViewModel {
     // Resets the machine, and the reset cancels anything in flight, so the
     // sequencer is started only afterwards.
     bootMode = .n88v1s
-    pasteQueueLock.lock()
-    tapeAutoBoot.start()
-    pasteQueueLock.unlock()
+    typing.withLock { $0.startTapeAutoBoot() }
     // The sequencer is ticked by the frame loop, so a machine that is paused,
     // or has not been started yet, has to run for it to get anywhere.
     resume()
@@ -109,38 +108,20 @@ extension EmulatorViewModel {
 
   /// Whether Auto Boot is still running.
   var isTapeAutoBootActive: Bool {
-    pasteQueueLock.lock()
-    defer { pasteQueueLock.unlock() }
-    return tapeAutoBoot.isActive
+    typing.withLock { $0.isTapeAutoBootActive }
   }
 
   /// Stop an Auto Boot in progress. Nothing already typed is taken back.
   func cancelTapeAutoBoot() {
-    pasteQueueLock.lock()
-    tapeAutoBoot.cancel()
-    pasteQueueLock.unlock()
+    typing.withLock { $0.cancelTapeAutoBoot() }
   }
 
   /// Advance Auto Boot by one frame. Called from the frame loop right after
   /// `tickPasteQueue(_:)`, on the emulation thread, so the machine comes from
   /// the step's `s` rather than through `emu.sync`.
   nonisolated func tickTapeAutoBoot(_ s: EmulationState) {
-    pasteQueueLock.lock()
-    guard tapeAutoBoot.isActive else {
-      pasteQueueLock.unlock()
-      return
-    }
-    if let text = tapeAutoBoot.tick(
-      motorRunning: s.pc88.isTapeMotorRunning,
-      tapeProgress: s.pc88.tapeProgress,
-      typingIdle: pasteQueue.isEmpty,
-      screen: { s.pc88.copyTextAsUnicode() }
-    ) {
-      pasteQueue.enqueue(text)
-    }
-    var stopped = false
-    if case .failed = tapeAutoBoot.phase { stopped = true }
-    pasteQueueLock.unlock()
+    let pc88 = s.pc88
+    let stopped = typing.withLock { $0.tickTapeAutoBoot(pc88) }
 
     // It stopped without sending RUN. BASIC may well be stuck mid-load, so say
     // so rather than leave the user watching a screen that never changes.
