@@ -419,3 +419,45 @@ struct LaunchRequestTests {
     #expect(LaunchRequest.wantsHelp(["/App/Bubilator88", "-v2", "--help", "/d/a.d88"]))
   }
 }
+
+/// How an archive's images are numbered at launch. `LaunchDiskSource` is pure
+/// data, so this needs neither files nor a view model.
+@MainActor
+struct LaunchDiskSourceTests {
+
+  private func entry(_ name: String, count: Int) -> LaunchDiskSource.Entry {
+    .init(url: URL(filePath: "/cache/\(name)"), archiveEntryName: name,
+          images: (0..<count).map { _ in D88Disk() })
+  }
+
+  @Test("images are numbered across entries, in entry order")
+  func numbersAcrossEntries() {
+    let source = LaunchDiskSource(entries: [entry("a.d88", count: 3), entry("b.d88", count: 1)],
+                                  originArchiveURL: URL(filePath: "/x.zip"))
+    #expect(source.imageCount == 4)
+    let expected = [("a.d88", 0), ("a.d88", 1), ("a.d88", 2), ("b.d88", 0)]
+    for (n, want) in expected.enumerated() {
+      let located = source.locate(n)
+      #expect(located?.archiveEntryName == want.0)
+      // The position is inside the entry's own file, which is what write-back needs.
+      #expect(located?.localIndex == want.1)
+    }
+  }
+
+  @Test("a number past the last image, or a negative one, is not found")
+  func outOfRange() {
+    let source = LaunchDiskSource(entries: [entry("a.d88", count: 2)], originArchiveURL: nil)
+    #expect(source.locate(2) == nil)
+    #expect(source.locate(-1) == nil)
+  }
+
+  @Test("a plain d88 is one entry, so the number is the position in the file")
+  func plainFile() {
+    let source = LaunchDiskSource(
+      entries: [.init(url: URL(filePath: "/d/x.d88"), archiveEntryName: nil,
+                      images: [D88Disk(), D88Disk()])],
+      originArchiveURL: nil)
+    #expect(source.locate(1)?.localIndex == 1)
+    #expect(source.locate(1)?.archiveEntryName == nil)
+  }
+}

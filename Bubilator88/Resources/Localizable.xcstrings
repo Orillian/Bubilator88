@@ -642,6 +642,30 @@
         }
       }
     },
+    "Cannot extract \"%1$@\": %2$@" : {
+      "comment" : "Error: an archive named in the launch arguments could not be extracted into the disk cache. %1 is the file path, %2 the reason",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%1$@\" を展開できません: %2$@"
+          }
+        }
+      }
+    },
+    "\"%@\" contains no disk images." : {
+      "comment" : "Error: an archive named in the launch arguments holds no D88 disk image. %@ is the file path",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" にディスクイメージが含まれていません。"
+          }
+        }
+      }
+    },
     "\"%@\" is not a valid D88 disk image." : {
       "comment" : "Error: a file named in the launch arguments is readable but is not a D88 image. %@ is the file path",
       "localizations" : {
@@ -3659,14 +3683,14 @@
         }
       }
     },
-    "image-file is a .d88/.m3u/.m3u8 path. A number right after it selects the\nimage/entry (1-based, first file -> drive 1:, second file -> drive 2:).\nOptions and file arguments may be given in any order." : {
+    "image-file is a .d88/.m3u/.m3u8 path, or a zip/lzh/cab/rar/7z archive of .d88\nfiles. A number right after it selects the image/entry (1-based, counted\nacross the archive; first file -> drive 1:, second file -> drive 2:).\nOptions and file arguments may be given in any order." : {
       "comment" : "CLI --help: closing paragraph explaining the image-file argument",
       "extractionState" : "manual",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "イメージファイルは .d88/.m3u/.m3u8 のパス。直後の数値でイメージ/エントリ番号を\n指定できる（1始まり、1個目のファイルが drive 1:、2個目が drive 2:）。\nオプションとファイル引数は順不同で指定できる。"
+            "value" : "イメージファイルは .d88/.m3u/.m3u8 のパス、または .d88 を含む zip/lzh/cab/rar/7z。\n直後の数値でイメージ/エントリ番号を指定できる（1始まり、アーカイブ内は通し番号。\n1個目のファイルが drive 1:、2個目が drive 2:）。\nオプションとファイル引数は順不同で指定できる。"
           }
         }
       }

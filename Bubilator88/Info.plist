@@ -197,6 +197,23 @@
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
+			<string>Disk Image Archive</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>zip</string>
+				<string>lzh</string>
+				<string>lha</string>
+				<string>cab</string>
+				<string>rar</string>
+				<string>7z</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
 			<string>CD Image</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>

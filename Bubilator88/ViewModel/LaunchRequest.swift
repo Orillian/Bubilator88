@@ -355,8 +355,9 @@ struct LaunchRequest: Equatable {
       comment: "CLI --help: description of the -h/-help/--help options")
     let body = String(
       localized:       """
-      image-file is a .d88/.m3u/.m3u8 path. A number right after it selects the
-      image/entry (1-based, first file -> drive 1:, second file -> drive 2:).
+      image-file is a .d88/.m3u/.m3u8 path, or a zip/lzh/cab/rar/7z archive of .d88
+      files. A number right after it selects the image/entry (1-based, counted
+      across the archive; first file -> drive 1:, second file -> drive 2:).
       Options and file arguments may be given in any order.
       """,
       comment: "CLI --help: closing paragraph explaining the image-file argument")

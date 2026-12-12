@@ -89,6 +89,11 @@ nonisolated enum ArchiveExtractor {
     case .none: return nil
     }
 
+    // The extractors' own order is the archive's for ZIP but the directory
+    // listing of a temporary folder for the rest, so it is not stable. Entries
+    // are taken in file-name order (`disk2` before `disk10`): the order that
+    // numbers images across an archive, whichever way it is opened.
+    entries.sort { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }
     var matches: [ArchiveEntry] = []
     for entry in entries {
       let ext = (entry.filename as NSString).pathExtension.lowercased()

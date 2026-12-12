@@ -30,6 +30,10 @@ struct Bubilator88App: App {
             // (a multi-image file puts its second image in drive 1), boot.
             viewModel.requestLaunch(request: LaunchRequest(
               disks: [.init(path: url.path(percentEncoded: false))]))
+          } else if url.isFileURL,
+                    ["zip", "lzh", "lha", "cab", "rar", "7z"]
+                      .contains(url.pathExtension.lowercased()) {
+            viewModel.openArchive(url: url)
           }
         }
         .windowResizeBehavior(.disabled)
