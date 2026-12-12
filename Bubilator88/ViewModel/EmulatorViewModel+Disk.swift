@@ -557,7 +557,8 @@ extension EmulatorViewModel {
       s.pc88.mountDisk(drive: drive, disk: disk)
     }
     clearRewindBuffer()
-    var updated = info
+    // A flattened list also moves `sourceURL` to the entry holding the image.
+    var updated = info.imageSources != nil ? info.withImageIndex(index) : info
     updated.currentImageIndex = index
     let displayName = info.imageNames[index]
     applyDriveState(

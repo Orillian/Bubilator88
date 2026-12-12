@@ -1517,8 +1517,8 @@ final class EmulatorViewModel {
         drive1Name: self.drive1Name == "Empty" ? nil : self.drive1Name,
         drive0FileName: self.drive0FileName,
         drive1FileName: self.drive1FileName,
-        drive0SourceURL: self.drive0Info?.sourceURL?.absoluteString,
-        drive1SourceURL: self.drive1Info?.sourceURL?.absoluteString,
+        drive0SourceURL: self.drive0Info?.savedSourceURL?.absoluteString,
+        drive1SourceURL: self.drive1Info?.savedSourceURL?.absoluteString,
         drive0ImageIndex: self.drive0Info?.currentImageIndex,
         drive1ImageIndex: self.drive1Info?.currentImageIndex,
         drive0ArchiveEntry: self.drive0Info?.archiveEntryName,
@@ -2201,6 +2201,13 @@ nonisolated struct MountedDiskInfo: Identifiable, Equatable {
       return sources[currentImageIndex]
     }
     return ImageSource(url: sourceURL, localIndex: currentImageIndex)
+  }
+
+  /// The URL a save state records so restore can rebuild this mount. A
+  /// flattened list is rebuilt from the archive (restore finds no entry name
+  /// and flattens again); anything else from its own file.
+  var savedSourceURL: URL? {
+    imageSources != nil ? originArchiveURL : sourceURL
   }
 
   /// The same list with another image current, as a new mount session.

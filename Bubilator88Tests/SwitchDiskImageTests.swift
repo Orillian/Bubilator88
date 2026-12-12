@@ -128,7 +128,9 @@ struct FlattenedArchiveWriteBackTests {
     for i in 0..<banks {
       var disk = D88Disk()
       disk.name = "\(namePrefix)\(i)"
-      out.append(contentsOf: disk.serialize() ?? [])
+      let bytes = disk.serialize() ?? []
+      #expect(!bytes.isEmpty)
+      out.append(contentsOf: bytes)
     }
     return out
   }
@@ -161,6 +163,9 @@ struct FlattenedArchiveWriteBackTests {
     let third = info.withImageIndex(2)
     #expect(third.writeBackTarget.url?.lastPathComponent == "disk2.d88")
     #expect(third.writeBackTarget.localIndex == 1)
+
+    // A save state of a flattened mount points at the archive, so restore can flatten again.
+    #expect(info.savedSourceURL?.lastPathComponent == "x.zip")
 
     // Switching with the menu keeps `sourceURL` but must still resolve per image.
     var switched = info
