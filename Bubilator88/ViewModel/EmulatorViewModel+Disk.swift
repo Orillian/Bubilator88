@@ -571,9 +571,12 @@ extension EmulatorViewModel {
     // operation goes through the queue.
     // For a flattened list the flat index means nothing to the file the script
     // mounted, so record the per-file position as a fresh swap instead.
-    if info.imageSources != nil, let path = updated.writeBackTarget.url?.path {
-      let local = updated.writeBackTarget.localIndex
-      emu.sync { $0.script.recorder?.diskSwap(drive: drive, path: path, image: local) }
+    if info.imageSources != nil {
+      // No URL (cache unavailable) means the mount was not recorded either.
+      if let path = updated.writeBackTarget.url?.path {
+        let local = updated.writeBackTarget.localIndex
+        emu.sync { $0.script.recorder?.diskSwap(drive: drive, path: path, image: local) }
+      }
     } else {
       emu.sync { $0.script.recorder?.diskSelect(drive: drive, image: index) }
     }
