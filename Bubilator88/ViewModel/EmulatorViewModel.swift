@@ -2211,20 +2211,24 @@ nonisolated struct MountedDiskInfo: Identifiable, Equatable {
   }
 
   /// The same list with another image current, as a new mount session.
-  func withImageIndex(_ index: Int) -> MountedDiskInfo {
+  /// `keepingID` carries the session ID over, for an image switch within the
+  /// same mount; Mount 0&1 passes false to give drive 1 its own session.
+  func withImageIndex(_ index: Int, keepingID: Bool = false) -> MountedDiskInfo {
     let clamped = min(max(0, index), max(0, allImages.count - 1))
     return MountedDiskInfo(
+      id: keepingID ? id : UUID(),
       sourceURL: imageSources?[clamped].url ?? sourceURL,
       archiveEntryName: archiveEntryName, originArchiveURL: originArchiveURL,
       allImages: allImages, imageNames: imageNames, currentImageIndex: clamped,
       fileName: fileName, imageGroups: imageGroups, imageSources: imageSources)
   }
 
-  init(sourceURL: URL?, archiveEntryName: String?, originArchiveURL: URL?,
+  init(id: UUID = UUID(),
+       sourceURL: URL?, archiveEntryName: String?, originArchiveURL: URL?,
        allImages: [D88Disk], imageNames: [String], currentImageIndex: Int,
        fileName: String, imageGroups: [DiskImageGroup],
        imageSources: [ImageSource]? = nil) {
-    self.id = UUID()
+    self.id = id
     self.sourceURL = sourceURL
     self.archiveEntryName = archiveEntryName
     self.originArchiveURL = originArchiveURL

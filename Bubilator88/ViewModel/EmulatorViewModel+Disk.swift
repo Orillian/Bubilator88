@@ -558,7 +558,7 @@ extension EmulatorViewModel {
     }
     clearRewindBuffer()
     // A flattened list also moves `sourceURL` to the entry holding the image.
-    var updated = info.imageSources != nil ? info.withImageIndex(index) : info
+    var updated = info.imageSources != nil ? info.withImageIndex(index, keepingID: true) : info
     updated.currentImageIndex = index
     let displayName = info.imageNames[index]
     applyDriveState(
@@ -569,7 +569,14 @@ extension EmulatorViewModel {
     // `ScriptRecorder` is otherwise only touched on the emulation thread
     // (key events ride the input queue), so main-thread recording of a disk
     // operation goes through the queue.
-    emu.sync { $0.script.recorder?.diskSelect(drive: drive, image: index) }
+    // For a flattened list the flat index means nothing to the file the script
+    // mounted, so record the per-file position as a fresh swap instead.
+    if info.imageSources != nil, let path = updated.writeBackTarget.url?.path {
+      let local = updated.writeBackTarget.localIndex
+      emu.sync { $0.script.recorder?.diskSwap(drive: drive, path: path, image: local) }
+    } else {
+      emu.sync { $0.script.recorder?.diskSelect(drive: drive, image: index) }
+    }
   }
 
   /// Toggle the write-protect flag on the disk mounted in the specified drive.
