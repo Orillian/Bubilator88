@@ -136,6 +136,15 @@ struct ArchiveExtractorTests {
     #expect(results[1].filename == "disk2.d88")
   }
 
+  @Test("extractDiskImages returns entries in natural file-name order, not archive order")
+  func extractDiskImagesNaturalOrder() {
+    let zip = buildZIP(entries: [("disk10.d88", [0x0A], 0),
+                                 ("disk2.d88", [0x02], 0),
+                                 ("disk1.d88", [0x01], 0)])
+    let names = ArchiveExtractor.extractDiskImages(zip)?.map(\.filename)
+    #expect(names == ["disk1.d88", "disk2.d88", "disk10.d88"])
+  }
+
   @Test("skips directory entries in ZIP")
   func extractZIPSkipsDirectoryEntries() {
     let zip = buildZIP(entries: [("subdir/", [], 0), ("file.d88", [0xFF], 0)])

@@ -480,9 +480,15 @@ extension EmulatorViewModel {
   /// Unlike `mountDisk(url:drive:)` it never presents a picker sheet, because the
   /// caller (`performLaunch`) has already validated `disks` and `imageIndex` in
   /// its validation phase. See docs/develop/URL_SCHEME.md, "設計判断".
-  func mountDiskExplicit(disks: [D88Disk], imageIndex: Int, url: URL, drive: Int) {
-    mountDiskImage(disks[imageIndex], allImages: disks, imageIndex: imageIndex, url: url, drive: drive)
-    Settings.shared.addRecentFile(url: url, kind: .disk)
+  ///
+  /// For a disk extracted from an archive, `url` is the entry's cached copy and
+  /// `originArchiveURL` the archive; the recent-files list records the archive.
+  func mountDiskExplicit(disks: [D88Disk], imageIndex: Int, url: URL, drive: Int,
+                         archiveEntryName: String? = nil, originArchiveURL: URL? = nil) {
+    mountDiskImage(disks[imageIndex], allImages: disks, imageIndex: imageIndex, url: url,
+                   drive: drive, archiveEntryName: archiveEntryName,
+                   originArchiveURL: originArchiveURL)
+    Settings.shared.addRecentFile(url: originArchiveURL ?? url, kind: .disk)
   }
 
   private func mountDiskImage(_ disk: D88Disk, allImages: [D88Disk], imageIndex: Int,

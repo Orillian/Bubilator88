@@ -3,6 +3,7 @@ import Bubilator88Core
 import Logging
 
 nonisolated private let widgetLog = Logger(label: "App.Widget")
+nonisolated private let launchLog = Logger(label: "App.Launch")
 
 // MARK: - Launch arguments (URL scheme / CLI, QUASI88-compatible)
 //
@@ -57,6 +58,21 @@ extension EmulatorViewModel {
     } else {
       pendingLaunchRequest = request
     }
+  }
+
+  /// Entry point from `.onOpenURL` for an archive opened from Finder. A disk
+  /// archive launches like `bubilator88://boot?arg=<file>`; one holding only a
+  /// cassette tape (`.cmt` / `.t88`) is mounted as a tape, as the Tape menu
+  /// does. Anything else raises the launch alert, which says it holds no disk
+  /// image.
+  func openArchive(url: URL) {
+    if let data = try? Data(contentsOf: url),
+       ArchiveExtractor.extractDiskImages(data)?.isEmpty ?? true,
+       ArchiveExtractor.extractTapeImages(data)?.isEmpty == false {
+      mountTape(url: url)
+      return
+    }
+    requestLaunch(request: LaunchRequest(disks: [.init(path: url.path(percentEncoded: false))]))
   }
 
   // MARK: - Save states from the widget
@@ -199,8 +215,10 @@ extension EmulatorViewModel {
 
     for drive in 0..<LaunchRequest.driveCount {
       if let mount = resolved.first(where: { $0.drive == drive }) {
-        mountDiskExplicit(disks: mount.images, imageIndex: mount.imageIndex,
-                          url: mount.url, drive: drive)
+        mountDiskExplicit(disks: mount.located.images, imageIndex: mount.located.localIndex,
+                          url: mount.located.url, drive: drive,
+                          archiveEntryName: mount.located.archiveEntryName,
+                          originArchiveURL: mount.originArchiveURL)
       } else {
         ejectDisk(drive: drive)
       }
@@ -291,32 +309,30 @@ extension EmulatorViewModel {
       return resolvePlaylistMounts(req)
     }
 
-    var parsed: [String: [D88Disk]] = [:]
+    var parsed: [String: LaunchDiskSource] = [:]
     for spec in req.disks where parsed[spec.path] == nil {
       switch validateLaunchDisk(URL(filePath: spec.path)) {
       case .failure(let message): return .failure(message)
-      case .success(let disks): parsed[spec.path] = disks
+      case .success(let source): parsed[spec.path] = source
       }
     }
 
-    let mounts = LaunchRequest.resolveMounts(req.disks) { parsed[req.disks[$0].path]?.count ?? 0 }
+    let mounts = LaunchRequest.resolveMounts(req.disks) { parsed[req.disks[$0].path]?.imageCount ?? 0 }
 
     // Check every explicitly given image index for existence before applying
     // anything. No rounding into range (xm8 semantics); the clamp inside
     // `mountDiskImage` is only a defensive fallback.
     var resolved: [ResolvedLaunchMount] = []
     for mount in mounts {
-      let images = parsed[mount.path] ?? []
-      guard mount.imageIndex < images.count else {
+      guard let source = parsed[mount.path],
+            let located = source.locate(mount.imageIndex) else {
         return .failure(String(format: String(
             localized:             "\"%1$@\" has no image %2$ld (it contains %3$ld image(s)).",
             comment: "Error: the image number given in the launch arguments is past the end of the D88 file. %1 file path, %2 requested 1-based image number, %3 number of images in the file"),
-          mount.path, mount.imageIndex + 1, images.count))
+          mount.path, mount.imageIndex + 1, parsed[mount.path]?.imageCount ?? 0))
       }
-      resolved.append(ResolvedLaunchMount(drive: mount.drive,
-                                          url: URL(filePath: mount.path),
-                                          images: images,
-                                          imageIndex: mount.imageIndex))
+      resolved.append(ResolvedLaunchMount(drive: mount.drive, located: located,
+                                          originArchiveURL: source.originArchiveURL))
     }
     return .success(resolved)
   }
@@ -330,7 +346,8 @@ extension EmulatorViewModel {
   /// - `p.m3u 2 4` → entry 2 in drive 0, entry 4 in drive 1
   ///
   /// Each entry is mounted as an **independent source file**, using its first
-  /// image — the same rule as the GUI's `mountM3U`. The images are deliberately
+  /// image — the same rule as the GUI's `mountM3U`. An entry that is an archive
+  /// counts as one entry too: only the first image of its first D88 is used. The images are deliberately
   /// not flattened into one shared list, so that disk write-back targets the
   /// entry's own file.
   private func resolvePlaylistMounts(_ req: LaunchRequest)
@@ -362,23 +379,35 @@ extension EmulatorViewModel {
       let entryURL = entries[mount.imageIndex]
       switch validateLaunchDisk(entryURL) {
       case .failure(let message): return .failure(message)
-      case .success(let images):
-        resolved.append(ResolvedLaunchMount(drive: mount.drive, url: entryURL,
-                                            images: images, imageIndex: 0))
+      case .success(let source):
+        guard let located = source.locate(0) else {
+          return .failure(String(format: String(
+              localized:               "\"%@\" is not a valid D88 disk image.",
+              comment: "Error: a file named in the launch arguments is readable but is not a D88 image. %@ is the file path"),
+            entryURL.path))
+        }
+        resolved.append(ResolvedLaunchMount(drive: mount.drive, located: located,
+                                            originArchiveURL: source.originArchiveURL))
       }
     }
     return .success(resolved)
   }
 
-  /// Validates one disk: that it can be read and parsed as D88. Validation only
-  /// — the machine is not touched. Range-checking the image index happens in the
-  /// caller, after automatic assignment is resolved by `resolveMounts`.
+  /// Validates one launch file: that it can be read and holds at least one D88
+  /// image. An archive (ZIP/LZH/CAB/RAR/7z) is extracted into the disk cache,
+  /// the same one the GUI mounts use, so write-back lands in the cache and the
+  /// archive itself is never modified. Validation only — the machine is not
+  /// touched. Range-checking the image index happens in the caller, after
+  /// automatic assignment is resolved by `resolveMounts`.
   private func validateLaunchDisk(_ url: URL) -> LaunchDiskValidationResult {
     guard let data = try? Data(contentsOf: url) else {
       return .failure(String(format: String(
           localized:           "Cannot read \"%@\". The file does not exist or is not accessible.",
           comment: "Error: a file named in the launch arguments could not be read. %@ is the file path"),
         url.path))
+    }
+    if let extracted = ArchiveExtractor.extractDiskImages(data) {
+      return validateLaunchArchive(url, data: data, entries: extracted)
     }
     let disks = D88Disk.parseAll(data: Array(data))
     guard !disks.isEmpty else {
@@ -387,7 +416,87 @@ extension EmulatorViewModel {
           comment: "Error: a file named in the launch arguments is readable but is not a D88 image. %@ is the file path"),
         url.path))
     }
-    return .success(disks)
+    return .success(LaunchDiskSource(
+      entries: [.init(url: url, archiveEntryName: nil, images: disks)],
+      originArchiveURL: nil))
+  }
+
+  /// The archive half of `validateLaunchDisk`. The images of all entries form
+  /// one numbered list, in the order `ArchiveExtractor` returns the entries
+  /// (file-name order). Each entry stays its own source so that write-back addresses a
+  /// bank that exists in the entry's file.
+  private func validateLaunchArchive(_ url: URL, data: Data,
+                                     entries extracted: [ArchiveEntry]) -> LaunchDiskValidationResult {
+    let cache = DiskCacheManager.shared
+    let sorted = extracted
+    let cacheDir: URL
+    do {
+      cacheDir = try cache.ensureCached(archiveURL: url, archiveData: data, entries: sorted)
+    } catch {
+      return .failure(String(format: String(
+          localized:           "Cannot extract \"%1$@\": %2$@",
+          comment: "Error: an archive named in the launch arguments could not be extracted into the disk cache. %1 is the file path, %2 the reason"),
+        url.path, error.localizedDescription))
+    }
+    var sourceEntries: [LaunchDiskSource.Entry] = []
+    for entry in sorted {
+      let images = D88Disk.parseAll(data: Array(cache.resolvedData(for: entry, in: cacheDir)))
+      guard !images.isEmpty,
+            let entryURL = cache.cachedEntryURL(in: cacheDir, entryName: entry.filename)
+      else {
+        // Skipping shifts the numbering of every later image, so leave a trace.
+        launchLog.warning("Skipped \(entry.filename) in \(url.lastPathComponent): no D88 image")
+        continue
+      }
+      sourceEntries.append(.init(url: entryURL, archiveEntryName: entry.filename, images: images))
+    }
+    guard !sourceEntries.isEmpty else {
+      return .failure(String(format: String(
+          localized:           "\"%@\" contains no disk images.",
+          comment: "Error: an archive named in the launch arguments holds no D88 disk image. %@ is the file path"),
+        url.path))
+    }
+    return .success(LaunchDiskSource(entries: sourceEntries, originArchiveURL: url))
+  }
+}
+
+/// The disk images behind one launch file, numbered as one list. A plain D88 is
+/// a single entry; an archive has one entry per D88 inside, in file-name order.
+struct LaunchDiskSource {
+  struct Entry {
+    /// The file write-back targets: the D88 itself, or the entry's cached copy.
+    let url: URL
+    let archiveEntryName: String?
+    let images: [D88Disk]
+  }
+
+  /// An image number resolved to the entry that holds it.
+  struct Located {
+    let url: URL
+    let archiveEntryName: String?
+    let images: [D88Disk]
+    /// Position inside `images` (the entry's own file), not in the whole list.
+    let localIndex: Int
+  }
+
+  let entries: [Entry]
+  let originArchiveURL: URL?
+
+  var imageCount: Int { entries.reduce(0) { $0 + $1.images.count } }
+
+  /// Maps a 0-based number in the whole list to its entry and the position
+  /// inside that entry's file.
+  func locate(_ index: Int) -> Located? {
+    guard index >= 0 else { return nil }
+    var rest = index
+    for entry in entries {
+      if rest < entry.images.count {
+        return Located(url: entry.url, archiveEntryName: entry.archiveEntryName,
+                       images: entry.images, localIndex: rest)
+      }
+      rest -= entry.images.count
+    }
+    return nil
   }
 }
 
@@ -395,7 +504,7 @@ extension EmulatorViewModel {
 /// user-facing message directly, and nothing here needs `Error` conformance, so
 /// this is a dedicated enum rather than `Result<_, Error>`.
 private enum LaunchDiskValidationResult {
-  case success([D88Disk])
+  case success(LaunchDiskSource)
   case failure(String)
 }
 
@@ -408,11 +517,11 @@ private enum LaunchMountResolution {
 }
 
 /// A validated mount instruction for one drive. For a direct d88 specification
-/// `url` is that d88; for a playlist it points at **the entry's file**, not the
-/// playlist itself, so that write-back targets the real file.
+/// the URL is that d88; for a playlist it is **the entry's file**, not the
+/// playlist itself; for an archive it is the entry's cached copy. In every case
+/// write-back targets a real file that holds the image.
 private struct ResolvedLaunchMount {
   let drive: Int
-  let url: URL
-  let images: [D88Disk]
-  let imageIndex: Int
+  let located: LaunchDiskSource.Located
+  let originArchiveURL: URL?
 }
