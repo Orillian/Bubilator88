@@ -208,41 +208,67 @@ extension EmulatorViewModel {
   /// parsed as a disk, so nothing was mounted.
   private func mountArchiveBoth(url: URL, entries: [ArchiveEntry],
                                 cacheDir: URL?, cache: DiskCacheManager) -> Bool {
-    var allDisks: [(disk: D88Disk, name: String, entryName: String)] = []
-    var groups: [DiskImageGroup] = []
-    for entry in entries {
-      let disks = D88Disk.parseAll(data: Array(cache.resolvedData(for: entry, in: cacheDir)))
-      let baseName = (entry.filename as NSString).deletingPathExtension
-      groups.append(DiskImageGroup(d88FileName: baseName,
-                                   startIndex: allDisks.count, count: disks.count))
-      for disk in disks {
-        allDisks.append((disk, disk.name.isEmpty ? baseName : disk.name, entry.filename))
-      }
-    }
-    let allImages = allDisks.map(\.disk)
-    let allNames = allDisks.map(\.name)
     let fileName = url.deletingPathExtension().lastPathComponent
-
-    func mountSlot(_ slot: (disk: D88Disk, name: String, entryName: String),
-                   drive: Int, imageIndex: Int) {
-      let entryURL = cacheDir.flatMap {
-        cache.cachedEntryURL(in: $0, entryName: slot.entryName)
-      }
-      mountDiskImageDirect(DirectMountRequest(
-        disk: slot.disk, name: slot.name, drive: drive,
-        allImages: allImages, imageNames: allNames, imageIndex: imageIndex,
-        sourceURL: entryURL, archiveEntryName: slot.entryName,
-        originArchiveURL: url, fileName: fileName, imageGroups: groups
-      ))
-    }
-    guard let first = allDisks.first else { return false }
-    mountSlot(first, drive: 0, imageIndex: 0)
-    if allDisks.count >= 2 {
-      mountSlot(allDisks[1], drive: 1, imageIndex: 1)
+    guard let first = makeFlattenedArchiveInfo(
+      archiveURL: url, entries: entries, cacheDir: cacheDir, cache: cache,
+      fileName: fileName, imageIndex: 0
+    ) else { return false }
+    mountFlattened(first, drive: 0)
+    if first.allImages.count >= 2 {
+      mountFlattened(first.withImageIndex(1), drive: 1)
     } else {
       ejectDisk(drive: 1)
     }
     return true
+  }
+
+  /// Mounts the image `info.currentImageIndex` of a flattened archive list.
+  private func mountFlattened(_ info: MountedDiskInfo, drive: Int) {
+    let index = info.currentImageIndex
+    let disk = info.allImages[index]
+    diskWriteBackScheduler.flushNow(drive: drive)
+    emu.sync { s in
+      s.pc88.mountDisk(drive: drive, disk: disk)
+    }
+    clearRewindBuffer()
+    applyDriveState(
+      DriveState(name: info.imageNames[index], fileName: info.fileName, info: info,
+                 writeProtected: disk.writeProtected),
+      drive: drive
+    )
+    recordDiskMountIfNeeded(drive: drive)
+  }
+
+  /// Flattens the D88 images of every archive entry into one list, remembering
+  /// for each image which cached file holds it and at which position. Used by
+  /// Mount 0&1 and by its save-state restore, so both write back to the same
+  /// place. nil when no entry parsed as a disk.
+  func makeFlattenedArchiveInfo(archiveURL: URL, entries: [ArchiveEntry],
+                                cacheDir: URL?, cache: DiskCacheManager,
+                                fileName: String, imageIndex: Int) -> MountedDiskInfo? {
+    var images: [D88Disk] = []
+    var names: [String] = []
+    var sources: [MountedDiskInfo.ImageSource] = []
+    var groups: [DiskImageGroup] = []
+    for entry in entries {
+      let disks = D88Disk.parseAll(data: Array(cache.resolvedData(for: entry, in: cacheDir)))
+      let baseName = (entry.filename as NSString).deletingPathExtension
+      let entryURL = cacheDir.flatMap { cache.cachedEntryURL(in: $0, entryName: entry.filename) }
+      groups.append(DiskImageGroup(d88FileName: baseName,
+                                   startIndex: images.count, count: disks.count))
+      for (local, disk) in disks.enumerated() {
+        images.append(disk)
+        names.append(disk.name.isEmpty ? baseName : disk.name)
+        sources.append(.init(url: entryURL, localIndex: local))
+      }
+    }
+    guard !images.isEmpty else { return nil }
+    let index = min(max(0, imageIndex), images.count - 1)
+    return MountedDiskInfo(sourceURL: sources[index].url, archiveEntryName: nil,
+                           originArchiveURL: archiveURL,
+                           allImages: images, imageNames: names,
+                           currentImageIndex: index, fileName: fileName,
+                           imageGroups: groups, imageSources: sources)
   }
 
   // MARK: - Direct .d88 mount path
@@ -799,8 +825,9 @@ extension EmulatorViewModel {
     guard let bankBytes = snapshot else { return }
 
     let info = (drive == 0 ? drive0Info : drive1Info)
-    let sourceURL = info?.sourceURL
-    let imageIndex = info?.currentImageIndex ?? 0
+    let target = info?.writeBackTarget
+    let sourceURL = target?.url
+    let imageIndex = target?.localIndex ?? 0
 
     // Choose the write-back destination.
     // Since Phase 2, sourceURL points at the cached .d88 even for archive-backed

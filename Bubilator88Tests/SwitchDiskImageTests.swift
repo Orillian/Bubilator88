@@ -117,3 +117,65 @@ struct SwitchDiskImageTests {
     #expect(observedIndices == [2])
   }
 }
+
+/// Mount 0&1 on an archive flattens the images of every entry into one list.
+/// Write-back must still land in the entry's own cached file, at the image's
+/// position inside that file — not at the index into the flat list.
+@MainActor
+struct FlattenedArchiveWriteBackTests {
+  private func d88Bytes(banks: Int, namePrefix: String) -> [UInt8] {
+    var out: [UInt8] = []
+    for i in 0..<banks {
+      var disk = D88Disk()
+      disk.name = "\(namePrefix)\(i)"
+      out.append(contentsOf: disk.serialize() ?? [])
+    }
+    return out
+  }
+
+  @Test("フラット化した一覧の書き戻し先は、エントリのファイルとその中の位置")
+  func targetsAreLocalToEachEntry() throws {
+    let dir = URL(filePath: NSTemporaryDirectory(), directoryHint: .isDirectory)
+      .appending(component: "FlattenedArchiveWriteBackTests-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    let a = ArchiveEntry(filename: "disk1.d88", data: Data(d88Bytes(banks: 1, namePrefix: "A")))
+    let b = ArchiveEntry(filename: "disk2.d88", data: Data(d88Bytes(banks: 2, namePrefix: "B")))
+    for e in [a, b] { try e.data.write(to: dir.appending(component: e.filename)) }
+
+    let vm = EmulatorViewModel()
+    let info = try #require(vm.makeFlattenedArchiveInfo(
+      archiveURL: URL(filePath: "/tmp/x.zip"), entries: [a, b], cacheDir: dir,
+      cache: DiskCacheManager.shared, fileName: "x", imageIndex: 0))
+    #expect(info.allImages.count == 3)
+    #expect(info.writeBackTarget.url?.lastPathComponent == "disk1.d88")
+    #expect(info.writeBackTarget.localIndex == 0)
+
+    // Drive 1 of Mount 0&1: flat index 1 is bank 0 of disk2.d88, not bank 1 of disk1.d88.
+    let second = info.withImageIndex(1)
+    #expect(second.writeBackTarget.url?.lastPathComponent == "disk2.d88")
+    #expect(second.writeBackTarget.localIndex == 0)
+    #expect(second.sourceURL == second.writeBackTarget.url)
+
+    let third = info.withImageIndex(2)
+    #expect(third.writeBackTarget.url?.lastPathComponent == "disk2.d88")
+    #expect(third.writeBackTarget.localIndex == 1)
+
+    // Switching with the menu keeps `sourceURL` but must still resolve per image.
+    var switched = info
+    switched.currentImageIndex = 2
+    #expect(switched.writeBackTarget.url?.lastPathComponent == "disk2.d88")
+    #expect(switched.writeBackTarget.localIndex == 1)
+  }
+
+  @Test("単一ファイルの MountedDiskInfo は従来どおり sourceURL と通し番号")
+  func plainInfoKeepsOldBehaviour() {
+    let url = URL(filePath: "/tmp/a.d88")
+    let info = MountedDiskInfo(sourceURL: url, archiveEntryName: nil, originArchiveURL: nil,
+                               allImages: [D88Disk(), D88Disk()], imageNames: ["a", "b"],
+                               currentImageIndex: 1, fileName: "a", imageGroups: [])
+    #expect(info.writeBackTarget.url == url)
+    #expect(info.writeBackTarget.localIndex == 1)
+  }
+}
