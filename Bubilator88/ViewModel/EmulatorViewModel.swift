@@ -1517,8 +1517,8 @@ final class EmulatorViewModel {
         drive1Name: self.drive1Name == "Empty" ? nil : self.drive1Name,
         drive0FileName: self.drive0FileName,
         drive1FileName: self.drive1FileName,
-        drive0SourceURL: self.drive0Info?.sourceURL?.absoluteString,
-        drive1SourceURL: self.drive1Info?.sourceURL?.absoluteString,
+        drive0SourceURL: self.drive0Info?.savedSourceURL?.absoluteString,
+        drive1SourceURL: self.drive1Info?.savedSourceURL?.absoluteString,
         drive0ImageIndex: self.drive0Info?.currentImageIndex,
         drive1ImageIndex: self.drive1Info?.currentImageIndex,
         drive0ArchiveEntry: self.drive0Info?.archiveEntryName,
@@ -1766,26 +1766,11 @@ final class EmulatorViewModel {
           }
         } else {
           // Mount 0&1 mode: flatten all entries
-          var allDisks: [(disk: D88Disk, name: String)] = []
-          var groups: [DiskImageGroup] = []
-          for entry in archiveEntries {
-            let disks = D88Disk.parseAll(data: Array(cache.resolvedData(for: entry, in: cacheDir)))
-            let baseName = (entry.filename as NSString).deletingPathExtension
-            groups.append(DiskImageGroup(d88FileName: baseName,
-                                         startIndex: allDisks.count, count: disks.count))
-            for d in disks {
-              allDisks.append((d, d.name.isEmpty ? baseName : d.name))
-            }
-          }
-          if !allDisks.isEmpty {
-            let index = min(savedImageIndex ?? 0, allDisks.count - 1)
-            return MountedDiskInfo(sourceURL: url,
-                                   archiveEntryName: nil,
-                                   originArchiveURL: url,
-                                   allImages: allDisks.map(\.disk),
-                                   imageNames: allDisks.map(\.name),
-                                   currentImageIndex: index, fileName: fileName,
-                                   imageGroups: groups)
+          if let info = makeFlattenedArchiveInfo(
+            archiveURL: url, entries: archiveEntries, cacheDir: cacheDir,
+            cache: cache, fileName: fileName, imageIndex: savedImageIndex ?? 0
+          ) {
+            return info
           }
         }
       } else {
@@ -2195,11 +2180,55 @@ nonisolated struct MountedDiskInfo: Identifiable, Equatable {
   var currentImageIndex: Int
   let fileName: String
   let imageGroups: [DiskImageGroup]
+  /// Per-image write-back destination, parallel to `allImages`. Set only when
+  /// `allImages` is flattened across several archive entries (Mount 0&1), where
+  /// one index into the flat list means nothing to any single cached file. nil
+  /// means every image lives in `sourceURL` at its own index.
+  let imageSources: [ImageSource]?
 
-  init(sourceURL: URL?, archiveEntryName: String?, originArchiveURL: URL?,
+  /// Where one image of a flattened list is written back to.
+  struct ImageSource: Equatable {
+    /// The entry's cached `.d88`, or nil when the cache is unavailable.
+    let url: URL?
+    /// Position of the image inside that file, as `DiskWriteBackIO.writeBank`
+    /// counts banks.
+    let localIndex: Int
+  }
+
+  /// The file and bank that write-back targets for the current image.
+  var writeBackTarget: ImageSource {
+    if let sources = imageSources, sources.indices.contains(currentImageIndex) {
+      return sources[currentImageIndex]
+    }
+    return ImageSource(url: sourceURL, localIndex: currentImageIndex)
+  }
+
+  /// The URL a save state records so restore can rebuild this mount. A
+  /// flattened list is rebuilt from the archive (restore finds no entry name
+  /// and flattens again); anything else from its own file.
+  var savedSourceURL: URL? {
+    imageSources != nil ? originArchiveURL : sourceURL
+  }
+
+  /// The same list with another image current, as a new mount session.
+  /// `keepingID` carries the session ID over, for an image switch within the
+  /// same mount; Mount 0&1 passes false to give drive 1 its own session.
+  func withImageIndex(_ index: Int, keepingID: Bool = false) -> MountedDiskInfo {
+    let clamped = min(max(0, index), max(0, allImages.count - 1))
+    return MountedDiskInfo(
+      id: keepingID ? id : UUID(),
+      sourceURL: imageSources?[clamped].url ?? sourceURL,
+      archiveEntryName: archiveEntryName, originArchiveURL: originArchiveURL,
+      allImages: allImages, imageNames: imageNames, currentImageIndex: clamped,
+      fileName: fileName, imageGroups: imageGroups, imageSources: imageSources)
+  }
+
+  init(id: UUID = UUID(),
+       sourceURL: URL?, archiveEntryName: String?, originArchiveURL: URL?,
        allImages: [D88Disk], imageNames: [String], currentImageIndex: Int,
-       fileName: String, imageGroups: [DiskImageGroup]) {
-    self.id = UUID()
+       fileName: String, imageGroups: [DiskImageGroup],
+       imageSources: [ImageSource]? = nil) {
+    self.id = id
     self.sourceURL = sourceURL
     self.archiveEntryName = archiveEntryName
     self.originArchiveURL = originArchiveURL
@@ -2208,6 +2237,7 @@ nonisolated struct MountedDiskInfo: Identifiable, Equatable {
     self.currentImageIndex = currentImageIndex
     self.fileName = fileName
     self.imageGroups = imageGroups
+    self.imageSources = imageSources
   }
 
   /// `D88Disk` is not Equatable, so this compares only the mount session ID and

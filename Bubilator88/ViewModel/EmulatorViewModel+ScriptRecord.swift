@@ -43,8 +43,8 @@ extension EmulatorViewModel {
     setup.append(.monitor(Settings.shared.monitorType))
     setup.append(.memoryWait(Settings.shared.memoryWaitDip))
     for drive in 0..<2 {
-      if let info = (drive == 0 ? drive0Info : drive1Info), let path = info.sourceURL?.path {
-        setup.append(.diskMount(drive: drive, path: path, image: info.currentImageIndex))
+      if let info = (drive == 0 ? drive0Info : drive1Info), let path = info.writeBackTarget.url?.path {
+        setup.append(.diskMount(drive: drive, path: path, image: info.writeBackTarget.localIndex))
       }
     }
 
@@ -127,8 +127,8 @@ extension EmulatorViewModel {
   func recordDiskMountIfNeeded(drive: Int) {
     guard isRecordingScript else { return }
     let info = drive == 0 ? drive0Info : drive1Info
-    guard let path = info?.sourceURL?.path else { return }  // data-backed mounts have no URL to record
-    let image = info?.currentImageIndex ?? 0
+    guard let path = info?.writeBackTarget.url?.path else { return }  // data-backed mounts have no URL to record
+    let image = info?.writeBackTarget.localIndex ?? 0
     // Main thread: take the queue, since the recorder belongs to the emulation
     // thread (see `ScriptSession.recorder`).
     emu.sync { $0.script.recorder?.diskSwap(drive: drive, path: path, image: image) }
