@@ -33,7 +33,7 @@ macOSらしいUIと機能を追求しています。
 
 一応、Windows版もあります。
 
-https://github.com/bubio/Bubilator88/releases/tag/win-v1.2.0
+https://github.com/bubio/Bubilator88/releases/tag/win-v1.3.0
 
 ## Features
 
