@@ -125,6 +125,33 @@ extension EmulatorViewModel {
           pendingLaunchRequest == nil, pendingCDURL == nil, pendingScriptURL == nil,
           !hasCommandLineLaunch else { return }
     launchStateRequest = (restored, .now.addingTimeInterval(Self.launchStateRequestWindow))
+    if restored { holdLaunchAudio() }
+  }
+
+  /// How long the output stays silent after a launch that restored the resume
+  /// file. The widget request follows `onAppear` by about 0.3 s; one that
+  /// comes later is heard over the resumed game, as before.
+  static let launchAudioHoldDuration: Duration = .milliseconds(800)
+
+  private func holdLaunchAudio() {
+    launchAudioHold = true
+    applyBackgroundPolicy()
+    launchAudioHoldTask?.cancel()
+    launchAudioHoldTask = Task { [weak self] in
+      try? await Task.sleep(for: Self.launchAudioHoldDuration)
+      guard !Task.isCancelled else { return }
+      self?.releaseLaunchAudioHold()
+    }
+  }
+
+  /// Lets the output through again, once the request has loaded or the wait
+  /// is over.
+  private func releaseLaunchAudioHold() {
+    guard launchAudioHold else { return }
+    launchAudioHoldTask?.cancel()
+    launchAudioHoldTask = nil
+    launchAudioHold = false
+    applyBackgroundPolicy()
   }
 
   /// The expected launch request, once, while its window is open.
@@ -143,6 +170,7 @@ extension EmulatorViewModel {
     case .slot(let slot): loadState(slot: slot)
     case .resume: if !restored { loadResumeState() }
     }
+    releaseLaunchAudioHold()
   }
 
   /// Handles a request that waited for the machine. At launch it is the

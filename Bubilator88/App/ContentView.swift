@@ -150,10 +150,12 @@ struct ContentView: View {
       // could reach Discord; a restored state has already said the same.
       viewModel.noteGameBooted()
       viewModel.renderScreen()
+      // The widget request that launched the app may still be on its way.
+      // Before `start()`: the output is held silent from the first sample,
+      // since muting a running engine is itself a click.
+      viewModel.expectLaunchStateRequest(restored: resumeToast != nil)
       viewModel.start()
       if let resumeToast { viewModel.showToast(resumeToast) }
-      // The widget request that launched the app may still be on its way.
-      viewModel.expectLaunchStateRequest(restored: resumeToast != nil)
       // Only now may Siri and Shortcuts act on the machine: an intent that
       // arrives earlier would save or mount over a machine with no ROMs.
       AppIntentsHost.viewModel = viewModel
