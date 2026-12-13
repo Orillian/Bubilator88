@@ -484,8 +484,32 @@ final class AudioOutput {
     applyOutputVolume()
   }
 
+  private var fadeGeneration = 0
+
+  /// Unmuting ramps the volume up over `fadeInDuration`: the mixer's volume is
+  /// a plain gain, so a step from 0 to full lands mid-waveform as a click.
+  /// Muting stays immediate.
+  private static let fadeInDuration: TimeInterval = 0.04
+  private static let fadeInSteps = 8
+
   private func applyOutputVolume() {
-    audioEngine?.mainMixerNode.outputVolume = muted ? 0 : requestedVolume
+    fadeGeneration += 1
+    guard let mixer = audioEngine?.mainMixerNode else { return }
+    let target = muted ? 0 : requestedVolume
+    guard !muted, mixer.outputVolume == 0, target > 0 else {
+      mixer.outputVolume = target
+      return
+    }
+    let generation = fadeGeneration
+    let steps = Self.fadeInSteps
+    for step in 1...steps {
+      DispatchQueue.main.asyncAfter(
+        deadline: .now() + Self.fadeInDuration * Double(step) / Double(steps)
+      ) { [weak self, weak mixer] in
+        guard let self, let mixer, self.fadeGeneration == generation else { return }
+        mixer.outputVolume = target * Float(step) / Float(steps)
+      }
+    }
   }
 
   /// Set playback rate for speed control (1.0 = normal, 2.0 = 2x, etc.).

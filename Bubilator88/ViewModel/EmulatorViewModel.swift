@@ -874,6 +874,13 @@ final class EmulatorViewModel {
   /// The launch's own widget request has been handled, at launch or after.
   @ObservationIgnored var didHandleLaunchStateRequest = false
 
+  /// Keeps the output silent while a launch that restored the resume file waits
+  /// for the widget request that may replace it, so the resumed game is not
+  /// heard for the moment before the slot loads. Cleared by
+  /// `releaseLaunchAudioHold()`.
+  @ObservationIgnored var launchAudioHold = false
+  @ObservationIgnored var launchAudioHoldTask: Task<Void, Never>?
+
   /// Command-line arguments are honored exactly once, at startup
   /// (`ContentView.onAppear`), so a window re-creation never re-boots the
   /// game the user launched with.
@@ -1070,7 +1077,7 @@ final class EmulatorViewModel {
     let runsHidden = !windowVisible && settings.runInBackground
     emulationLoop.setVisible(windowVisible || settings.runInBackground)
 
-    let mute = runsHidden && !settings.backgroundAudio
+    let mute = (runsHidden && !settings.backgroundAudio) || launchAudioHold
     audio.setMuted(mute)
     fddSound.muted = mute
 
