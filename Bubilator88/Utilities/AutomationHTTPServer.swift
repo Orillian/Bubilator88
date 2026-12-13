@@ -78,7 +78,7 @@ nonisolated final class AutomationHTTPServer: @unchecked Sendable {
   /// Close the listener and every open connection. `then` runs on the
   /// server's queue once the port is free, so a server started from it can
   /// take the same port.
-  func stop(then: (() -> Void)? = nil) {
+  func stop(then: (@Sendable () -> Void)? = nil) {
     queue.async { [self] in
       stopped = true
       for connection in connections.values { connection.cancel() }
@@ -125,8 +125,9 @@ nonisolated final class AutomationHTTPServer: @unchecked Sendable {
     var buffer = buffer
     switch parse(&buffer) {
     case .request(let request):
+      let rest = buffer
       respond(to: request, on: connection) { [weak self] in
-        self?.serve(on: connection, buffer: buffer, ended: ended)
+        self?.serve(on: connection, buffer: rest, ended: ended)
       }
     case .incomplete where !ended:
       receive(on: connection, buffer: buffer)
@@ -174,7 +175,7 @@ nonisolated final class AutomationHTTPServer: @unchecked Sendable {
     return .request(Request(method: String(requestLine[0]), path: path, headers: headers, body: body))
   }
 
-  private func respond(to request: Request, on connection: NWConnection, then next: @escaping () -> Void) {
+  private func respond(to request: Request, on connection: NWConnection, then next: @escaping @Sendable () -> Void) {
     if let status = refusal(of: request) {
       send(status: status, body: nil, on: connection, close: true)
       return
@@ -221,7 +222,7 @@ nonisolated final class AutomationHTTPServer: @unchecked Sendable {
   }
 
   private func send(status: Int, body: Data?, on connection: NWConnection, close: Bool,
-                    extraHeaders: [String] = [], then next: (() -> Void)? = nil) {
+                    extraHeaders: [String] = [], then next: (@Sendable () -> Void)? = nil) {
     let reason = [200: "OK", 202: "Accepted", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden",
                   404: "Not Found", 405: "Method Not Allowed", 413: "Content Too Large",
                   431: "Request Header Fields Too Large", 501: "Not Implemented"][status] ?? "Error"
