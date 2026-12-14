@@ -794,17 +794,20 @@ public sealed partial class MainWindow : Window
     /// Mount a (multi-image) file across both drives: image 0 → drive 1, image 1
     /// → drive 2 (matches the macOS "Drive 1&2" / 2-disk-game boot). Single-image
     /// files leave drive 2 empty.
-    private void MountBothFromPath(string path)
+    private bool MountBothFromPath(string path)
     {
-        if (_host is null) return;
+        if (_host is null) return false;
+        // The recent list holds playlists too.
+        if (M3UPlaylist.IsPlaylist(path)) return MountPlaylistFromPath(path);
         byte[] bytes;
         try { bytes = File.ReadAllBytes(path); }
-        catch (Exception ex) { ShowError($"Mount failed: {ex.Message}"); return; }
+        catch (Exception ex) { ShowError($"Mount failed: {ex.Message}"); return false; }
         string name = System.IO.Path.GetFileName(path);
 
         int images = _host.ProbeDisk(bytes, out EmulatorHost.ImageInfo[] infos);
-        if (images <= 0) { ShowError($"Failed to parse {name}"); return; }
+        if (images <= 0) { ShowError($"Failed to parse {name}"); return false; }
 
+        bool mounted = false;
         DiskOperation(() => DiskTransaction(3, () =>
         {
             MountDiskExplicit(0, bytes, name, infos, 0, path);
@@ -815,8 +818,67 @@ public sealed partial class MainWindow : Window
             AddRecent(path);
             RebuildDiskMenu();
             UpdateDiskStatus();
+            mounted = true;
             return true;
         }));
+        return mounted;
+    }
+
+    /// Mount an .m3u/.m3u8 playlist across both drives, as macOS mountM3U does:
+    /// the first entry goes to drive 1, the second to drive 2 (or drive 2 is
+    /// emptied). Each entry mounts from its first image as an independent source
+    /// file. Nothing changes if the first entry cannot be mounted.
+    private bool MountPlaylistFromPath(string path)
+    {
+        if (_host is null) return false;
+        string name = System.IO.Path.GetFileName(path);
+        if (M3UPlaylist.EntryPaths(path) is not { } entries)
+        {
+            ShowError($"Cannot read {name}. The file does not exist or is not accessible.");
+            return false;
+        }
+        if (entries.Count == 0)
+        {
+            ShowError($"{name} contains no disk image entries.");
+            return false;
+        }
+
+        // Read and parse both entries before touching a drive. A bad second
+        // entry only leaves drive 2 empty, a bad first one aborts.
+        bool TryRead(string entry, out byte[] bytes, out EmulatorHost.ImageInfo[] infos)
+        {
+            infos = Array.Empty<EmulatorHost.ImageInfo>();
+            try { bytes = File.ReadAllBytes(entry); }
+            catch { bytes = Array.Empty<byte>(); return false; }
+            return _host.ProbeDisk(bytes, out infos) > 0;
+        }
+        if (!TryRead(entries[0], out byte[] bytes0, out var infos0))
+        {
+            ShowError($"Cannot load {System.IO.Path.GetFileName(entries[0])}. " +
+                      "The file is missing or is not a valid D88 disk image.");
+            return false;
+        }
+        byte[] bytes1 = Array.Empty<byte>();
+        var infos1 = Array.Empty<EmulatorHost.ImageInfo>();
+        bool hasSecond = entries.Count >= 2 && TryRead(entries[1], out bytes1, out infos1);
+        if (entries.Count >= 2 && !hasSecond)
+            ShowToast($"Drive 2 left empty: cannot load {System.IO.Path.GetFileName(entries[1])}");
+
+        bool mounted = false;
+        DiskOperation(() => DiskTransaction(3, () =>
+        {
+            MountDiskExplicit(0, bytes0, System.IO.Path.GetFileName(entries[0]), infos0, 0, entries[0]);
+            if (hasSecond)
+                MountDiskExplicit(1, bytes1, System.IO.Path.GetFileName(entries[1]), infos1, 0, entries[1]);
+            else EjectDrive(1);
+
+            AddRecent(path);
+            RebuildDiskMenu();
+            UpdateDiskStatus();
+            mounted = true;
+            return true;
+        }));
+        return mounted;
     }
 
     private static void FillSlot(DriveSlot slot, byte[] bytes, string name,
@@ -1110,6 +1172,7 @@ public sealed partial class MainWindow : Window
         public string FddSoundDeviceId { get; set; } = ""; // "" = System Default; matches macOS fddSoundDeviceUID
         public bool PseudoStereo { get; set; }   // matches macOS Settings.pseudoStereo default (off)
         public bool CdMix { get; set; }          // matches macOS Settings.cdMix default (off)
+        public bool ColdBootOnDrop { get; set; } = true;   // matches macOS Settings.coldBootOnDrop default (on)
         public bool GameControllerEnabled { get; set; } = true;   // matches macOS Settings.gameControllerEnabled default
         public ControllerButtonMapping? ControllerMapping { get; set; }   // null = use defaults
         public bool AutomaticUpdateCheck { get; set; } = true;   // matches macOS Settings.automaticUpdateCheck
@@ -1121,6 +1184,7 @@ public sealed partial class MainWindow : Window
     private double _volume = 0.5;
     private bool _pseudoStereo;
     private bool _cdMix;
+    private bool _coldBootOnDrop = true;   // matches macOS Settings.coldBootOnDrop default (on)
 
     private static string SettingsPath => System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -1178,6 +1242,7 @@ public sealed partial class MainWindow : Window
             _fddSoundDeviceId = s.FddSoundDeviceId ?? "";
             _pseudoStereo = s.PseudoStereo;
             _cdMix = s.CdMix;
+            _coldBootOnDrop = s.ColdBootOnDrop;
             _gameControllerEnabled = s.GameControllerEnabled;
             _controllerMapping = s.ControllerMapping ?? ControllerButtonMapping.Defaults.Clone();
         }
@@ -1235,6 +1300,7 @@ public sealed partial class MainWindow : Window
                 FddSoundDeviceId = _fddSoundDeviceId,
                 PseudoStereo = _pseudoStereo,
                 CdMix = _cdMix,
+                ColdBootOnDrop = _coldBootOnDrop,
                 GameControllerEnabled = _gameControllerEnabled,
                 ControllerMapping = _controllerMapping,
             }));
@@ -1474,8 +1540,12 @@ public sealed partial class MainWindow : Window
         var filter = ParseFilter(_videoFilter);
         bool scanlines = _scanlineEnabled && D3DScreen.FilterSupportsScanlines(filter);
         bool exempt = scanlines && (_host?.MonitorType ?? _monitorType) == NativeApi.Monitor24kHz;
+        bool tagChanged = _host is not null && _host.MarkTextPixels != exempt;
         if (_host is not null) _host.MarkTextPixels = exempt;
         _screen?.SetFilter(filter, _scanlineEnabled, exempt);
+        // The frame on screen was rendered under the old tagging; while paused
+        // no tick would replace it, so render it again.
+        if (tagChanged && rerender) PublishCurrentFrame();
         _needsRepresent = true;
     }
 
@@ -1538,14 +1608,12 @@ public sealed partial class MainWindow : Window
         }
         byte[] raw = _lastFrame?.Pixels.ToArray()
                      ?? new byte[EmulatorHost.ScreenWidth * EmulatorHost.ScreenHeight * 4];
+        // Text pixels may carry the 0xFE scanline-exemption tag in alpha; an image is opaque.
+        for (int i = 3; i < raw.Length; i += 4) raw[i] = 0xFF;
         return (raw, EmulatorHost.ScreenWidth, EmulatorHost.ScreenHeight);
     }
-        bool tagChanged = _host is not null && _host.MarkTextPixels != exempt;
 
     private async void OnSaveScreenshot(object sender, RoutedEventArgs e)
-        // The frame on screen was rendered under the old tagging; while paused
-        // no tick would replace it, so render it again.
-        if (tagChanged && rerender) PublishCurrentFrame();
     {
         if (_host is null) return;
         var (pixels, cw, ch) = CaptureFrame();   // snapshot (filtered) before awaits
@@ -1608,8 +1676,6 @@ public sealed partial class MainWindow : Window
     }
 
     private async void OnQuickSave(object sender, RoutedEventArgs e) => await SaveToSlotAsync(-1);
-        // Text pixels may carry the 0xFE scanline-exemption tag in alpha; an image is opaque.
-        for (int i = 3; i < raw.Length; i += 4) raw[i] = 0xFF;
     private async void OnQuickLoad(object sender, RoutedEventArgs e) => await LoadFromSlotAsync(-1);
     private async void OnSaveStateSheet(object sender, RoutedEventArgs e) => await ShowSlotDialogAsync(save: true);
     private async void OnLoadStateSheet(object sender, RoutedEventArgs e) => await ShowSlotDialogAsync(save: false);
