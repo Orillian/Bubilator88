@@ -13,8 +13,58 @@ nonisolated enum ArchiveType {
 }
 
 nonisolated struct ArchiveEntry {
+  /// The file name alone. Names the cached copy and the entry in a save state.
   let filename: String
+  /// Where the entry sits in the archive, `/`-separated; for an entry of a
+  /// nested archive, the path of that archive comes first. Orders the entries.
+  let path: String
   let data: Data
+
+  init(filename: String, data: Data, path: String? = nil) {
+    self.filename = filename
+    self.data = data
+    // The path only keys and orders the entry: `./Disk.d88` and `Disk.d88` are
+    // both at the root, and a `..` is dropped rather than followed.
+    let parts = (path ?? filename).split(whereSeparator: { $0 == "/" || $0 == "\\" })
+      .filter { $0 != "." && $0 != ".." }
+    self.path = parts.isEmpty ? filename : parts.joined(separator: "/")
+  }
+
+  /// The `rootFirst` order: at every folder level the files come before the
+  /// subfolders, each group in file-name order (`disk2` before `disk10`).
+  /// So the disks of the archive's top level (or of the one folder holding
+  /// everything) precede an `alts/` folder next to them.
+  static func precedesByPath(_ a: ArchiveEntry, _ b: ArchiveEntry) -> Bool {
+    let x = a.path.split(separator: "/", omittingEmptySubsequences: true)
+    let y = b.path.split(separator: "/", omittingEmptySubsequences: true)
+    for i in 0..<min(x.count, y.count) {
+      let xIsFile = i == x.count - 1, yIsFile = i == y.count - 1
+      if xIsFile != yIsFile { return xIsFile }
+      let order = String(x[i]).localizedStandardCompare(String(y[i]))
+      if order != .orderedSame { return order == .orderedAscending }
+    }
+    // Equal by the localized comparison (NFC against NFD, say) is still two
+    // entries; settle it on the raw text so the numbering never depends on the
+    // sort's own order.
+    return x.count != y.count ? x.count < y.count : a.path < b.path
+  }
+}
+
+/// How the images of an archive are numbered. A save state keeps the number of
+/// the image in a drive, so it must be read back with the order it was saved
+/// under: states of file version 3 and older use `byName`, newer ones
+/// `rootFirst` (see `SaveStateFile.currentVersion`).
+nonisolated enum ArchiveOrder {
+  /// By file name alone, folders ignored. Kept only to read old save states.
+  case byName
+  /// Entries at the archive's root first, then the rest by path, so a folder of
+  /// alternates (`alts/`) comes after the disks proper.
+  case rootFirst
+
+  /// The order for a state of this file version.
+  init(stateFileVersion: UInt16?) {
+    self = (stateFileVersion ?? 0) >= 4 ? .rootFirst : .byName
+  }
 }
 
 // MARK: - ArchiveExtractor
@@ -61,18 +111,22 @@ nonisolated enum ArchiveExtractor {
   /// Extract disk image files from a supported archive.
   /// Returns nil if the data is not a recognized archive format.
   /// Handles nested archives (e.g. RAR containing CAB containing D88).
-  static func extractDiskImages(_ data: Data) -> [ArchiveEntry]? {
-    return extractMatchingEntries(data, targetExtensions: diskExtensions, depth: 0)
+  static func extractDiskImages(_ data: Data,
+                                order: ArchiveOrder = .rootFirst) -> [ArchiveEntry]? {
+    return extractMatchingEntries(data, targetExtensions: diskExtensions, order: order, depth: 0)
   }
 
   /// Extract cassette-tape image files (`.cmt` / `.t88`) from a supported
-  /// archive. Same nesting rules as `extractDiskImages`.
+  /// archive. Same nesting rules as `extractDiskImages`. Always in `rootFirst`
+  /// order: nothing saves a tape's number in a state, so no older order has to
+  /// be read back.
   static func extractTapeImages(_ data: Data) -> [ArchiveEntry]? {
-    return extractMatchingEntries(data, targetExtensions: tapeExtensions, depth: 0)
+    return extractMatchingEntries(data, targetExtensions: tapeExtensions, order: .rootFirst, depth: 0)
   }
 
   private static func extractMatchingEntries(_ data: Data,
                                              targetExtensions: Set<String>,
+                                             order: ArchiveOrder,
                                              depth: Int) -> [ArchiveEntry]? {
     guard depth < 3 else { return nil }  // Prevent infinite recursion
     let type = detectType(data)
@@ -93,7 +147,12 @@ nonisolated enum ArchiveExtractor {
     // listing of a temporary folder for the rest, so it is not stable. Entries
     // are taken in file-name order (`disk2` before `disk10`): the order that
     // numbers images across an archive, whichever way it is opened.
-    entries.sort { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }
+    // `rootFirst` sorts the whole result once, below, by path.
+    if order == .byName {
+      entries.sort { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }
+    } else {
+      entries.sort(by: ArchiveEntry.precedesByPath)
+    }
     var matches: [ArchiveEntry] = []
     for entry in entries {
       let ext = (entry.filename as NSString).pathExtension.lowercased()
@@ -103,10 +162,16 @@ nonisolated enum ArchiveExtractor {
         // Nested archive — recurse
         if let nested = extractMatchingEntries(entry.data,
                                                targetExtensions: targetExtensions,
+                                               order: order,
                                                depth: depth + 1) {
-          matches.append(contentsOf: nested)
+          matches.append(contentsOf: nested.map {
+            ArchiveEntry(filename: $0.filename, data: $0.data, path: entry.path + "/" + $0.path)
+          })
         }
       }
+    }
+    if order == .rootFirst, depth == 0 {
+      matches.sort(by: ArchiveEntry.precedesByPath)
     }
     return matches
   }
@@ -146,7 +211,8 @@ nonisolated enum ArchiveExtractor {
         let compressedData = Array(bytes[dataStart..<dataStart+compressedSize])
         if let decompressed = decompressZIPEntry(compressedData, method: method,
                                                  uncompressedSize: uncompressedSize) {
-          results.append(ArchiveEntry(filename: basename(filename), data: Data(decompressed)))
+          results.append(ArchiveEntry(filename: basename(filename), data: Data(decompressed),
+                                      path: filename.replacingOccurrences(of: "\\", with: "/")))
         }
       }
 
@@ -294,7 +360,8 @@ nonisolated enum ArchiveExtractor {
         guard let fileData = try? Data(contentsOf: fileURL),
               !fileData.isEmpty,
               fileData.contains(where: { $0 != 0 }) else { continue }
-        results.append(ArchiveEntry(filename: fileURL.lastPathComponent, data: fileData))
+        results.append(ArchiveEntry(filename: fileURL.lastPathComponent, data: fileData,
+                                    path: relativePath(of: fileURL, in: extractDir)))
       }
     }
     return results
@@ -328,6 +395,14 @@ nonisolated enum ArchiveExtractor {
       return sjis
     }
     return String(bytes: bytes, encoding: .ascii) ?? "unknown"
+  }
+
+  /// `file`'s path below `directory`; the bare name when it cannot be told
+  /// (`/var` and `/private/var` spell the same temporary folder).
+  private static func relativePath(of file: URL, in directory: URL) -> String {
+    let base = directory.resolvingSymlinksInPath().path + "/"
+    let full = file.resolvingSymlinksInPath().path
+    return full.hasPrefix(base) ? String(full.dropFirst(base.count)) : file.lastPathComponent
   }
 
   /// Extract basename from a path (remove directory components).

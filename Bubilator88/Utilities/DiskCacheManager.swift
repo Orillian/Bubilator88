@@ -9,8 +9,8 @@ import Logging
 /// ```
 /// <root>/<hash>/
 ///   ├── source.json         metadata about the original archive
-///   ├── <entry1>.d88        extracted D88, entry name normalized to NFC
-///   └── <entry2>.d88
+///   ├── <entry1>.d88        extracted D88 at the archive's root, name normalized to NFC
+///   └── <entry2>~<hash>.d88 extracted D88 from a folder, see `cacheFileName(forPath:)`
 /// ```
 ///
 /// The hash is the first 16 hex digits of `SHA256(archiveData)`, a `-`, and the
@@ -104,18 +104,23 @@ nonisolated struct DiskCacheManager {
       throw CacheError.directoryCreationFailed(dir, underlying: error)
     }
 
-    var writtenNames: [String] = []
-    for entry in entries {
-      let name = Self.sanitizedFileName(entry.filename)
-      writtenNames.append(name)
+    // Decide every cached name first, then move old copies: whether an old
+    // name is free to move depends on all the entries, not on the ones seen so far.
+    let names = entries.map { Self.cacheFileName(forPath: $0.path) }
+    let newNames = Set(names)
+    for (entry, name) in zip(entries, names) {
       let url = dir.appending(component: name)
       if FileManager.default.fileExists(atPath: url.path) { continue }
+      if migrateOldCopy(of: entry, to: url, in: dir, entries: entries, newNames: newNames) {
+        continue
+      }
       do {
         try entry.data.write(to: url, options: .atomic)
       } catch {
         throw CacheError.entryWriteFailed(name: name, underlying: error)
       }
     }
+    let writtenNames = names
 
     let meta = SourceMeta(originalPath: archiveURL.path,
                           originalFileSize: archiveData.count,
@@ -128,6 +133,28 @@ nonisolated struct DiskCacheManager {
     }
 
     return dir
+  }
+
+  /// Older versions named the cached copy after the file name alone. Moves that
+  /// copy to `url`, so the guest's writes to it survive the rename. Only when no
+  /// other entry has that file name (otherwise whose it was is unknown) and the
+  /// old name is not some entry's new name. False when nothing was moved.
+  private func migrateOldCopy(of entry: ArchiveEntry, to url: URL, in dir: URL,
+                              entries: [ArchiveEntry], newNames: Set<String>) -> Bool {
+    let oldName = Self.sanitizedFileName(entry.filename)
+    let oldURL = dir.appending(component: oldName)
+    guard oldName != url.lastPathComponent,
+          !newNames.contains(oldName),
+          entries.filter({ $0.filename == entry.filename }).count == 1,
+          FileManager.default.fileExists(atPath: oldURL.path)
+    else { return false }
+    do {
+      try FileManager.default.moveItem(at: oldURL, to: url)
+      return true
+    } catch {
+      Self.log.warning("Could not move cached \(oldName): \(String(describing: error))")
+      return false
+    }
   }
 
   /// Background variant of `ensureCached`, for when the SHA256 computation and
@@ -143,9 +170,10 @@ nonisolated struct DiskCacheManager {
   }
 
   /// Returns the URL of a given entry inside an existing cache directory.
+  /// `entryName` is the entry's `path` (for a state saved by an older version,
+  /// its file name, which is the same for an entry at the archive's root).
   func cachedEntryURL(in cacheDir: URL, entryName: String) -> URL? {
-    let normalized = Self.sanitizedFileName(entryName)
-    let url = cacheDir.appending(component: normalized)
+    let url = cacheDir.appending(component: Self.cacheFileName(forPath: entryName))
     return FileManager.default.fileExists(atPath: url.path) ? url : nil
   }
 
@@ -154,11 +182,36 @@ nonisolated struct DiskCacheManager {
   /// to the in-memory `entry.data`.
   func resolvedData(for entry: ArchiveEntry, in cacheDir: URL?) -> Data {
     if let dir = cacheDir,
-       let entryURL = cachedEntryURL(in: dir, entryName: entry.filename),
+       let entryURL = cachedEntryURL(in: dir, entryName: entry.path),
        let cached = try? Data(contentsOf: entryURL) {
       return cached
     }
     return entry.data
+  }
+
+  /// Where a cached file now is. A save state records the cached copy's path,
+  /// and an older version named it after the file name alone; a later
+  /// `ensureCached` moved it to `<name>~<hash>.<ext>`. Returns `url` itself when
+  /// the file is there or is not in the cache, and the moved copy when exactly
+  /// one file of that shape sits beside it.
+  func currentURL(forCachedFile url: URL) -> URL {
+    let dir = url.deletingLastPathComponent()
+    guard !FileManager.default.fileExists(atPath: url.path),
+          Self.isCacheDirectoryName(dir.lastPathComponent),
+          dir.deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path,
+          let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path)
+    else { return url }
+    let file = url.lastPathComponent as NSString
+    let stem = file.deletingPathExtension + "~"
+    let ext = file.pathExtension
+    let moved = names.filter { name in
+      let n = name as NSString
+      let base = n.deletingPathExtension
+      guard n.pathExtension == ext, base.hasPrefix(stem) else { return false }
+      let tag = base.dropFirst(stem.count)
+      return tag.count == 8 && tag.allSatisfy(\.isHexDigit)
+    }
+    return moved.count == 1 ? dir.appending(component: moved[0]) : url
   }
 
   /// The archive a cached `.d88` was extracted from, as recorded in its
@@ -291,6 +344,29 @@ nonisolated struct DiskCacheManager {
     let digest = SHA256.hash(data: data)
     let hex = digest.map { String(format: "%02x", $0) }.joined()
     return "\(hex.prefix(16))-\(data.count)"
+  }
+
+  /// The most bytes of a cached name's stem, so the whole name stays well
+  /// inside the 255 bytes a file name may have.
+  private static let maxStemBytes = 200
+
+  /// The name of the cached copy of the entry at `path` in the archive.
+  ///
+  /// An entry at the archive's root keeps its file name. One in a folder is
+  /// named `<file name>~<8 hex digits of SHA-256 of its path>.<ext>`: the hash
+  /// tells apart the same file name in two folders, whatever the folder names
+  /// are, and the name stays short however deep the path is.
+  static func cacheFileName(forPath path: String) -> String {
+    let normalized = path.precomposedStringWithCanonicalMapping
+    guard normalized.contains("/") else { return sanitizedFileName(normalized) }
+    let file = sanitizedFileName(normalized.split(separator: "/").last.map(String.init) ?? normalized)
+    let ext = (file as NSString).pathExtension
+    var stem = (file as NSString).deletingPathExtension
+    let digest = SHA256.hash(data: Data(normalized.utf8))
+    let hash = digest.prefix(4).map { String(format: "%02x", $0) }.joined()
+    let budget = maxStemBytes - ext.utf8.count
+    while stem.utf8.count > budget { stem.removeLast() }
+    return ext.isEmpty ? "\(stem)~\(hash)" : "\(stem)~\(hash).\(ext)"
   }
 
   /// Makes an entry name safe to use as a filename.

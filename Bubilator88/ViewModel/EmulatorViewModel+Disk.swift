@@ -189,11 +189,11 @@ extension EmulatorViewModel {
       if entries.count == 1 {
         let entry = entries[0]
         let entryURL = cacheDir.flatMap {
-          cache.cachedEntryURL(in: $0, entryName: entry.filename)
+          cache.cachedEntryURL(in: $0, entryName: entry.path)
         }
         mountDiskData(Array(cache.resolvedData(for: entry, in: cacheDir)),
                       name: entry.filename, drive: drive,
-                      sourceURL: entryURL, archiveEntryName: entry.filename,
+                      sourceURL: entryURL, archiveEntryName: entry.path,
                       originArchiveURL: url)
       } else {
         // Multiple D88 files in archive → show archive file picker
@@ -223,6 +223,15 @@ extension EmulatorViewModel {
       ejectDisk(drive: 1)
     }
     return true
+  }
+
+  /// Launch-path mount of one image of an archive's flattened list: the same as
+  /// Mount 0&1 puts there, plus the recent-files record `mountDiskExplicit` makes.
+  func mountLaunchedArchiveImage(_ info: MountedDiskInfo, disk: D88Disk, drive: Int) {
+    mountFlattened(info, disk: disk, drive: drive)
+    if let archive = info.originArchiveURL {
+      Settings.shared.addRecentFile(url: archive, kind: .disk)
+    }
   }
 
   /// Mounts `disk`, the image `info.currentImageIndex` of a flattened archive
@@ -259,7 +268,7 @@ extension EmulatorViewModel {
     for entry in entries {
       let disks = D88Disk.parseAll(data: Array(cache.resolvedData(for: entry, in: cacheDir)))
       let baseName = (entry.filename as NSString).deletingPathExtension
-      let entryURL = cacheDir.flatMap { cache.cachedEntryURL(in: $0, entryName: entry.filename) }
+      let entryURL = cacheDir.flatMap { cache.cachedEntryURL(in: $0, entryName: entry.path) }
       groups.append(DiskImageGroup(d88FileName: baseName,
                                    startIndex: images.count, count: disks.count))
       for (local, disk) in disks.enumerated() {
@@ -460,7 +469,7 @@ extension EmulatorViewModel {
     let entry = pendingArchiveEntries[index]
     let cache = DiskCacheManager.shared
     let entryURL = pendingArchiveCacheDir.flatMap {
-      cache.cachedEntryURL(in: $0, entryName: entry.filename)
+      cache.cachedEntryURL(in: $0, entryName: entry.path)
     }
     let bytes = Array(cache.resolvedData(for: entry, in: pendingArchiveCacheDir))
     let archiveURL = pendingArchiveURL
@@ -468,7 +477,7 @@ extension EmulatorViewModel {
     // raises `.multiImageD88` again, swapping in the other picker.
     pickerContext = nil
     mountDiskData(bytes, name: entry.filename, drive: diskPickerDrive,
-                  sourceURL: entryURL, archiveEntryName: entry.filename,
+                  sourceURL: entryURL, archiveEntryName: entry.path,
                   originArchiveURL: archiveURL)
   }
 

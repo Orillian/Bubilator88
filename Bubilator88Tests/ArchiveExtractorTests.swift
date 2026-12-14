@@ -361,6 +361,75 @@ struct ArchiveExtractorTests {
     #expect(entries.first?.filename.hasSuffix(".d88") == true)
   }
 
+  // MARK: - Image order
+
+  private func entry(_ path: String) -> ArchiveEntry {
+    ArchiveEntry(filename: (path as NSString).lastPathComponent, data: Data([1]), path: path)
+  }
+
+  private func ordered(_ paths: [String]) -> [String] {
+    paths.map(entry).sorted(by: ArchiveEntry.precedesByPath).map(\.path)
+  }
+
+  @Test("rootFirst: an alts folder follows the disks at the root")
+  func rootFirstPutsFoldersAfterRootFiles() {
+    #expect(ordered([
+      "alts/Outlanders (Disk A) [Alt 1].d88", "Outlanders (Disk A).d88",
+      "Outlanders (Disk B).d88", "alts/Outlanders (Disk C) [Alt 1].d88",
+      "Outlanders (Disk C).d88",
+    ]) == [
+      "Outlanders (Disk A).d88", "Outlanders (Disk B).d88", "Outlanders (Disk C).d88",
+      "alts/Outlanders (Disk A) [Alt 1].d88", "alts/Outlanders (Disk C) [Alt 1].d88",
+    ])
+  }
+
+  @Test("rootFirst: the same holds inside one wrapper folder")
+  func rootFirstInsideWrapperFolder() {
+    #expect(ordered([
+      "Game/alts/B.d88", "Game/Disk 10.d88", "Game/Disk 2.d88",
+    ]) == ["Game/Disk 2.d88", "Game/Disk 10.d88", "Game/alts/B.d88"])
+  }
+
+  @Test("rootFirst: folders stay grouped, in path order")
+  func rootFirstGroupsFolders() {
+    #expect(ordered([
+      "extra/A.d88", "alts/B.d88", "alts/A.d88", "Z.d88",
+    ]) == ["Z.d88", "alts/A.d88", "alts/B.d88", "extra/A.d88"])
+  }
+
+  @Test("an entry path drops . and .. and backslashes, so ./Disk.d88 is at the root")
+  func entryPathIsNormalized() {
+    #expect(ArchiveEntry(filename: "Disk.d88", data: Data(), path: "./Disk.d88").path == "Disk.d88")
+    #expect(ArchiveEntry(filename: "Disk.d88", data: Data(), path: "/Disk.d88").path == "Disk.d88")
+    #expect(ArchiveEntry(filename: "Disk.d88", data: Data(), path: "a\\../Disk.d88").path == "a/Disk.d88")
+    #expect(DiskCacheManager.cacheFileName(forPath: ArchiveEntry(
+      filename: "Disk.d88", data: Data(), path: "./Disk.d88").path) == "Disk.d88")
+  }
+
+  @Test("equal-looking paths sort the same way every time")
+  func equalPathsHaveStableOrder() {
+    let nfc = entry("Caf\u{E9}.d88"), nfd = entry("Cafe\u{301}.d88")
+    #expect(ArchiveEntry.precedesByPath(nfc, nfd) != ArchiveEntry.precedesByPath(nfd, nfc))
+  }
+
+  @Test("a ZIP is numbered root first for a new state and by name for an old one")
+  func zipOrderFollowsArchiveOrder() throws {
+    let zip = buildZIP(entries: [
+      ("alts/Disk A [Alt 1].d88", [1], 0), ("Disk A.d88", [2], 0), ("Disk B.d88", [3], 0)
+    ])
+    let now = try #require(ArchiveExtractor.extractDiskImages(zip, order: .rootFirst))
+    #expect(now.map(\.path) == ["Disk A.d88", "Disk B.d88", "alts/Disk A [Alt 1].d88"])
+    let old = try #require(ArchiveExtractor.extractDiskImages(zip, order: .byName))
+    #expect(old.map(\.filename) == ["Disk A [Alt 1].d88", "Disk A.d88", "Disk B.d88"])
+  }
+
+  @Test("an archive order follows the file version of the state")
+  func orderFollowsStateVersion() {
+    #expect(ArchiveOrder(stateFileVersion: 3) == .byName)
+    #expect(ArchiveOrder(stateFileVersion: 4) == .rootFirst)
+    #expect(ArchiveOrder(stateFileVersion: nil) == .byName)
+  }
+
   private static func crc32(_ bytes: [UInt8]) -> UInt32 {
     var crc: UInt32 = 0xFFFF_FFFF
     for byte in bytes {
