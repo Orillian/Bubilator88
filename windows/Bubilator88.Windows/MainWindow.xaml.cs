@@ -1105,7 +1105,7 @@ public sealed partial class MainWindow : Window
         try
         {
             if (!File.Exists(RecentPath)) return;
-            var list = System.Text.Json.JsonSerializer.Deserialize<List<string>>(File.ReadAllText(RecentPath));
+            var list = System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(RecentPath), AppJsonContext.Default.ListString);
             if (list is not null)
                 _recent.AddRange(list.Where(File.Exists).Take(MaxRecent));
         }
@@ -1118,7 +1118,7 @@ public sealed partial class MainWindow : Window
         {
             string? dir = System.IO.Path.GetDirectoryName(RecentPath);
             if (dir is not null) Directory.CreateDirectory(dir);
-            File.WriteAllText(RecentPath, System.Text.Json.JsonSerializer.Serialize(_recent));
+            File.WriteAllText(RecentPath, System.Text.Json.JsonSerializer.Serialize(_recent, AppJsonContext.Default.ListString));
         }
         catch { /* best effort */ }
     }
@@ -1135,7 +1135,7 @@ public sealed partial class MainWindow : Window
 
     // Persisted app settings (mirrors the macOS UserDefaults-backed Settings:
     // window scale, boot mode, CPU clock, master volume).
-    private sealed class AppSettings
+    internal sealed class AppSettings
     {
         public bool MouseEnabled { get; set; }
         public bool MouseJoystick { get; set; }
@@ -1195,7 +1195,7 @@ public sealed partial class MainWindow : Window
         try
         {
             if (!File.Exists(SettingsPath)) return;
-            var s = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath));
+            var s = System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(SettingsPath), AppJsonContext.Default.AppSettings);
             if (s is null) return;
             _mouseEnabled = s.MouseEnabled;
             _mouseJoystick = s.MouseJoystick;
@@ -1303,7 +1303,7 @@ public sealed partial class MainWindow : Window
                 ColdBootOnDrop = _coldBootOnDrop,
                 GameControllerEnabled = _gameControllerEnabled,
                 ControllerMapping = _controllerMapping,
-            }));
+            }, AppJsonContext.Default.AppSettings));
         }
         catch { /* best effort */ }
     }

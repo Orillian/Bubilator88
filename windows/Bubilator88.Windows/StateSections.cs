@@ -45,7 +45,7 @@ internal static unsafe class StateSections
         }
         string legacyPath = Path.ChangeExtension(path, ".meta.json");
         if (!File.Exists(legacyPath)) return null;
-        try { return JsonSerializer.Deserialize<WinSaveMeta>(File.ReadAllText(legacyPath)); }
+        try { return JsonSerializer.Deserialize(File.ReadAllText(legacyPath), SaveMetaJsonContext.Default.WinSaveMeta); }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { return null; }
     }
 

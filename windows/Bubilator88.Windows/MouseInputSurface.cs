@@ -8,7 +8,7 @@ using WinRT;
 namespace Bubilator88.Windows;
 
 /// <summary>The screen hit-test surface controls the WinUI pointer during capture.</summary>
-public sealed class MouseInputSurface : Control
+public sealed partial class MouseInputSurface : Control
 {
     private InputCursor? _transparentCursor;
     private InputSystemCursor? _arrowCursor;
