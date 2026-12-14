@@ -19,7 +19,7 @@ internal static class AppStateMetadata
             ["monitorType"] = meta.MonitorType, ["memoryWaitDip"] = meta.MemoryWaitDip,
         };
         AddDrive(json, 0, meta.Drive0); AddDrive(json, 1, meta.Drive1);
-        return JsonSerializer.SerializeToUtf8Bytes(json);
+        return System.Text.Encoding.UTF8.GetBytes(json.ToJsonString());
     }
 
     private static void AddDrive(JsonObject json, int drive, WinSaveMeta.DriveMeta? meta)

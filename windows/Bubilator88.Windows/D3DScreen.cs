@@ -31,11 +31,27 @@ internal enum ScreenFilter { None, Linear, Bicubic, Crt, Xbrz, Enhanced, AiFast,
 /// </summary>
 internal sealed unsafe class D3DScreen : IDisposable
 {
-    [ComImport, Guid("63aad0b8-7c24-40ff-85a8-640d944cc325"),
-     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface ISwapChainPanelNative
+    // ISwapChainPanelNative {63aad0b8-7c24-40ff-85a8-640d944cc325}. Called through its
+    // vtable by hand: classic [ComImport] marshalling is unavailable under NativeAOT.
+    private static readonly Guid IidSwapChainPanelNative = new("63aad0b8-7c24-40ff-85a8-640d944cc325");
+
+    private static void SetPanelSwapChain(SwapChainPanel panel, IntPtr swapChain)
     {
-        [PreserveSig] int SetSwapChain(IntPtr swapChain);
+        IntPtr inspectable = MarshalInspectable<SwapChainPanel>.FromManaged(panel);
+        try
+        {
+            Guid iid = IidSwapChainPanelNative;
+            Marshal.ThrowExceptionForHR(Marshal.QueryInterface(inspectable, in iid, out IntPtr native));
+            try
+            {
+                // IUnknown: QueryInterface, AddRef, Release; then SetSwapChain.
+                var vtbl = *(IntPtr**)native;
+                int hr = ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int>)vtbl[3])(native, swapChain);
+                if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+            }
+            finally { Marshal.Release(native); }
+        }
+        finally { Marshal.Release(inspectable); }
     }
 
     // All shader entry points live in one source. Ported verbatim from
@@ -544,9 +560,7 @@ internal sealed unsafe class D3DScreen : IDisposable
         };
         _swapChain = factory.CreateSwapChainForComposition(_device, scd);
 
-        var nativePanel = panel.As<ISwapChainPanelNative>();
-        int hr = nativePanel.SetSwapChain(_swapChain.NativePointer);
-        if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+        SetPanelSwapChain(panel, _swapChain.NativePointer);
 
         CreateRenderTarget();
         CreateTextures();

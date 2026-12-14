@@ -77,3 +77,9 @@ internal static class WinSaveState
         catch { return (null, null); }
     }
 }
+
+/// <summary>Source-generated serializer for the legacy <c>.meta.json</c> sidecar (NativeAOT).</summary>
+[System.Text.Json.Serialization.JsonSerializable(typeof(WinSaveMeta))]
+internal sealed partial class SaveMetaJsonContext : System.Text.Json.Serialization.JsonSerializerContext
+{
+}

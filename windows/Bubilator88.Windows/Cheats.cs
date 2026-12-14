@@ -217,15 +217,9 @@ internal sealed class CheatPreset
 /// </summary>
 internal sealed class CheatStore
 {
-    private static readonly JsonSerializerOptions Json = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-        WriteIndented = true,
-    };
 
-    private sealed class StoredFile { public List<CheatSet> Sets { get; set; } = new(); }
-    private sealed class PresetFile { public List<CheatPreset> Presets { get; set; } = new(); }
+    internal sealed class StoredFile { public List<CheatSet> Sets { get; set; } = new(); }
+    internal sealed class PresetFile { public List<CheatPreset> Presets { get; set; } = new(); }
 
     private readonly string _filePath;
     private readonly Dictionary<Guid, List<PatGroup>> _parsed = new();
@@ -246,7 +240,7 @@ internal sealed class CheatStore
         if (path is null || !File.Exists(path)) return new List<CheatPreset>();
         try
         {
-            var file = JsonSerializer.Deserialize<PresetFile>(File.ReadAllText(path, Encoding.UTF8), Json);
+            var file = JsonSerializer.Deserialize(File.ReadAllText(path, Encoding.UTF8), CheatJsonContext.Default.PresetFile);
             return (file?.Presets ?? new List<CheatPreset>())
                 .OrderBy(p => p.Title, StringComparer.CurrentCulture).ToList();
         }
@@ -318,7 +312,7 @@ internal sealed class CheatStore
         try
         {
             if (!File.Exists(_filePath)) return;
-            Sets = JsonSerializer.Deserialize<StoredFile>(File.ReadAllText(_filePath, Encoding.UTF8), Json)?.Sets
+            Sets = JsonSerializer.Deserialize(File.ReadAllText(_filePath, Encoding.UTF8), CheatJsonContext.Default.StoredFile)?.Sets
                    ?? new List<CheatSet>();
         }
         catch { Sets = new List<CheatSet>(); return; }
@@ -354,9 +348,21 @@ internal sealed class CheatStore
             string? dir = Path.GetDirectoryName(_filePath);
             if (dir is not null) Directory.CreateDirectory(dir);
             string tmp = _filePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(new StoredFile { Sets = Sets }, Json), new UTF8Encoding(false));
+            File.WriteAllText(tmp, JsonSerializer.Serialize(new StoredFile { Sets = Sets }, CheatJsonContext.Default.StoredFile), new UTF8Encoding(false));
             File.Move(tmp, _filePath, overwrite: true);
         }
         catch { /* best effort, like the settings file */ }
     }
+}
+
+/// <summary>Source-generated serializer for cheat files (NativeAOT has no reflection serializer):
+/// camelCase, case-insensitive on read, indented on write.</summary>
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    PropertyNameCaseInsensitive = true,
+    WriteIndented = true)]
+[JsonSerializable(typeof(CheatStore.StoredFile))]
+[JsonSerializable(typeof(CheatStore.PresetFile))]
+internal sealed partial class CheatJsonContext : JsonSerializerContext
+{
 }

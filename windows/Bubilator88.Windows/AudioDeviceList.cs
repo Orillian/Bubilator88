@@ -1,5 +1,6 @@
 using System.Collections.Generic;
-using NAudio.CoreAudioApi;
+using Windows.Devices.Enumeration;
+using Windows.Media.Devices;
 
 namespace Bubilator88.Windows;
 
@@ -25,11 +26,19 @@ internal static class AudioDeviceList
         var result = new List<AudioDeviceInfo> { AudioDeviceInfo.SystemDefault };
         try
         {
-            using var enumerator = new MMDeviceEnumerator();
-            foreach (var device in enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
+            // WinRT enumeration (NativeAOT cannot use NAudio's classic COM interop); the
+            // completion handler runs on the thread pool, so waiting here cannot deadlock the UI.
+            using var done = new System.Threading.ManualResetEventSlim();
+            var op = DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector());
+            op.Completed = (_, _) => done.Set();
+            done.Wait();
+            var found = op.GetResults();
+            foreach (var device in found)
             {
-                result.Add(new AudioDeviceInfo(device.ID, device.FriendlyName));
-                device.Dispose();
+                // Id is "\\?\SWD#MMDEVAPI#{0.0.0.00000000}.{guid}#{interface}"; XAudio2 wants the middle part.
+                string[] parts = device.Id.Split('#');
+                string id = parts.Length >= 3 && parts[1].Equals("MMDEVAPI", System.StringComparison.OrdinalIgnoreCase) ? parts[2] : device.Id;
+                result.Add(new AudioDeviceInfo(id, device.Name));
             }
         }
         catch

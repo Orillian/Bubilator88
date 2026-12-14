@@ -40,7 +40,7 @@
 param(
     [string]$Version = "0.0.0-dev",
     [string]$PackageName = "Bubilator88",
-    [ValidateSet('Both', 'SingleFile', 'SharedRuntime')]
+    [ValidateSet('Both', 'SingleFile', 'SharedRuntime', 'NativeAot')]
     [string]$Variant = 'Both',
     [ValidateSet('Release', 'Debug')]
     [string]$Configuration = 'Release',
@@ -202,12 +202,18 @@ if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
 
 Step "dotnet publish (win-x64, $Variant, Version=$Version)"
 $csproj = Join-Path $ShellDir 'Bubilator88.Windows.csproj'
-$winAppSdkSelfContained = if ($Variant -eq 'SingleFile') { 'true' } else { 'false' }
-$dotnetSelfContained = if ($Variant -eq 'SingleFile') { 'true' } else { 'false' }
+$winAppSdkSelfContained = if ($Variant -in 'SingleFile', 'NativeAot') { 'true' } else { 'false' }
+$dotnetSelfContained = if ($Variant -in 'SingleFile', 'NativeAot') { 'true' } else { 'false' }
+# NativeAot: ILC needs the MSVC linker, which finds it through vswhere.exe (not on PATH by default).
+$publishAot = if ($Variant -eq 'NativeAot') { 'true' } else { 'false' }
+if ($Variant -eq 'NativeAot') {
+    $vsInstaller = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
+    if ((Test-Path $vsInstaller) -and ($env:PATH -notlike "*$vsInstaller*")) { $env:PATH += ";$vsInstaller" }
+}
 & dotnet publish $csproj `
     -c $Configuration -r win-x64 -p:Platform=x64 --self-contained $dotnetSelfContained `
     -p:WindowsAppSDKSelfContained=$winAppSdkSelfContained `
-    -p:PublishSingleFile=false `
+    -p:PublishSingleFile=false -p:PublishAot=$publishAot `
     -p:Version=$Version `
     -o $publishDir
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish が失敗しました (exit $LASTEXITCODE)。" }
@@ -479,7 +485,7 @@ if ($Variant -eq 'SingleFile') {
     } finally {
         Remove-Item $stageDir -Recurse -Force -ErrorAction SilentlyContinue
     }
-} else {
+} elseif ($Variant -eq 'SharedRuntime') {
     @"
 Bubilator88 for Windows $Version — Shared Windows App SDK runtime edition
 
@@ -733,7 +739,7 @@ Write-Host "  Size:   $sizeMb MB"
 Write-Host "  SHA256: $hash"
 
 if ($env:GITHUB_OUTPUT) {
-    $prefix = if ($Variant -eq 'SingleFile') { 'single' } else { 'shared' }
+    $prefix = switch ($Variant) { 'SingleFile' { 'single' } 'NativeAot' { 'aot' } default { 'shared' } }
     Add-Content -Path $env:GITHUB_OUTPUT -Value "${prefix}_zip_path=$zipPath"
     Add-Content -Path $env:GITHUB_OUTPUT -Value "${prefix}_zip_name=$zipName"
     Add-Content -Path $env:GITHUB_OUTPUT -Value "${prefix}_sha256=$hash"
