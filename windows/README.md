@@ -150,6 +150,23 @@ New-Item -ItemType Directory -Force ..\Bubilator88\windows\Bubilator88.Windows\n
 Copy-Item .build\release\Bubilator88C.dll ..\Bubilator88\windows\Bubilator88.Windows\native\
 ```
 
+> **環境の注意**:
+>
+> - `swift build` が `could not find CLI tool 'link'` で失敗する場合は、MSVC の環境が
+>   シェルに入っていない。「Developer PowerShell for VS」で実行するか、事前に
+>   `vcvars64.bat`（`...\VC\Auxiliary\Build\`）を通す。
+> - `unable to load standard library for target 'x86_64-unknown-windows-msvc'` で失敗する場合は、
+>   環境変数 `SDKROOT` が空。Swift インストーラーが設定する値
+>   （`%LOCALAPPDATA%\Programs\Swift\Platforms\<version>\Windows.platform\Developer\SDKs\Windows.sdk\`）
+>   を設定してから、シェルを開き直す。
+> - Swift 6.4 では `.build\release` のシンボリックリンクを作れず警告が出ることがある。
+>   その場合 DLL は `.build\out\Products\Release-windows-x86_64\Bubilator88C.dll` にある
+>   ので、上の `Copy-Item` の元をそのパスに読み替える。
+> - mise を使っている場合: .NET 10 を入れただけでは `dotnet` のシムが有効なバージョンを
+>   決められず、`dotnet --list-sdks` に .NET 10 SDK が出ないことがある
+>   （`mise ls` に `does not have a version set` と出る）。`mise use -g dotnet@10` で
+>   既定のバージョンを指定する。
+
 まずコア健全性を確認(macOS と同じ結果になるはず):
 
 ```powershell
