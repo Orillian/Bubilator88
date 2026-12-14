@@ -101,6 +101,7 @@ public sealed partial class MainWindow
                 var (dipSw1, dipSw2Base) = BootSelection();
                 host.ConfigureForLaunch(_clock8MHz, dipSw1, dipSw2Base, _extRamCards, _monitorType,
                     _memoryWaitDip, req.BootStrap);
+                UpdateTextScanlineExempt();
                 _sliceIndex = 0;
                 SyncBootConfigUi();
                 _ocr.Reset();

@@ -359,6 +359,7 @@ public sealed partial class MainWindow : Window
         if (_host is null) return;
         var (dipSw1, dipSw2Base) = BootSelection();
         _host.Configure(clockOverride ?? _clock8MHz, dipSw1, dipSw2Base, preserveRam, _extRamCards, _monitorType, _memoryWaitDip);
+        UpdateTextScanlineExempt();
         ModeLabel.Text = _bootModeIndex switch
         {
             1 => "N88-V1H",
@@ -1455,9 +1456,24 @@ public sealed partial class MainWindow : Window
     private void ApplyVideoFilter()
     {
         var filter = ParseFilter(_videoFilter);
-        _screen?.SetFilter(filter, _scanlineEnabled);
-        _needsRepresent = true;
+        UpdateTextScanlineExempt();
         ScanlineItem.IsEnabled = D3DScreen.FilterSupportsScanlines(filter);
+    }
+
+    /// Whether the text layer stays out of the scanline dimming (macOS
+    /// textScanlineExempt). A 24kHz CRTC draws each character row on 16 rasters, so
+    /// text fills all 400 lines while 200-line graphics leave a gap; on 15kHz text
+    /// shares the graphics' 200 lines and takes the same gaps. Follows the monitor
+    /// the machine was last reset with, so call it after anything that changes the
+    /// filter, the scanlines or the machine's monitor.
+    private void UpdateTextScanlineExempt()
+    {
+        var filter = ParseFilter(_videoFilter);
+        bool scanlines = _scanlineEnabled && D3DScreen.FilterSupportsScanlines(filter);
+        bool exempt = scanlines && (_host?.MonitorType ?? _monitorType) == NativeApi.Monitor24kHz;
+        if (_host is not null) _host.MarkTextPixels = exempt;
+        _screen?.SetFilter(filter, _scanlineEnabled, exempt);
+        _needsRepresent = true;
     }
 
     private void SyncVideoFilterMenu()
@@ -1660,6 +1676,7 @@ public sealed partial class MainWindow : Window
         // into the setting so the next Reset does not change the frame rate back.
         _monitorType = meta?.MonitorType == NativeApi.Monitor15kHz ? NativeApi.Monitor15kHz : NativeApi.Monitor24kHz;
         if (_host is not null) _host.MonitorType = _monitorType;
+        UpdateTextScanlineExempt();
 
         // The state brings its own extended RAM, or none; match the setting so
         // the next Reset does not install a different size.

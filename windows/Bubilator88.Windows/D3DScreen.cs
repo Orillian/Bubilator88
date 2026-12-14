@@ -72,8 +72,16 @@ internal sealed unsafe class D3DScreen : IDisposable
             return o;
         }
 
+        // scanlineEnabled is a bit field: bit 0 = scanlines on, bit 1 = leave text
+        // pixels at full brightness. ScreenRenderer tags those with alpha 0xFE
+        // (everything else stays 0xFF); Load is a nearest fetch, so the test stays
+        // hard even when the color path interpolates (macOS scanlineMultiplier).
         float scanlineMultiplier(float2 uv) {
-            if (scanlineEnabled == 0) return 1.0;
+            if ((scanlineEnabled & 1) == 0) return 1.0;
+            if ((scanlineEnabled & 2) != 0) {
+                int2 tp = int2(clamp(uv * textureDimensions, float2(0, 0), textureDimensions - 1.0));
+                if (Tex.Load(int3(tp, 0)).a < 0.999) return 1.0;
+            }
             float srcY = uv.y * textureDimensions.y;
             if (textureDimensions.y > 300.0) {
                 return step(1.0, fmod(srcY, 2.0)) < 0.5 ? 1.0 : 0.3;
@@ -497,6 +505,7 @@ internal sealed unsafe class D3DScreen : IDisposable
     private bool _aiHasUpload;
 
     private ScreenFilter _filter = ScreenFilter.None;
+    private bool _textScanlineExempt;
     private bool _scanlineEnabled;
     private FullscreenScaling _scaling = FullscreenScaling.Fit;   // fullscreen viewport mode (host-controlled; Fit when windowed)
 
@@ -569,8 +578,9 @@ internal sealed unsafe class D3DScreen : IDisposable
     }
 
     /// <summary>Select the active video filter + scanline state (host menu).</summary>
-    public void SetFilter(ScreenFilter filter, bool scanlineEnabled)
+    public void SetFilter(ScreenFilter filter, bool scanlineEnabled, bool textScanlineExempt = false)
     {
+        _textScanlineExempt = textScanlineExempt;
         // Reset phosphor persistence when entering CRT so no stale ghost frame
         // bleeds in (matches macOS updateVideoFilter).
         if (filter == ScreenFilter.Crt && _filter != ScreenFilter.Crt)
@@ -747,7 +757,8 @@ internal sealed unsafe class D3DScreen : IDisposable
         var p = new FilterParams
         {
             TexW = texW, TexH = texH, OutW = outW, OutH = outH,
-            Scanline = scanline ? 1u : 0u,
+            // bit 0 = scanlines on, bit 1 = exempt text pixels (see the shader).
+            Scanline = scanline ? (_textScanlineExempt ? 3u : 1u) : 0u,
             Is400 = is400 ? 1u : 0u,
             HqOffset = HqOffset, HqGradient = HqGradient, HqMaxBlend = HqMaxBlend, HqPadding = 0,
             PersistR = persist ? PersistR : 0, PersistG = persist ? PersistG : 0,
@@ -845,7 +856,7 @@ internal sealed unsafe class D3DScreen : IDisposable
             ScreenFilter.Enhanced => _psXbrz,   // 400-line Enhanced = xBRZ (no HQ pass)
             _ => UseSharpBilinear ? _psSharpBilinear : _psNearest,   // None, Linear
         };
-        bool scanline = _scanlineEnabled && FilterSupportsScanlines(_filter);
+        bool scanline = _scanlineEnabled && FilterSupportsScanlines(_filter) && !_lastIs400Line;   // off in real 400-line modes, like macOS
         WriteParams(_srcWidth, texH, vw, vh, scanline, texH > 300, false);
 
         _ctx.OMSetRenderTargets(_rtv);
@@ -1108,7 +1119,7 @@ internal sealed unsafe class D3DScreen : IDisposable
                     ScreenFilter.Crt => _psNearest,   // no persistence yet → plain
                     _ => UseSharpBilinear ? _psSharpBilinear : _psNearest,
                 };
-                bool scanline = _scanlineEnabled && FilterSupportsScanlines(_filter);
+                bool scanline = _scanlineEnabled && FilterSupportsScanlines(_filter) && !_lastIs400Line;   // off in real 400-line modes, like macOS
                 WriteParams(_srcWidth, texH, width, height, scanline, texH > 300, false);
                 _ctx.OMSetRenderTargets(captureRtv);
                 _ctx.PSSetShader(ps);

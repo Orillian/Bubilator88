@@ -354,8 +354,16 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
     {
         lock (SyncRoot)
             fixed (byte* p = _pixels)
-                NativeApi.b88_render_rgba(_handle, p, _pixels.Length, blinkCursor ? 1 : 0);
+                NativeApi.b88_render_rgba_ex(_handle, p, _pixels.Length, blinkCursor ? 1 : 0,
+                                             MarkTextPixels ? 1 : 0);
     }
+
+    /// <summary>
+    /// Tag text-layer pixels with alpha 0xFE for the display shader. Set only while
+    /// scanlines are on and the text is exempt (24kHz), so the tag stays out of the
+    /// screenshot, OCR and AI-upscale consumers of the shared pixel buffer.
+    /// </summary>
+    public volatile bool MarkTextPixels;
 
     /// <summary>Run one frame and composite into the internal pixel buffer.</summary>
     public void RunFrameAndRender(bool blinkCursor)
