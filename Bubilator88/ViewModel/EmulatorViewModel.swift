@@ -1608,6 +1608,10 @@ final class EmulatorViewModel {
     // user is physically holding. Same reasoning as a rewind.
     releaseAllKeys()
     let meta: SaveMeta? = saveStore.meta(for: path)
+    // The image numbers in `meta` count an archive's images in the order of the
+    // version the state was written under.
+    let archiveOrder = ArchiveOrder(
+      stateFileVersion: (try? SaveStateFile.parseHeader(Array(fileData.prefix(SaveStateFile.headerSize))))?.version)
     // Outside the `if let meta` below on purpose. The restored CRTC geometry
     // was chosen by software for one particular monitor; leaving the machine
     // on whatever the picker currently says produces a frame rate no real
@@ -1660,8 +1664,8 @@ final class EmulatorViewModel {
       drive1FileName = nil
     }
     // Reconstruct MountedDiskInfo from saved source URL or restored disk
-    drive0Info = reconstructDiskInfo(drive: 0, disk: restored.disks[0], meta: meta)
-    drive1Info = reconstructDiskInfo(drive: 1, disk: restored.disks[1], meta: meta)
+    drive0Info = reconstructDiskInfo(drive: 0, disk: restored.disks[0], meta: meta, archiveOrder: archiveOrder)
+    drive1Info = reconstructDiskInfo(drive: 1, disk: restored.disks[1], meta: meta, archiveOrder: archiveOrder)
     syncActiveCheats()
     drive0WriteProtected = restored.writeProtected[0]
     drive1WriteProtected = restored.writeProtected[1]
@@ -1734,18 +1738,21 @@ final class EmulatorViewModel {
   ///
   /// `disk` is what the loaded state has in the drive, read by the caller under
   /// the emulation queue; nothing here touches the machine.
-  private func reconstructDiskInfo(drive: Int, disk: D88Disk?, meta: SaveMeta?) -> MountedDiskInfo? {
+  private func reconstructDiskInfo(drive: Int, disk: D88Disk?, meta: SaveMeta?,
+                                   archiveOrder: ArchiveOrder) -> MountedDiskInfo? {
     guard let disk else { return nil }
     let fileName = (drive == 0 ? drive0FileName : drive1FileName) ?? "Disk"
     let savedURLString = drive == 0 ? meta?.drive0SourceURL : meta?.drive1SourceURL
     let savedImageIndex = drive == 0 ? meta?.drive0ImageIndex : meta?.drive1ImageIndex
     let archiveEntry = drive == 0 ? meta?.drive0ArchiveEntry : meta?.drive1ArchiveEntry
 
-    if let urlString = savedURLString, let url = URL(string: urlString),
-       let data = try? Data(contentsOf: url) {
+    // A cached copy an older version named by file name alone may have moved.
+    let savedURL = savedURLString.flatMap { URL(string: $0) }
+      .map { DiskCacheManager.shared.currentURL(forCachedFile: $0) }
+    if let url = savedURL, let data = try? Data(contentsOf: url) {
 
       // Check if source is an archive
-      if let archiveEntries = ArchiveExtractor.extractDiskImages(data) {
+      if let archiveEntries = ArchiveExtractor.extractDiskImages(data, order: archiveOrder) {
         // Extract the archive into the cache to secure a write-back
         // destination. On failure fall back to nil and mount from the in-memory
         // data.
@@ -1755,10 +1762,14 @@ final class EmulatorViewModel {
                                                entries: archiveEntries)
         if let entryName = archiveEntry {
           // Specific entry within archive
-          if let entry = archiveEntries.first(where: { $0.filename == entryName }) {
+          // States saved before cached names carried the folder hold the file
+          // name alone.
+          let matched = archiveEntries.first(where: { $0.path == entryName })
+            ?? archiveEntries.first(where: { $0.filename == entryName })
+          if let entry = matched {
             let allImages = D88Disk.parseAll(data: Array(cache.resolvedData(for: entry, in: cacheDir)))
             if !allImages.isEmpty {
-              let d88Name = (entryName as NSString).deletingPathExtension
+              let d88Name = (entry.filename as NSString).deletingPathExtension
               let imageNames = allImages.enumerated().map { i, d in
                 d.name.isEmpty ? (allImages.count > 1 ? "\(d88Name) #\(i)" : d88Name) : d.name
               }
@@ -1766,10 +1777,10 @@ final class EmulatorViewModel {
                                            startIndex: 0, count: allImages.count)]
               let index = min(savedImageIndex ?? 0, allImages.count - 1)
               let cacheEntryURL = cacheDir.flatMap {
-                cache.cachedEntryURL(in: $0, entryName: entryName)
+                cache.cachedEntryURL(in: $0, entryName: entry.path)
               }
               return MountedDiskInfo(sourceURL: cacheEntryURL,
-                                     archiveEntryName: entryName,
+                                     archiveEntryName: entry.path,
                                      originArchiveURL: url,
                                      imageNames: imageNames,
                                      currentImageIndex: index, fileName: fileName,

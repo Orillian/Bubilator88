@@ -96,6 +96,126 @@ struct DiskCacheManagerTests {
     #expect(modifiedMTime == afterMTime)
   }
 
+  @Test("ensureCached: same file name in two folders keeps both, under the folder-qualified name")
+  func ensureCachedKeepsSameNamesApart() throws {
+    let (cache, root) = makeTempCache()
+    defer { try? FileManager.default.removeItem(at: root) }
+
+    let entries = [
+      ArchiveEntry(filename: "Disk A.d88", data: Data([0xA1]), path: "Disk A.d88"),
+      ArchiveEntry(filename: "Disk A.d88", data: Data([0xB1]), path: "alts/Disk A.d88")
+    ]
+    let dir = try cache.ensureCached(archiveURL: URL(filePath: "/tmp/d.zip"),
+                                     archiveData: Data(repeating: 2, count: 64), entries: entries)
+    #expect(try Data(contentsOf: dir.appending(component: "Disk A.d88")) == Data([0xA1]))
+    let altName = DiskCacheManager.cacheFileName(forPath: "alts/Disk A.d88")
+    #expect(altName.hasPrefix("Disk A~") && altName.hasSuffix(".d88"))
+    #expect(try Data(contentsOf: dir.appending(component: altName)) == Data([0xB1]))
+    #expect(cache.cachedEntryURL(in: dir, entryName: "alts/Disk A.d88") != nil)
+  }
+
+  @Test("ensureCached: a copy cached under the bare file name moves to the folder-qualified name")
+  func ensureCachedMigratesOldName() throws {
+    let (cache, root) = makeTempCache()
+    defer { try? FileManager.default.removeItem(at: root) }
+
+    let data = Data(repeating: 3, count: 64)
+    let dir = cache.cacheDirectoryURL(for: data)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    // What an older version left: the guest's writes, under the bare name.
+    try Data([0x99]).write(to: dir.appending(component: "Disk A [Alt 1].d88"))
+
+    let entry = ArchiveEntry(filename: "Disk A [Alt 1].d88", data: Data([0x01]),
+                             path: "alts/Disk A [Alt 1].d88")
+    _ = try cache.ensureCached(archiveURL: URL(filePath: "/tmp/d.zip"), archiveData: data,
+                               entries: [entry])
+    let newName = DiskCacheManager.cacheFileName(forPath: "alts/Disk A [Alt 1].d88")
+    #expect(try Data(contentsOf: dir.appending(component: newName)) == Data([0x99]))
+    #expect(!FileManager.default.fileExists(atPath: dir.appending(component: "Disk A [Alt 1].d88").path))
+  }
+
+  @Test("ensureCached: a bare-name copy is left alone when two entries share the name")
+  func ensureCachedSkipsAmbiguousMigration() throws {
+    let (cache, root) = makeTempCache()
+    defer { try? FileManager.default.removeItem(at: root) }
+
+    let data = Data(repeating: 4, count: 64)
+    let dir = cache.cacheDirectoryURL(for: data)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    try Data([0x99]).write(to: dir.appending(component: "X.d88"))
+
+    let entries = [
+      ArchiveEntry(filename: "X.d88", data: Data([0x01]), path: "a/X.d88"),
+      ArchiveEntry(filename: "X.d88", data: Data([0x02]), path: "b/X.d88")
+    ]
+    _ = try cache.ensureCached(archiveURL: URL(filePath: "/tmp/d.zip"), archiveData: data,
+                               entries: entries)
+    #expect(try Data(contentsOf: dir.appending(component: DiskCacheManager.cacheFileName(forPath: "a/X.d88"))) == Data([0x01]))
+    #expect(try Data(contentsOf: dir.appending(component: DiskCacheManager.cacheFileName(forPath: "b/X.d88"))) == Data([0x02]))
+  }
+
+  @Test("currentURL: a state's old cached path leads to the moved copy")
+  func currentURLFollowsMigration() throws {
+    let (cache, root) = makeTempCache()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let data = Data(repeating: 8, count: 64)
+    let dir = cache.cacheDirectoryURL(for: data)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    try Data([0x99]).write(to: dir.appending(component: "Disk A.d88"))
+    let old = dir.appending(component: "Disk A.d88")
+    #expect(cache.currentURL(forCachedFile: old) == old)  // still there: unchanged
+
+    let entry = ArchiveEntry(filename: "Disk A.d88", data: Data([1]), path: "Game/Disk A.d88")
+    _ = try cache.ensureCached(archiveURL: URL(filePath: "/tmp/d.zip"), archiveData: data,
+                               entries: [entry])
+    let now = cache.currentURL(forCachedFile: old)
+    #expect(now != old)
+    #expect(try Data(contentsOf: now) == Data([0x99]))
+    // Outside the cache, nothing is looked up.
+    let elsewhere = URL(filePath: "/tmp/nope/Disk A.d88")
+    #expect(cache.currentURL(forCachedFile: elsewhere) == elsewhere)
+  }
+
+  @Test("cacheFileName: a root entry keeps its name, a folder entry gets a path hash")
+  func cacheFileNameShape() {
+    #expect(DiskCacheManager.cacheFileName(forPath: "Disk A.d88") == "Disk A.d88")
+    let n = DiskCacheManager.cacheFileName(forPath: "alts/Disk A.d88")
+    #expect(n.hasPrefix("Disk A~") && n.hasSuffix(".d88"))
+    #expect(!n.contains("/"))
+  }
+
+  @Test("cacheFileName: paths that flatten alike stay apart")
+  func cacheFileNameNoFlattenCollision() {
+    let names = ["a/b_c.d88", "a_b/c.d88", "alts/Disk.d88", "alts_Disk.d88"]
+      .map(DiskCacheManager.cacheFileName(forPath:))
+    #expect(Set(names).count == names.count)
+  }
+
+  @Test("cacheFileName: a long Japanese path still makes a short name, and a write succeeds")
+  func cacheFileNameLongPath() throws {
+    let folder = String(repeating: "とても長いゲームの名前（メーカー）", count: 4)
+    let path = "\(folder)/\(folder) [FD]/\(folder) (Disk A).d88"
+    let name = DiskCacheManager.cacheFileName(forPath: path)
+    #expect(name.utf8.count <= 255)
+    #expect(name.hasSuffix(".d88"))
+    let (cache, root) = makeTempCache()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let entry = ArchiveEntry(filename: (path as NSString).lastPathComponent, data: Data([7]), path: path)
+    let dir = try cache.ensureCached(archiveURL: URL(filePath: "/tmp/d.zip"),
+                                     archiveData: Data(repeating: 5, count: 64), entries: [entry])
+    #expect(cache.cachedEntryURL(in: dir, entryName: path) != nil)
+  }
+
+  @Test("ensureCached: a root entry is not moved or renamed")
+  func ensureCachedRootEntryKeepsName() throws {
+    let (cache, root) = makeTempCache()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let dir = try cache.ensureCached(archiveURL: URL(filePath: "/tmp/d.zip"),
+                                     archiveData: Data(repeating: 6, count: 64),
+                                     entries: [makeEntry("Disk A.d88")])
+    #expect(FileManager.default.fileExists(atPath: dir.appending(component: "Disk A.d88").path))
+  }
+
   @Test("ensureCached: entries with same basename across folders do not collide")
   func ensureCachedNoCollisionAcrossFolders() throws {
     let (cache, root) = makeTempCache()
@@ -109,8 +229,8 @@ struct DiskCacheManagerTests {
     ]
     let dir = try cache.ensureCached(archiveURL: url, archiveData: data, entries: entries)
 
-    let a = try Data(contentsOf: dir.appending(component: "diskA_wizardry.d88"))
-    let b = try Data(contentsOf: dir.appending(component: "diskB_wizardry.d88"))
+    let a = try Data(contentsOf: dir.appending(component: DiskCacheManager.cacheFileName(forPath: "diskA/wizardry.d88")))
+    let b = try Data(contentsOf: dir.appending(component: DiskCacheManager.cacheFileName(forPath: "diskB/wizardry.d88")))
     #expect(a == Data([0xA1]))
     #expect(b == Data([0xB1]))
   }

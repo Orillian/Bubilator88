@@ -17,7 +17,7 @@ struct ArchiveFilePickerView: View {
             onSelect(index)
           } label: {
             HStack {
-              Text(entry.filename)
+              Text(entry.path)
               Spacer()
               Text(formatSize(entry.data.count))
                 .font(.caption.monospacedDigit())

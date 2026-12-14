@@ -243,6 +243,11 @@ extension EmulatorViewModel {
 
     for drive in 0..<LaunchRequest.driveCount {
       if let mount = resolved.first(where: { $0.drive == drive }) {
+        if let flattened = mount.flattenedInfo {
+          mountLaunchedArchiveImage(flattened, disk: mount.located.images[mount.located.localIndex],
+                                    drive: drive)
+          continue
+        }
         mountDiskExplicit(disks: mount.located.images, imageIndex: mount.located.localIndex,
                           url: mount.located.url, drive: drive,
                           archiveEntryName: mount.located.archiveEntryName,
@@ -359,8 +364,9 @@ extension EmulatorViewModel {
             comment: "Error: the image number given in the launch arguments is past the end of the D88 file. %1 file path, %2 requested 1-based image number, %3 number of images in the file"),
           mount.path, mount.imageIndex + 1, parsed[mount.path]?.imageCount ?? 0))
       }
-      resolved.append(ResolvedLaunchMount(drive: mount.drive, located: located,
-                                          originArchiveURL: source.originArchiveURL))
+      resolved.append(ResolvedLaunchMount(
+        drive: mount.drive, located: located, originArchiveURL: source.originArchiveURL,
+        flattenedInfo: source.flattenedInfo?.withImageIndex(mount.imageIndex)))
     }
     return .success(resolved)
   }
@@ -451,15 +457,14 @@ extension EmulatorViewModel {
 
   /// The archive half of `validateLaunchDisk`. The images of all entries form
   /// one numbered list, in the order `ArchiveExtractor` returns the entries
-  /// (file-name order). Each entry stays its own source so that write-back addresses a
+  /// (`ArchiveOrder.rootFirst`). Each entry stays its own source so that write-back addresses a
   /// bank that exists in the entry's file.
   private func validateLaunchArchive(_ url: URL, data: Data,
                                      entries extracted: [ArchiveEntry]) -> LaunchDiskValidationResult {
     let cache = DiskCacheManager.shared
-    let sorted = extracted
     let cacheDir: URL
     do {
-      cacheDir = try cache.ensureCached(archiveURL: url, archiveData: data, entries: sorted)
+      cacheDir = try cache.ensureCached(archiveURL: url, archiveData: data, entries: extracted)
     } catch {
       return .failure(String(format: String(
           localized:           "Cannot extract \"%1$@\": %2$@",
@@ -467,16 +472,16 @@ extension EmulatorViewModel {
         url.path, error.localizedDescription))
     }
     var sourceEntries: [LaunchDiskSource.Entry] = []
-    for entry in sorted {
+    for entry in extracted {
       let images = D88Disk.parseAll(data: Array(cache.resolvedData(for: entry, in: cacheDir)))
       guard !images.isEmpty,
-            let entryURL = cache.cachedEntryURL(in: cacheDir, entryName: entry.filename)
+            let entryURL = cache.cachedEntryURL(in: cacheDir, entryName: entry.path)
       else {
         // Skipping shifts the numbering of every later image, so leave a trace.
         launchLog.warning("Skipped \(entry.filename) in \(url.lastPathComponent): no D88 image")
         continue
       }
-      sourceEntries.append(.init(url: entryURL, archiveEntryName: entry.filename, images: images))
+      sourceEntries.append(.init(url: entryURL, archiveEntryName: entry.path, images: images))
     }
     guard !sourceEntries.isEmpty else {
       return .failure(String(format: String(
@@ -484,7 +489,26 @@ extension EmulatorViewModel {
           comment: "Error: an archive named in the launch arguments holds no D88 disk image. %@ is the file path"),
         url.path))
     }
-    return .success(LaunchDiskSource(entries: sourceEntries, originArchiveURL: url))
+    var names: [String] = []
+    var sources: [MountedDiskInfo.ImageSource] = []
+    var groups: [DiskImageGroup] = []
+    for entry in sourceEntries {
+      let baseName = (((entry.archiveEntryName ?? "") as NSString).lastPathComponent as NSString)
+        .deletingPathExtension
+      groups.append(DiskImageGroup(d88FileName: baseName, startIndex: names.count,
+                                   count: entry.images.count))
+      for (local, disk) in entry.images.enumerated() {
+        names.append(disk.name.isEmpty ? baseName : disk.name)
+        sources.append(.init(url: entry.url, localIndex: local))
+      }
+    }
+    let info = MountedDiskInfo(
+      sourceURL: sources[0].url, archiveEntryName: nil, originArchiveURL: url,
+      imageNames: names, currentImageIndex: 0,
+      fileName: url.deletingPathExtension().lastPathComponent,
+      imageGroups: groups, imageSources: sources)
+    return .success(LaunchDiskSource(entries: sourceEntries, originArchiveURL: url,
+                                     flattenedInfo: info))
   }
 }
 
@@ -509,6 +533,9 @@ struct LaunchDiskSource {
 
   let entries: [Entry]
   let originArchiveURL: URL?
+  /// Archive only: every image of every entry as one list, as the GUI mount
+  /// builds it, so the image list shows all of them rather than one entry's.
+  var flattenedInfo: MountedDiskInfo?
 
   var imageCount: Int { entries.reduce(0) { $0 + $1.images.count } }
 
@@ -552,4 +579,7 @@ private struct ResolvedLaunchMount {
   let drive: Int
   let located: LaunchDiskSource.Located
   let originArchiveURL: URL?
+  /// For an archive: the list of every image in it with `located`'s image
+  /// current, so the drive menu shows them all. nil for a plain D88 or a playlist entry.
+  var flattenedInfo: MountedDiskInfo?
 }
