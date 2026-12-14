@@ -94,7 +94,8 @@ jobs:
       # Bubilator88Core のユニットテストを Windows 上でも回す。
       # ビルドが通っても壊れうる差分 (セーブステート形式、時刻/ロケール依存、
       # エンディアン以外の Foundation 差異) はここでしか捕まらない。
-      - name: Build & test (Windows)
+      - name: Build & test (Windows, NativeAOT package)
+        id: package
         shell: pwsh
         run: |
           ./scripts/build-windows-package.ps1 `
@@ -105,3 +106,14 @@ jobs:
       - name: Check Windows shell tests
         shell: pwsh
         run: dotnet test windows/Bubilator88.Windows.Tests/Bubilator88.Windows.Tests.csproj -c Release
+
+      # The NativeAOT package from the build above, so a PR's exact build can be
+      # downloaded and tried. LFS is not fetched in CI (-SkipModelCheck), so the AI
+      # model files in this zip are pointer files: AI filters will not work in it.
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: Bubilator88-Windows-ci
+          path: ${{ steps.package.outputs.zip_path }}
+          if-no-files-found: error
+          retention-days: 7
