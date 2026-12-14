@@ -1456,7 +1456,7 @@ public sealed partial class MainWindow : Window
     private void ApplyVideoFilter()
     {
         var filter = ParseFilter(_videoFilter);
-        UpdateTextScanlineExempt();
+        UpdateTextScanlineExempt(rerender: true);
         ScanlineItem.IsEnabled = D3DScreen.FilterSupportsScanlines(filter);
     }
 
@@ -1466,7 +1466,10 @@ public sealed partial class MainWindow : Window
     /// shares the graphics' 200 lines and takes the same gaps. Follows the monitor
     /// the machine was last reset with, so call it after anything that changes the
     /// filter, the scanlines or the machine's monitor.
-    private void UpdateTextScanlineExempt()
+    /// <param name="rerender">Render the current frame again when the tagging
+    /// changed, for callers that change it without a following publish (a filter
+    /// or scanline change while paused). Reset, launch and state load publish anyway.</param>
+    private void UpdateTextScanlineExempt(bool rerender = false)
     {
         var filter = ParseFilter(_videoFilter);
         bool scanlines = _scanlineEnabled && D3DScreen.FilterSupportsScanlines(filter);
@@ -1537,8 +1540,12 @@ public sealed partial class MainWindow : Window
                      ?? new byte[EmulatorHost.ScreenWidth * EmulatorHost.ScreenHeight * 4];
         return (raw, EmulatorHost.ScreenWidth, EmulatorHost.ScreenHeight);
     }
+        bool tagChanged = _host is not null && _host.MarkTextPixels != exempt;
 
     private async void OnSaveScreenshot(object sender, RoutedEventArgs e)
+        // The frame on screen was rendered under the old tagging; while paused
+        // no tick would replace it, so render it again.
+        if (tagChanged && rerender) PublishCurrentFrame();
     {
         if (_host is null) return;
         var (pixels, cw, ch) = CaptureFrame();   // snapshot (filtered) before awaits
@@ -1601,6 +1608,8 @@ public sealed partial class MainWindow : Window
     }
 
     private async void OnQuickSave(object sender, RoutedEventArgs e) => await SaveToSlotAsync(-1);
+        // Text pixels may carry the 0xFE scanline-exemption tag in alpha; an image is opaque.
+        for (int i = 3; i < raw.Length; i += 4) raw[i] = 0xFF;
     private async void OnQuickLoad(object sender, RoutedEventArgs e) => await LoadFromSlotAsync(-1);
     private async void OnSaveStateSheet(object sender, RoutedEventArgs e) => await ShowSlotDialogAsync(save: true);
     private async void OnLoadStateSheet(object sender, RoutedEventArgs e) => await ShowSlotDialogAsync(save: false);

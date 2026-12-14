@@ -360,8 +360,10 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
 
     /// <summary>
     /// Tag text-layer pixels with alpha 0xFE for the display shader. Set only while
-    /// scanlines are on and the text is exempt (24kHz), so the tag stays out of the
-    /// screenshot, OCR and AI-upscale consumers of the shared pixel buffer.
+    /// scanlines are on and the text is exempt (24kHz). While set, <see cref="Pixels"/>
+    /// holds 0xFE alpha on text pixels, so every reader of it that treats the frame as
+    /// an opaque image must ignore alpha or force it to 0xFF: the thumbnail and the
+    /// screenshot fallback do; OCR and the AI upscaler read RGB only.
     /// </summary>
     public volatile bool MarkTextPixels;
 
