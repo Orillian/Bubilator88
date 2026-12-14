@@ -1,6 +1,6 @@
 {
-  "core_revision": "45d10801df4fa634c9843c72f87e8cc425a617f9",
-  "core_version": "1.16.5",
+  "core_revision": "6a7171bac4286fcde075ee2b2b99b7fad6525022",
+  "core_version": "1.17.0",
   "images": {
     "2D-basic.d88": {
       "size": 348848,

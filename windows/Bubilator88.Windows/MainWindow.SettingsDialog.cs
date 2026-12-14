@@ -222,6 +222,14 @@ public sealed partial class MainWindow
             Caption("Applied on next reset."),
         }));
 
+        var coldBootToggle = Toggle("Power cycle when a disk is dropped", _coldBootOnDrop, on =>
+        {
+            _coldBootOnDrop = on;
+            SaveSettings();
+        });
+        panel.Children.Add(Section("Disk", new FrameworkElement[] { coldBootToggle },
+            "When on, a disk or playlist dropped on the screen boots from a cold start."));
+
         var updateToggle = Toggle("Check for updates at launch", _automaticUpdateCheck, on =>
         {
             _automaticUpdateCheck = on;

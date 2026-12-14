@@ -239,6 +239,11 @@ internal static unsafe partial class NativeApi
     [LibraryImport(Dll)]
     public static partial int b88_render_rgba(IntPtr handle, byte* outPtr, int outLen, int blinkCursor);
 
+    /// b88_render_rgba plus markTextPixels: text-layer pixels get alpha 0xFE so the
+    /// display shader can exempt them from scanline dimming.
+    [LibraryImport(Dll)]
+    public static partial int b88_render_rgba_ex(IntPtr handle, byte* outPtr, int outLen, int blinkCursor, int markText);
+
     [LibraryImport(Dll)]
     public static partial int b88_drain_audio(IntPtr handle, float* outPtr, int maxPairs);
 

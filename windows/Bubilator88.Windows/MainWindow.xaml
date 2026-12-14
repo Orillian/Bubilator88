@@ -8,7 +8,8 @@
     Title="Bubilator88">
 
     <Grid x:Name="Root" IsTabStop="True" Background="Black" RequestedTheme="Dark"
-          KeyDown="OnKeyDown" KeyUp="OnKeyUp">
+          KeyDown="OnKeyDown" KeyUp="OnKeyUp"
+          AllowDrop="True" DragOver="OnRootDragOver" Drop="OnRootDrop">
 
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />

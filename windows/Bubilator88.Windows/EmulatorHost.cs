@@ -354,8 +354,18 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
     {
         lock (SyncRoot)
             fixed (byte* p = _pixels)
-                NativeApi.b88_render_rgba(_handle, p, _pixels.Length, blinkCursor ? 1 : 0);
+                NativeApi.b88_render_rgba_ex(_handle, p, _pixels.Length, blinkCursor ? 1 : 0,
+                                             MarkTextPixels ? 1 : 0);
     }
+
+    /// <summary>
+    /// Tag text-layer pixels with alpha 0xFE for the display shader. Set only while
+    /// scanlines are on and the text is exempt (24kHz). While set, <see cref="Pixels"/>
+    /// holds 0xFE alpha on text pixels, so every reader of it that treats the frame as
+    /// an opaque image must ignore alpha or force it to 0xFF: the thumbnail and the
+    /// screenshot fallback do; OCR and the AI upscaler read RGB only.
+    /// </summary>
+    public volatile bool MarkTextPixels;
 
     /// <summary>Run one frame and composite into the internal pixel buffer.</summary>
     public void RunFrameAndRender(bool blinkCursor)

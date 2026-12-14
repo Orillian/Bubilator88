@@ -66,7 +66,11 @@ internal static unsafe class StateSections
         var pixels = new byte[width * height * 4];
         for (int y = 0; y < height; y++)
             for (int x = 0; x < width; x++)
+            {
                 frame.Slice((y * 2 * 640 + x * 2) * 4, 4).CopyTo(pixels.AsSpan((y * width + x) * 4));
+                // A text pixel can carry 0xFE alpha (the scanline-exemption tag); the PNG is opaque.
+                pixels[(y * width + x) * 4 + 3] = 0xFF;
+            }
         fixed (byte* input = pixels)
         {
             int length = NativeApi.b88_encode_png(input, pixels.Length, width, height, null, 0);
