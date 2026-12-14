@@ -92,7 +92,6 @@ Windows の `MainWindow.xaml`・`MainWindow.*.cs`・`EmulatorHost*.cs`・`App.xa
 | `Automation*.cs` / `AppAutomationHost.cs` | MCP の通信・セッション・アプリ操作の橋渡し（[詳細](MCP.md)） |
 | `Bubilator88.Windows/native/` | ビルドした `Bubilator88C.dll` の配置先（git 管理外） |
 | `Bubilator88.Windows.Tests/` | UI 非依存のロジック・HTTP・ネイティブ連携の xUnit テスト |
-| `Bubilator88.Launcher/` | 共有ランタイム配布版の起動用ランチャー |
 
 上表でディレクトリを省略した `.cs` は `Bubilator88.Windows/` 内です。
 コアは別リポジトリ [bubio/Bubilator88Core](https://github.com/bubio/Bubilator88Core) の
@@ -253,57 +252,51 @@ dotnet test windows\Bubilator88.Windows.Tests\Bubilator88.Windows.Tests.csproj
 pwsh scripts\build-windows-package.ps1 -Version 1.2.3
 ```
 
-コア DLL をビルドし、Fast / Balanced モデル (Git LFS) を確認してから、次の2つを
-同じ Windows App SDK **2.5.1** で発行する。単一 EXE 版は .NET 10 を含み、
-共有ランタイム版は PC に導入された .NET 10 を使う。必要な Swift DLL は両方に
-同梱し、実機由来のROMと任意ダウンロードの Quality モデルは含まない。
-代替漢字ROM（ライセンス文書を含む）と代替リズム音は両方の配布物に同梱する。
+コア DLL をビルドし、Fast / Balanced モデル (Git LFS) を確認してから、シェルを
+**NativeAOT** (`-p:PublishAot=true`) で発行して ZIP にする。.NET 10 と Windows App SDK
+**2.5.1** のランタイムは含まれる (self-contained) ので、利用者側での別途インストールは不要。
+必要な Swift DLL も同梱し、実機由来のROMと任意ダウンロードの Quality モデルは含まない。
+代替漢字ROM（ライセンス文書を含む）と代替リズム音は同梱する。
 
-| ZIP | 内容 | 利用者側の前提 |
-| --- | --- | --- |
-| `Bubilator88-Windows-x64-<Version>-SingleFile.zip` | 単一の `Bubilator88.exe`。初回起動時に依存ファイルを `%TEMP%\.net\` に展開する | Windows App SDK の別途インストールは不要 |
-| `Bubilator88-Windows-x64-<Version>-SharedRuntime.zip` | 表に起動用ランチャー `Bubilator88.exe`、`app\` に EXE と依存ファイルを収めたフォルダ配布。WinUI 3 と .NET のランタイムは含めない | [Windows App SDK 2.5.1 ランタイム (x64)](https://aka.ms/windowsappsdk/2.5/2.5.1/windowsappruntimeinstall-x64.exe) と [.NET Runtime 10 (Windows x64)](https://dotnet.microsoft.com/download/dotnet/10.0) を導入。互換ランタイムが既にあれば再導入不要 |
+| ZIP | 内容 |
+| --- | --- |
+| `Bubilator88-Windows-x64-<Version>.zip` | `Bubilator88.exe` と依存ファイルを収めたフォルダ配布。展開して `Bubilator88.exe` を実行する |
 
-どちらの版も [Visual C++ 再頒布可能パッケージ (x64)](https://aka.ms/vc14/vc_redist.x64.exe)
+[Visual C++ 再頒布可能パッケージ (x64)](https://aka.ms/vc14/vc_redist.x64.exe)
 が必要。通常すでに入っているPCでは追加作業は不要。
-単一 EXE のファイル名は `Bubilator88.exe` のまま使う。2.5.1 の検証時に
-EXE 自体を別名へ変えると起動に失敗しており、ZIP の名前変更とは区別する。
+`Bubilator88.exe` のファイル名は変えずに使う (EXE 自体を別名へ変えると、unpackaged WinUI の
+起動に失敗する)。ZIP の名前変更とは区別する。`Bubilator88C.dll` や `swiftCore.dll` は
+EXE と同じフォルダに置いたままにする。ROM (`N88.ROM` 等) は従来どおり
+`%LOCALAPPDATA%\Bubilator88\` に配置する。
 
-#### 共有ランタイム版を試す
+### ビルドの前提
 
-まず上記の Windows App SDK ランタイムと .NET Runtime 10、必要なら Visual C++ 再頒布可能パッケージを
-導入する。すでに導入済みならこの手順は不要。次に
-`dist\Bubilator88-Windows-x64-<Version>-SharedRuntime.zip` を任意のフォルダへ
-展開し、表にある `Bubilator88.exe` (`app\Bubilator88.exe` を起動するだけの小さな
-ランチャー) を実行する。`app\Bubilator88.exe` から直接起動してもよい。
-ランチャーと `app\` フォルダは一緒に移動できる。`Bubilator88C.dll` や
-`swiftCore.dll` は `app\` 内で EXE と同じフォルダに置いたままにする。
-ROM (`N88.ROM` 等) は従来どおり
-`%LOCALAPPDATA%\Bubilator88\` に配置する。配布物に実機由来のROMは含まない。
-ランタイムが未導入の PC では起動できないのが共有版の仕様。
+- NativeAOT のリンクに **MSVC (Visual Studio の「C++ によるデスクトップ開発」)** が必要。
+  ILC は `vswhere.exe` でこれを探すので、スクリプトは Visual Studio Installer のフォルダを
+  PATH に足す。単体の `dotnet publish` を直接実行するときは自分で PATH に足すこと。
+- `Bubilator88.Windows.csproj` の既定は通常ビルド (JIT)。AOT になるのは
+  `-p:PublishAot=true` を付けた発行だけ (配布スクリプトが付ける)。開発中の `dotnet build` /
+  デバッグ実行は従来どおり。
+- NativeAOT ではリフレクション型の `System.Text.Json`、`[ComImport]` による古典 COM
+  マーシャリング、COM ラッパーに頼るライブラリは使えない。JSON は
+  `JsonContexts.cs` などのソース生成コンテキストを使い、COM は vtable を直接呼ぶか
+  WinRT の API を使う。`WinRT` を実装するクラスは `partial` にする。発行時の
+  IL2026 / IL3050 警告は実行時に壊れる箇所の目印として扱う。
 
-開発用に共有版だけを作り直す場合:
+開発用に作り直す場合:
 
 ```powershell
-pwsh scripts\build-windows-package.ps1 -Version 0.0.0-local -Variant SharedRuntime -SkipCoreBuild
+pwsh scripts\build-windows-package.ps1 -Version 0.0.0-local -SkipCoreBuild
 ```
 
 `-SkipCoreBuild` は `windows\Bubilator88.Windows\native\Bubilator88C.dll` が
 既にある場合に使う。コアもビルドし直す場合は外す。
 
-軽量版は展開したフォルダの `INSTALL-RUNTIME.txt` に導入先を記載する。WinUI 3 の
-ランタイムはアプリごとではなく Windows App SDK の共有パッケージとして導入される。
-同一の 2.5 系内では更新されたランタイムをブートストラッパーが選択するが、別の
-メジャー/マイナー系列だけを導入済みでも、このアプリの 2.5 系依存を満たさない。
-ランタイムは各アプリの ZIP に含めないので、複数アプリ・更新間で共有できる。
-
 スクリプトは依存 Swift DLL の選別、未使用ファイルの削除、起動スモークテスト、ZIP と
-SHA-256 の算出も行う。`-Variant SingleFile` または `-Variant SharedRuntime` で片方だけ
-作成できる。主なオプション: `-SkipCoreBuild` (既存 DLL を使い回す)、`-RunCoreTests`、
-`-SwiftRuntimeBin`、`-SkipSmokeTest` (GUI を起動できない環境向け)。CI と Windows
-リリースワークフローも両方を作り、リリースには2つの ZIP を添付する。共有版の
-起動スモークテスト前には CI が Windows App SDK 2.5.1 ランタイムと .NET 10 SDK
-（.NET 10 ランタイムを含む）を導入する。
+SHA-256 の算出も行う。主なオプション: `-SkipCoreBuild` (既存 DLL を使い回す)、
+`-RunCoreTests`、`-SwiftRuntimeBin`、`-SkipSmokeTest` (GUI を起動できない環境向け)。
+CI (`ci-windows.yml`) もこのスクリプトで同じ NativeAOT ビルドとスモークテストを実行するので、
+AOT で壊れる変更は PR の時点で検出される。リリースワークフローは ZIP を 1 つ添付する。
 
 ## AIツールからの操作（MCP）
 

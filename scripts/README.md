@@ -81,7 +81,7 @@
 
 | スクリプト | 用途 |
 | --- | --- |
-| `build-windows-package.ps1` | Windows 版を単一 EXE と共有ランタイム版の 2 種でビルド |
+| `build-windows-package.ps1` | Windows 版を NativeAOT (self-contained) でビルドして zip 化 |
 | `convert-png-to-ico.ps1` | 正方形 PNG からマルチ解像度 `.ico` を生成 |
 | `par_list_to_presets.py` | 88PAR コードリストをチートプリセット JSON に変換 |
 | `generate_ank_font.py` | `scripts/font/ank.txt` から隣接する Bubilator88Core に内蔵 8×8 フォントを生成。別のチェックアウトは `--core-dir`、生成済みの確認は `--check` |
