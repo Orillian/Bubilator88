@@ -76,6 +76,10 @@ jobs:
           echo "ref=$REF"         >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+      # The scheme's autocreated test plan collects code coverage, and a
+      # scheme build inherits it, compiling every module with
+      # -profile-generate. CLANG_COVERAGE_MAPPING=NO keeps that out of the
+      # shipped binaries (-enableCodeCoverage is accepted only by test).
       - name: Build (Release unchecked, ad-hoc signed)
         run: |
           set -euo pipefail
@@ -86,6 +90,7 @@ jobs:
             -derivedDataPath build \
             -destination 'generic/platform=macOS' \
             -onlyUsePackageVersionsFromResolvedFile \
+            CLANG_COVERAGE_MAPPING=NO \
             SWIFT_ENFORCE_EXCLUSIVE_ACCESS=unchecked \
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=NO \
@@ -140,6 +145,11 @@ jobs:
           for bundle in "$APP" "$APP"/Contents/PlugIns/*.appex; do
             if codesign -d --entitlements - "$bundle" 2>&1 | grep -q get-task-allow; then
               echo "::error::$bundle carries get-task-allow"
+              exit 1
+            fi
+            exe="$bundle/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle/Contents/Info.plist")"
+            if nm -m "$exe" | grep -q __llvm_profile; then
+              echo "::error::$bundle is built with code coverage"
               exit 1
             fi
           done
