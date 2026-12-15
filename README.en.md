@@ -33,7 +33,7 @@ It aims for a UI and features that feel at home on macOS.
 
 There is also a Windows version.
 
-https://github.com/bubio/Bubilator88/releases/tag/win-v1.3.0
+https://github.com/bubio/Bubilator88/releases/tag/win-v1.4.0
 
 ## Features
 
