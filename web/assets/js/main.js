@@ -120,6 +120,9 @@
       "features.quicklook.title": "Quick Look",
       "features.quicklook.body":
         "Finder shows D88 disks with their title screen and save states with the screen they were saved on. Press Space to preview a save state, or to play a VGM / VGZ file.",
+      "features.widget.title": "Desktop Widget",
+      "features.widget.body":
+        "See the game you played last on your desktop, with its screen at quit and your latest save slots. One click and you're back where you left off.",
       "features.cd.title": "CD-ROM",
       "features.cd.body":
         "PC-8801MC CD-ROM drive. Boot CD titles from .cue / .ccd images, with CD-DA music. Requires the CD BIOS.",
@@ -296,6 +299,9 @@
       "features.quicklook.title": "Quick Look",
       "features.quicklook.body":
         "Finder で D88 ディスクはタイトル画面、セーブステートは保存したときの画面をサムネイル表示。セーブステートはスペースキーでプレビュー、VGM / VGZ ファイルはその場で再生もできます。",
+      "features.widget.title": "ウィジェット",
+      "features.widget.body":
+        "最後に遊んだゲームを、終了したときの画面と最近のセーブスロットと一緒にデスクトップに表示。クリックひとつで続きから再開できます。",
       "features.cd.title": "CD-ROM",
       "features.cd.body":
         "PC-8801MC の CD-ROM ドライブに対応。.cue / .ccd イメージから CD 版のソフトを起動し、CD の音楽も鳴ります。CD BIOS が必要です。",

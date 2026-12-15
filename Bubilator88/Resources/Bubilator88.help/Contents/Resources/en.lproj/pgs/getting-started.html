@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="AppleTitle" content="Getting Started">
     <meta name="description" content="Prepare ROM files, boot Bubilator88, show your game in Discord, and use Boot Mode and CPU Clock">
-    <meta name="keywords" content="ROM, pbios, setup, boot, Boot Mode, CPU Clock, N88-BASIC, N80.ROM, DISK.ROM, extended RAM, monitor type, 24kHz, 15kHz, memory wait, launch arguments, command line, URL scheme, Discord, Rich Presence">
+    <meta name="keywords" content="ROM, pbios, setup, boot, Boot Mode, CPU Clock, N88-BASIC, N80.ROM, DISK.ROM, extended RAM, monitor type, 24kHz, 15kHz, memory wait, reset, Power Cycle, launch arguments, command line, URL scheme, archive, Discord, Rich Presence">
     <meta name="robots" content="index">
     <title>Getting Started</title>
     <link rel="stylesheet" href="../../shrd/helpstyle.css">
@@ -79,7 +79,11 @@
 
     <h2>First Boot</h2>
     <p>After placing the ROM files, launch Bubilator88. ROMs are loaded on startup and again whenever you use <strong>Emulator &gt; Reset</strong>.</p>
-    <p>To boot disk software, first insert a disk with <strong>Disk &gt; Drive 1 &gt; Mount...</strong> or <strong>Disk &gt; Drive 1&amp;2 &gt; Mount...</strong>, then use <strong>Emulator &gt; Reset</strong> (<kbd>&#8984;R</kbd>).</p>
+    <p>To boot disk software, first insert a disk with <strong>Disk &gt; Drive 1 &gt; Mount...</strong> or <strong>Disk &gt; Drive 1&amp;2 &gt; Mount...</strong>, then use <strong>Emulator &gt; Reset</strong> (<kbd>&#8984;R</kbd>). Or drop the disk on the screen: it mounts and boots in one go.</p>
+
+    <h2>Reset and Power Cycle</h2>
+    <p><strong>Emulator &gt; Reset</strong> (<kbd>&#8984;R</kbd>) is the machine's reset button. As on real hardware, the extended RAM keeps its contents.</p>
+    <p>Hold <kbd>Option</kbd> while opening the <strong>Emulator</strong> menu and <strong>Reset</strong> becomes <strong>Power Cycle</strong> (<kbd>&#8997;&#8984;R</kbd>). It returns memory to its power-on contents, extended RAM and ADPCM memory included.</p>
 
     <h2>Resume Where You Left Off</h2>
     <p>With <strong>Settings &gt; General &gt; Resume where you left off</strong> on, the next launch continues from where you quit. A disk, CD or other file opened at launch takes priority. While it is on, quitting with <kbd>&#8984;Q</kbd> or <kbd>&#8984;W</kbd> does not ask for confirmation.</p>
@@ -127,6 +131,7 @@
 
     <h2>Launch Arguments</h2>
     <p>An external launcher or a terminal can start Bubilator88 with a disk and a boot mode already selected. The argument format matches QUASI88: list options such as <code>-v2</code> / <code>-v1h</code> / <code>-v1s</code> / <code>-n</code> (boot mode), <code>-4mhz</code> / <code>-8mhz</code> (CPU clock), <code>-24k</code> / <code>-15k</code> (monitor type), and <code>-mem_wait</code> / <code>-mem_nowait</code> (memory wait), and <code>-extram 0</code> / <code>1</code> / <code>8</code> (extended RAM: none, 128KB, 1MB) alongside the path of the disk to open.</p>
+    <p>The disk can also be a ZIP, LZH, CAB, RAR or 7z archive of D88 files. A number picks an image, counted from 1 across the whole archive; with none, the first image goes in drive 1 and the second in drive 2.</p>
     <p>The same arguments can be passed through the URL scheme, one argument per <code>arg</code> item: <code>bubilator88://boot?arg=-v1h&amp;arg=…</code> (paths must be absolute and percent-encoded).</p>
     <p>For the full syntax, run <code>/Applications/Bubilator88.app/Contents/MacOS/Bubilator88 -h</code> in Terminal.</p>
 
