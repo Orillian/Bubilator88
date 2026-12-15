@@ -561,6 +561,7 @@ internal sealed unsafe class D3DScreen : IDisposable
         _swapChain = factory.CreateSwapChainForComposition(_device, scd);
 
         SetPanelSwapChain(panel, _swapChain.NativePointer);
+        SetCompositionScale(panel.CompositionScaleX, panel.CompositionScaleY);
 
         CreateRenderTarget();
         CreateTextures();
@@ -749,6 +750,22 @@ internal sealed unsafe class D3DScreen : IDisposable
             BindFlags = BindFlags.ConstantBuffer,
             CPUAccessFlags = CpuAccessFlags.Write,
         });
+    }
+
+    /// <summary>Map the back buffer's physical pixels onto the panel's DIPs.</summary>
+    /// <remarks>
+    /// A <see cref="SwapChainPanel"/> composites its swap chain at one buffer
+    /// pixel per DIP, so a buffer sized in physical pixels is drawn enlarged by
+    /// the display scale (125% → 1.25×) and the panel clips its right and
+    /// bottom edges. The inverse scale makes one buffer pixel one physical pixel.
+    /// Call again whenever the panel's CompositionScale changes.
+    /// </remarks>
+    public void SetCompositionScale(float scaleX, float scaleY)
+    {
+        if (scaleX <= 0 || scaleY <= 0) return;
+        using var swapChain2 = _swapChain.QueryInterfaceOrNull<IDXGISwapChain2>();
+        if (swapChain2 is null) return;
+        swapChain2.MatrixTransform = System.Numerics.Matrix3x2.CreateScale(1f / scaleX, 1f / scaleY);
     }
 
     /// <summary>Recreate the back buffer after the panel resizes.</summary>

@@ -1984,9 +1984,27 @@ public sealed partial class MainWindow : Window
         // initial size.
         FitWindowToContent();
         RelayoutOcrOverlay();
+        ResizeScreenToPanel();
+    }
+
+    /// The display scale changed (Settings > Display, or the window moved to a
+    /// monitor with another scale): the panel's DIP size may stay the same while
+    /// its physical size does not, so no SizeChanged follows.
+    private void OnPanelCompositionScaleChanged(SwapChainPanel sender, object args)
+    {
+        FitWindowToContent();
+        RelayoutOcrOverlay();
+        ResizeScreenToPanel();
+    }
+
+    /// Size the back buffer to the panel in physical pixels and map it back
+    /// onto the panel's DIPs (see D3DScreen.SetCompositionScale).
+    private void ResizeScreenToPanel()
+    {
         if (_screen is null) return;
         int w = (int)(ScreenPanel.ActualWidth * ScreenPanel.CompositionScaleX);
         int h = (int)(ScreenPanel.ActualHeight * ScreenPanel.CompositionScaleY);
+        _screen.SetCompositionScale(ScreenPanel.CompositionScaleX, ScreenPanel.CompositionScaleY);
         _screen.Resize(w, h);
         _needsRepresent = true;
     }

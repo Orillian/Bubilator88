@@ -133,7 +133,8 @@
             </muxc:MenuBarItem>
         </muxc:MenuBar>
 
-        <SwapChainPanel x:Name="ScreenPanel" Grid.Row="1" SizeChanged="OnPanelSizeChanged" />
+        <SwapChainPanel x:Name="ScreenPanel" Grid.Row="1" SizeChanged="OnPanelSizeChanged"
+                        CompositionScaleChanged="OnPanelCompositionScaleChanged" />
         <!-- SwapChainPanel has no background for XAML hit testing. -->
         <local:MouseInputSurface x:Name="MouseInputSurface" Grid.Row="1">
             <local:MouseInputSurface.Template>
