@@ -42,6 +42,7 @@ __pycache__/
 .claude/skills/csharp-xunit
 .claude/settings.local.json
 .claude/.last-regression-pass
+.claude/code-review/
 skills-lock.json
 
 # .claude/skills/build/ collides with the global "build/" rule above
