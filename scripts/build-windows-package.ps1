@@ -18,9 +18,13 @@
        (バンドル漏れ・prune しすぎの唯一の確実な検出方法 — objdump 静的解析は
        実行時にしか解決されない依存を見落とすため、実ロード/実起動で確認する)
     8. 発行フォルダを zip 化し、SHA256 を算出
+    9. 同じ発行フォルダから Inno Setup でユーザーインストーラーを作成
+       (windows/installer/Bubilator88.iss)。ISCC が見つからなければ警告して
+       省略する (-RequireInstaller 指定時はエラー)
 
     CI (GitHub Actions) と手元ビルドの両方から呼べるよう、GITHUB_OUTPUT が
-    設定されていれば zip_path / zip_name / sha256 をそこにも書き出す。
+    設定されていれば zip_path / zip_name / sha256 と、インストーラーを作った
+    場合は installer_path / installer_name / installer_sha256 をそこにも書き出す。
 
 .PARAMETER Version
     パッケージ/アセンブリバージョン (例: "1.2.3" や "0.0.0-abcdef1")。
@@ -31,6 +35,16 @@
     `swift.exe` の場所から `Toolchains\<ver>\usr\bin` の兄弟である
     `Runtimes\<ver>\usr\bin` を自動検出する。CI 環境でこの兄弟関係が
     成り立たない場合に備えて明示上書きできる。
+
+.PARAMETER SkipInstaller
+    インストーラーを作らず zip だけにする。
+
+.PARAMETER RequireInstaller
+    ISCC (Inno Setup コンパイラ) が見つからないとき、省略せずエラーにする。CI 用。
+
+.PARAMETER IsccPath
+    ISCC.exe の場所。省略時は PATH と Inno Setup 7 / 6 の既定インストール先
+    (全ユーザー / ユーザー単位の両方) を探す。
 
 .EXAMPLE
     pwsh scripts/build-windows-package.ps1 -Version 1.2.3
@@ -46,6 +60,9 @@ param(
     [switch]$SkipCoreBuild,
     [switch]$SkipModelCheck,
     [switch]$SkipSmokeTest,
+    [switch]$SkipInstaller,
+    [switch]$RequireInstaller,
+    [string]$IsccPath,
     [string]$SwiftRuntimeBin
 )
 
@@ -71,6 +88,8 @@ $ExeName = 'Bubilator88.exe'
 $NativeDir = Join-Path $ShellDir 'native'
 if (-not $OutputDir) { $OutputDir = Join-Path $RepoRoot 'dist' }
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
+# ISCC は相対パスをカレントではなく .iss の場所基準で解決するため、絶対パスにしておく。
+$OutputDir = (Resolve-Path $OutputDir).Path
 
 function Step {
     param([string]$Message)
@@ -578,13 +597,72 @@ Compress-Archive -Path (Join-Path $archiveDir '*') -DestinationPath $zipPath -Co
 $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLower()
 $sizeMb = [math]::Round((Get-Item $zipPath).Length / 1MB, 1)
 
+# ---------------------------------------------------------------------------
+# 9. Inno Setup でユーザーインストーラー (zip と同じ発行フォルダを包む)
+# ---------------------------------------------------------------------------
+$installerPath = $null
+$installerHash = $null
+$installerSizeMb = $null
+if (-not $SkipInstaller) {
+    if (-not $IsccPath) {
+        $isccCandidates = @()
+        $onPath = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+        if ($onPath) { $isccCandidates += $onPath.Source }
+        foreach ($root in @(${env:ProgramFiles}, ${env:ProgramFiles(x86)}, (Join-Path $env:LOCALAPPDATA 'Programs'))) {
+            if (-not $root) { continue }
+            foreach ($major in @('7', '6')) {
+                $isccCandidates += Join-Path $root "Inno Setup $major\ISCC.exe"
+            }
+        }
+        $IsccPath = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    }
+
+    if (-not $IsccPath -or -not (Test-Path $IsccPath)) {
+        $message = 'ISCC.exe (Inno Setup) が見つかりません。インストーラーを作るには Inno Setup をインストールするか -IsccPath で指定してください。'
+        if ($RequireInstaller) { throw $message }
+        Write-Warning "$message インストーラーは省略します。"
+    } else {
+        # VersionInfoVersion は数値 4 組までしか受け付けないため、
+        # "0.0.0-abcdef1" のような dev 版はサフィックスを落として渡す。
+        $numericVersion = if ($Version -match '^(\d+\.\d+\.\d+)') { $Matches[1] } else { '0.0.0' }
+        $installerBase = "$PackageName-Windows-x64-$Version-Setup"
+        $installerPath = Join-Path $OutputDir "$installerBase.exe"
+        if (Test-Path $installerPath) { Remove-Item $installerPath -Force }
+
+        Step "インストーラー作成: $installerBase.exe ($IsccPath)"
+        $issPath = Join-Path $RepoRoot 'windows\installer\Bubilator88.iss'
+        & $IsccPath /Q `
+            "/DAppVersion=$Version" `
+            "/DAppVersionNumeric=$numericVersion" `
+            "/DSourceDir=$publishDir" `
+            "/DOutputDir=$OutputDir" `
+            "/DOutputBaseFilename=$installerBase" `
+            $issPath
+        if ($LASTEXITCODE -ne 0) { throw "ISCC が失敗しました (exit $LASTEXITCODE)。" }
+        if (-not (Test-Path $installerPath)) { throw "ISCC は成功しましたが $installerPath がありません。" }
+
+        $installerHash = (Get-FileHash -Path $installerPath -Algorithm SHA256).Hash.ToLower()
+        $installerSizeMb = [math]::Round((Get-Item $installerPath).Length / 1MB, 1)
+    }
+}
+
 Step "完了"
 Write-Host "  Path:   $zipPath"
 Write-Host "  Size:   $sizeMb MB"
 Write-Host "  SHA256: $hash"
+if ($installerPath) {
+    Write-Host "  Installer:        $installerPath"
+    Write-Host "  Installer size:   $installerSizeMb MB"
+    Write-Host "  Installer SHA256: $installerHash"
+}
 
 if ($env:GITHUB_OUTPUT) {
     Add-Content -Path $env:GITHUB_OUTPUT -Value "zip_path=$zipPath"
     Add-Content -Path $env:GITHUB_OUTPUT -Value "zip_name=$zipName"
     Add-Content -Path $env:GITHUB_OUTPUT -Value "sha256=$hash"
+    if ($installerPath) {
+        Add-Content -Path $env:GITHUB_OUTPUT -Value "installer_path=$installerPath"
+        Add-Content -Path $env:GITHUB_OUTPUT -Value "installer_name=$(Split-Path $installerPath -Leaf)"
+        Add-Content -Path $env:GITHUB_OUTPUT -Value "installer_sha256=$installerHash"
+    }
 }

@@ -77,13 +77,24 @@ jobs:
           "ref=$ref"         >> $env:GITHUB_OUTPUT
           "version=$version" >> $env:GITHUB_OUTPUT
 
+      # インストーラー (windows/installer/Bubilator88.iss) のコンパイラ。
+      # ランナーイメージに入っている保証が無いので明示的に入れる。
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
       - name: Build & package
         id: package
         shell: pwsh
         run: |
           ./scripts/build-windows-package.ps1 `
             -Version "${{ steps.version.outputs.version }}" `
-            -RunCoreTests
+            -RunCoreTests `
+            -RequireInstaller
+
+      - name: Test installer
+        shell: pwsh
+        run: ./scripts/test-windows-installer.ps1 "${{ steps.package.outputs.installer_path }}"
 
       - name: Upload artifact (for workflow_dispatch runs)
         if: github.event_name == 'workflow_dispatch'
@@ -92,14 +103,16 @@ jobs:
           name: Bubilator88-Windows-${{ steps.version.outputs.version }}
           path: |
             ${{ steps.package.outputs.zip_path }}
+            ${{ steps.package.outputs.installer_path }}
           retention-days: 14
 
-      - name: Attach zip to Release
+      - name: Attach zip and installer to Release
         if: github.event_name != 'workflow_dispatch'
         uses: softprops/action-gh-release@v3
         with:
           files: |
             ${{ steps.package.outputs.zip_path }}
+            ${{ steps.package.outputs.installer_path }}
           tag_name: ${{ steps.version.outputs.ref }}
           draft: false
           prerelease: ${{ github.event.release.prerelease }}
