@@ -253,21 +253,47 @@ pwsh scripts\build-windows-package.ps1 -Version 1.2.3
 ```
 
 コア DLL をビルドし、Fast / Balanced モデル (Git LFS) を確認してから、シェルを
-**NativeAOT** (`-p:PublishAot=true`) で発行して ZIP にする。.NET 10 と Windows App SDK
+**NativeAOT** (`-p:PublishAot=true`) で発行して ZIP と Inno Setup のインストーラーにする。
+両者の中身は同じ発行フォルダ。.NET 10 と Windows App SDK
 **2.5.1** のランタイムは含まれる (self-contained) ので、利用者側での別途インストールは不要。
 必要な Swift DLL も同梱し、実機由来のROMと任意ダウンロードの Quality モデルは含まない。
 代替漢字ROM（ライセンス文書を含む）と代替リズム音は同梱する。
 
-| ZIP | 内容 |
+| 配布物 | 内容 |
 | --- | --- |
+| `Bubilator88-Windows-x64-<Version>-Setup.exe` | ユーザー単位のインストーラー (管理者権限不要)。`%LOCALAPPDATA%\Programs\Bubilator88\` に入れ、スタートメニューとアンインストール情報を登録する |
 | `Bubilator88-Windows-x64-<Version>.zip` | `Bubilator88.exe` と依存ファイルを収めたフォルダ配布。展開して `Bubilator88.exe` を実行する |
 
 [Visual C++ 再頒布可能パッケージ (x64)](https://aka.ms/vc14/vc_redist.x64.exe)
-が必要。通常すでに入っているPCでは追加作業は不要。
-`Bubilator88.exe` のファイル名は変えずに使う (EXE 自体を別名へ変えると、unpackaged WinUI の
+が必要。通常すでに入っているPCでは追加作業は不要。インストーラーは見つからないときに
+ダウンロードページを案内する (インストールには管理者権限が要るため、自動では入れない)。
+ZIP 版では `Bubilator88.exe` のファイル名は変えずに使う (EXE 自体を別名へ変えると、unpackaged WinUI の
 起動に失敗する)。ZIP の名前変更とは区別する。`Bubilator88C.dll` や `swiftCore.dll` は
-EXE と同じフォルダに置いたままにする。ROM (`N88.ROM` 等) は従来どおり
+EXE と同じフォルダに置いたままにする。ROM (`N88.ROM` 等) はどちらの配布物でも
 `%LOCALAPPDATA%\Bubilator88\` に配置する。
+
+### インストーラー
+
+`windows/installer/Bubilator88.iss`。ISCC (Inno Setup 7 / 6) があれば配布スクリプトが
+ZIP の後に作る。無ければ警告して省略する (`-SkipInstaller` で明示的に省略、
+`-RequireInstaller` で無いときにエラー)。CI とリリースは Chocolatey で Inno Setup を入れ、
+`scripts/test-windows-installer.ps1` でインストール → 起動 → 上書き更新 → アンインストール
+をサイレントに検証する。手元で試すときは、既にインストールしてある環境だとテストの
+アンインストールで本来の登録まで消えるため、スクリプトは `-Force` 無しでは止まる。
+
+- **権限**: `PrivilegesRequired=lowest`。書き込むのは `%LOCALAPPDATA%\Programs\Bubilator88\`
+  と HKCU だけ。インストール先は固定 (ディレクトリ選択ページなし)。
+- **ユーザーデータ**: ROM・設定・セーブ・変更済みディスク・ダウンロードしたモデルは
+  ZIP 版と同じ `%LOCALAPPDATA%\Bubilator88\` を共有する。アンインストール時は確認して
+  既定では残す (サイレント時は常に残す)。
+- **上書き更新**: 新しいファイルを置く前に旧版のファイルを消す (アンインストーラー
+  `unins*` は除く)。prune リストや Swift の依存 DLL が版ごとに変わるので、旧版の DLL を
+  残さないため。起動中のアプリは Restart Manager で閉じる。
+- **関連付け**: `.d88` / `.d77` の「プログラムから開く」は常に登録し、既定アプリにする
+  のは任意タスク (既定オフ)。
+- **AppId** (`{2A9087B8-904C-46AF-BFAF-54A8FAC949D0}`) は変えない。更新とアンインストール
+  情報がこれで結び付いている。`test-windows-installer.ps1` も同じ値を持つ。
+- インストーラーは未署名なので、SmartScreen の警告が出る。
 
 ### ビルドの前提
 

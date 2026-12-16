@@ -32,6 +32,7 @@ on:
       - 'scripts/make_blank_disk_templates.py'
       - 'scripts/blank_disk_templates.swift'
       - 'scripts/build-windows-package.ps1'
+      - 'scripts/test-windows-installer.ps1'
       - '.github/workflows/ci-windows.yml'
   pull_request:
     paths:
@@ -44,6 +45,7 @@ on:
       - 'scripts/make_blank_disk_templates.py'
       - 'scripts/blank_disk_templates.swift'
       - 'scripts/build-windows-package.ps1'
+      - 'scripts/test-windows-installer.ps1'
       - '.github/workflows/ci-windows.yml'
   workflow_dispatch:
 
@@ -91,6 +93,12 @@ jobs:
         shell: pwsh
         run: python scripts/make_blank_disk_templates.py --check
 
+      # インストーラー (windows/installer/Bubilator88.iss) のコンパイラ。
+      # ランナーイメージに入っている保証が無いので明示的に入れる。
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
       # Bubilator88Core のユニットテストを Windows 上でも回す。
       # ビルドが通っても壊れうる差分 (セーブステート形式、時刻/ロケール依存、
       # エンディアン以外の Foundation 差異) はここでしか捕まらない。
@@ -101,7 +109,12 @@ jobs:
           ./scripts/build-windows-package.ps1 `
             -Version "0.0.0-ci" `
             -RunCoreTests `
-            -SkipModelCheck
+            -SkipModelCheck `
+            -RequireInstaller
+
+      - name: Test installer
+        shell: pwsh
+        run: ./scripts/test-windows-installer.ps1 "${{ steps.package.outputs.installer_path }}"
 
       - name: Check Windows shell tests
         shell: pwsh
@@ -114,6 +127,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Bubilator88-Windows-ci
-          path: ${{ steps.package.outputs.zip_path }}
+          path: |
+            ${{ steps.package.outputs.zip_path }}
+            ${{ steps.package.outputs.installer_path }}
           if-no-files-found: error
           retention-days: 7
