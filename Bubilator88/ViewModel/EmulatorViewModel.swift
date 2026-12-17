@@ -310,6 +310,9 @@ final class EmulatorViewModel {
   func showToast(_ message: String, duration: Duration = .seconds(2)) {
     toastDismissTask?.cancel()
     currentToast = message
+    // The toast is visual only and gone in two seconds; VoiceOver users
+    // hear it instead.
+    AccessibilityNotification.Announcement(message).post()
     toastDismissTask = Task { @MainActor [weak self] in
       try? await Task.sleep(for: duration)
       guard !Task.isCancelled else { return }
