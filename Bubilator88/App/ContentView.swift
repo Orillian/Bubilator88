@@ -44,6 +44,8 @@ private let tapeFileTypes: [UTType] = [
 struct ContentView: View {
   @Bindable var viewModel: EmulatorViewModel
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  /// True while a drag carrying files hovers over the screen.
+  @State private var isDropTargeted = false
 
   var body: some View {
     VStack(spacing: 0) {
@@ -116,9 +118,19 @@ struct ContentView: View {
         maxHeight: viewModel.isFullScreen ? .infinity : CGFloat(400 * viewModel.windowScale)
       )
       .background(Color.black)
-      .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+      .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
         handleDiskDrop(providers: providers)
       }
+      .overlay {
+        if isDropTargeted {
+          RoundedRectangle(cornerRadius: 6)
+            .strokeBorder(Color.accentColor, lineWidth: 4)
+            .padding(2)
+            .allowsHitTesting(false)
+            .transition(.opacity)
+        }
+      }
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isDropTargeted)
 
       if !viewModel.isFullScreen {
         statusBar
@@ -293,8 +305,12 @@ struct ContentView: View {
   }
 
   private func handleDiskDrop(providers: [NSItemProvider]) -> Bool {
-    guard viewModel.allows(.media),
-          providers.count == 1, let provider = providers.first else { return false }
+    guard viewModel.checkAllowed(.media) else { return false }
+    guard providers.count == 1, let provider = providers.first else {
+      viewModel.showToast(String(localized: "Drop one file at a time",
+                                 comment: "Toast when several files are dropped on the screen"))
+      return false
+    }
     let acceptedExts: Set<String> = [
       "d88", "d77", "2d", "2hd",
       "m3u", "m3u8", "n80", "cue", "ccd", "cmt", "t88",
@@ -306,7 +322,13 @@ struct ContentView: View {
         Task { @MainActor in viewModel.importCheatFile(url: url) }
         return
       }
-      guard acceptedExts.contains(url.pathExtension.lowercased()) else { return }
+      guard acceptedExts.contains(url.pathExtension.lowercased()) else {
+        Task { @MainActor in
+          viewModel.showToast(String(localized: "Unsupported file type: \(url.lastPathComponent)",
+                                     comment: "Toast when a dropped file cannot be mounted"))
+        }
+        return
+      }
       if url.pathExtension.lowercased() == "n80" {
         Task { @MainActor in viewModel.loadMemoryImage(url: url) }
         return
