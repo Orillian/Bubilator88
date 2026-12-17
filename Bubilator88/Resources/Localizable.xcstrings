@@ -118,9 +118,6 @@
     "" : {
 
     },
-    "  %@ ✓" : {
-
-    },
     "The disk image could not be read from its file." : {
       "localizations" : {
         "ja" : {
@@ -788,9 +785,6 @@
           }
         }
       }
-    },
-    "%@ ✓" : {
-
     },
     "%@ Copy" : {
       "localizations" : {
@@ -3677,6 +3671,16 @@
     },
     "IM %u" : {
 
+    },
+    "Image" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "イメージ"
+          }
+        }
+      }
     },
     "Image index %1$@ is out of range (%2$@ has %3$@ image(s))." : {
       "comment" : "Bubilator88Core script error, looked up at runtime by ScriptErrorLocalization",
@@ -7736,16 +7740,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "書き込み禁止"
-          }
-        }
-      }
-    },
-    "Write Protect ✓" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "書き込み禁止 ✓"
           }
         }
       }

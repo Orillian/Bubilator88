@@ -495,9 +495,9 @@ final class EmulatorViewModel {
     activeMonitorType = monitor
   }
 
-  /// Mounted disk names for UI display
-  var drive0Name: String = "Empty"
-  var drive1Name: String = "Empty"
+  /// Mounted disk names for UI display; `nil` when the drive is empty.
+  var drive0Name: String?
+  var drive1Name: String?
 
   /// Original D88 file names (for save state display)
   var drive0FileName: String?
@@ -1525,8 +1525,8 @@ final class EmulatorViewModel {
         memoryWaitDip: s.pc88.memoryWaitDip,
         disk0: s.pc88.mountedDisk(drive: 0)?.name,
         disk1: s.pc88.mountedDisk(drive: 1)?.name,
-        drive0Name: self.drive0Name == "Empty" ? nil : self.drive0Name,
-        drive1Name: self.drive1Name == "Empty" ? nil : self.drive1Name,
+        drive0Name: self.drive0Name,
+        drive1Name: self.drive1Name,
         drive0FileName: self.drive0FileName,
         drive1FileName: self.drive1FileName,
         drive0SourceURL: self.drive0Info?.savedSourceURL?.absoluteString,
@@ -1653,13 +1653,13 @@ final class EmulatorViewModel {
         }
       }
       Settings.shared.clock8MHz = meta.clock8MHz
-      drive0Name = meta.drive0Name ?? restored.disks[0]?.name ?? "Empty"
-      drive1Name = meta.drive1Name ?? restored.disks[1]?.name ?? "Empty"
-      drive0FileName = meta.drive0FileName
-      drive1FileName = meta.drive1FileName
+      drive0Name = restored.disks[0].map { meta.drive0Name ?? $0.name }
+      drive1Name = restored.disks[1].map { meta.drive1Name ?? $0.name }
+      drive0FileName = restored.disks[0] == nil ? nil : meta.drive0FileName
+      drive1FileName = restored.disks[1] == nil ? nil : meta.drive1FileName
     } else {
-      drive0Name = restored.disks[0]?.name ?? "Empty"
-      drive1Name = restored.disks[1]?.name ?? "Empty"
+      drive0Name = restored.disks[0]?.name
+      drive1Name = restored.disks[1]?.name
       drive0FileName = nil
       drive1FileName = nil
     }
@@ -1984,7 +1984,7 @@ final class EmulatorViewModel {
 
   /// Drive 0's file name, which groups the picker's "by game" order.
   var currentGameName: String? {
-    drive0FileName ?? (drive0Name == "Empty" ? nil : drive0Name)
+    drive0FileName ?? drive0Name
   }
 
   /// Slot last saved to or loaded from, so the Touch Bar can open on it.

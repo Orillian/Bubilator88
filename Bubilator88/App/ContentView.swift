@@ -621,7 +621,7 @@ struct ContentView: View {
                   viewModel.targetFrameRate, monitor, wait)
   }
 
-  private func driveMenu(drive: Int, name: String, info: MountedDiskInfo?) -> some View {
+  private func driveMenu(drive: Int, name: String?, info: MountedDiskInfo?) -> some View {
     let fileName = drive == 0 ? viewModel.drive0FileName : viewModel.drive1FileName
 
     return Menu {
@@ -634,39 +634,21 @@ struct ContentView: View {
       Button("Eject") {
         viewModel.ejectDisk(drive: drive)
       }
-      .disabled(name == "Empty")
+      .disabled(name == nil)
 
-      let wp = drive == 0 ? viewModel.drive0WriteProtected : viewModel.drive1WriteProtected
-      Button(wp ? "Write Protect ✓" : "Write Protect") {
-        viewModel.toggleWriteProtect(drive: drive)
-      }
-      .disabled(name == "Empty")
+      Toggle("Write Protect", isOn: Binding(
+        get: { drive == 0 ? viewModel.drive0WriteProtected : viewModel.drive1WriteProtected },
+        set: { viewModel.setWriteProtect(drive: drive, protected: $0) }
+      ))
+      .disabled(name == nil)
 
-      if name != "Empty", let fileName {
+      if name != nil, let fileName {
         Divider()
         Text(fileName).disabled(true)
       }
 
       if let info {
-        let multiGroup = info.imageGroups.count > 1
-        ForEach(info.imageGroups, id: \.startIndex) { group in
-          if multiGroup {
-            Text(group.d88FileName).disabled(true)
-          }
-          ForEach(0..<group.count, id: \.self) { offset in
-            let index = group.startIndex + offset
-            Button {
-              viewModel.switchDiskImage(drive: drive, index: index)
-            } label: {
-              let imgName = info.imageNames[index]
-              if index == info.currentImageIndex {
-                Text(multiGroup ? "  \(imgName) ✓" : "\(imgName) ✓")
-              } else {
-                Text(multiGroup ? "  \(imgName)" : imgName)
-              }
-            }
-          }
-        }
+        DiskImagePicker(viewModel: viewModel, drive: drive, info: info)
       }
 
     } label: {
@@ -675,11 +657,11 @@ struct ContentView: View {
           .renderingMode(.template)
           .resizable()
           .frame(width: 12, height: 12)
-          .foregroundStyle(name == "Empty" ? .tertiary : .secondary)
-        Text(name)
+          .foregroundStyle(name == nil ? .tertiary : .secondary)
+        Text(name ?? "Empty")
           .lineLimit(1)
           .truncationMode(.tail)
-          .foregroundStyle(name == "Empty" ? .tertiary : .secondary)
+          .foregroundStyle(name == nil ? .tertiary : .secondary)
       }
     }
     .menuStyle(.borderlessButton)

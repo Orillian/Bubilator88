@@ -86,13 +86,14 @@ extension EmulatorViewModel {
   /// A snapshot of one drive's display and state. A transient value object for
   /// rewriting several properties as one action on mount, switch or eject.
   nonisolated struct DriveState {
-    let name: String
+    /// `nil` when the drive is empty.
+    let name: String?
     let fileName: String?
     let info: MountedDiskInfo?
     let writeProtected: Bool
 
     static let empty =
-      DriveState(name: "Empty", fileName: nil, info: nil, writeProtected: false)
+      DriveState(name: nil, fileName: nil, info: nil, writeProtected: false)
   }
 
   /// Updates all of a drive's display properties — name, fileName, info and
@@ -632,7 +633,7 @@ extension EmulatorViewModel {
   /// No-op when the drive is empty.
   func setWriteProtect(drive: Int, protected newValue: Bool) {
     let name = drive == 0 ? drive0Name : drive1Name
-    guard name != "Empty" else { return }
+    guard name != nil else { return }
     emu.sync { s in
       s.pc88.setWriteProtect(drive: drive, protected: newValue)
     }
