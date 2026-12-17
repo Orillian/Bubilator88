@@ -48,45 +48,21 @@ struct DiskCommands: Commands {
       } label: {
         Label("Eject", systemImage: "eject")
       }
-      .disabled(name == "Empty")
+      .disabled(name == nil)
 
-      let wp = drive == 0 ? viewModel.drive0WriteProtected : viewModel.drive1WriteProtected
-      Button {
-        viewModel.toggleWriteProtect(drive: drive)
-      } label: {
-        if wp {
-          Label("Write Protect ✓", systemImage: "lock.fill")
-        } else {
-          Label("Write Protect", systemImage: "lock.open")
-        }
-      }
-      .disabled(name == "Empty")
+      Toggle("Write Protect", isOn: Binding(
+        get: { drive == 0 ? viewModel.drive0WriteProtected : viewModel.drive1WriteProtected },
+        set: { viewModel.setWriteProtect(drive: drive, protected: $0) }
+      ))
+      .disabled(name == nil)
 
-      if name != "Empty", let fileName {
+      if name != nil, let fileName {
         Divider()
         Text(fileName).disabled(true)
       }
 
       if let info {
-        let multiGroup = info.imageGroups.count > 1
-        ForEach(info.imageGroups, id: \.startIndex) { group in
-          if multiGroup {
-            Text(group.d88FileName).disabled(true)
-          }
-          ForEach(0..<group.count, id: \.self) { offset in
-            let index = group.startIndex + offset
-            Button {
-              viewModel.switchDiskImage(drive: drive, index: index)
-            } label: {
-              let imgName = info.imageNames[index]
-              if index == info.currentImageIndex {
-                Text(multiGroup ? "  \(imgName) ✓" : "\(imgName) ✓")
-              } else {
-                Text(multiGroup ? "  \(imgName)" : imgName)
-              }
-            }
-          }
-        }
+        DiskImagePicker(viewModel: viewModel, drive: drive, info: info)
       }
     } label: {
       Label("Drive \(label)", image: "FloppyDisk")
@@ -119,7 +95,7 @@ struct DiskCommands: Commands {
           } label: {
             Label("Eject", systemImage: "eject")
           }
-          .disabled(viewModel.drive0Name == "Empty" && viewModel.drive1Name == "Empty")
+          .disabled(viewModel.drive0Name == nil && viewModel.drive1Name == nil)
         } label: {
           Label("Drive 1&2", image: "FloppyDisk")
         }
@@ -211,5 +187,51 @@ struct DiskCommands: Commands {
       }
       .disabled(!viewModel.allows(.media))
     }
+  }
+}
+
+/// The image list of a mounted multi-image disk, as inline pickers.
+///
+/// The system draws the checkmark for the current image, so no "✓" text or
+/// leading spaces are needed. With several source files, each file gets its own
+/// titled section; they share one selection, so only the current image is checked.
+struct DiskImagePicker: View {
+  let viewModel: EmulatorViewModel
+  let drive: Int
+  let info: MountedDiskInfo
+
+  var body: some View {
+    let selection = Binding(
+      get: { info.currentImageIndex },
+      set: { viewModel.switchDiskImage(drive: drive, index: $0) }
+    )
+    let multiGroup = info.imageGroups.count > 1
+    ForEach(info.imageGroups, id: \.startIndex) { group in
+      if multiGroup {
+        Section(group.d88FileName) { picker(group: group, selection: selection) }
+      } else {
+        picker(group: group, selection: selection)
+      }
+    }
+  }
+
+  private func picker(group: DiskImageGroup, selection: Binding<Int>) -> some View {
+    // An optional selection: a group that does not hold the current image
+    // reports nil, so it has no check and no tag-less selection to warn about.
+    let current = Binding<Int?>(
+      get: {
+        (group.startIndex..<group.startIndex + group.count).contains(selection.wrappedValue)
+          ? selection.wrappedValue : nil
+      },
+      set: { if let index = $0 { selection.wrappedValue = index } }
+    )
+    return Picker("Image", selection: current) {
+      ForEach(0..<group.count, id: \.self) { offset in
+        let index = group.startIndex + offset
+        Text(verbatim: info.imageNames[index]).tag(Optional(index))
+      }
+    }
+    .pickerStyle(.inline)
+    .labelsHidden()
   }
 }

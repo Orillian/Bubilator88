@@ -81,8 +81,8 @@ extension EmulatorViewModel {
     if let fileName = drive0FileName, !fileName.isEmpty {
       return (fileName as NSString).deletingPathExtension
     }
-    if drive0Name != "Empty", !drive0Name.isEmpty {
-      return drive0Name
+    if let name = drive0Name, !name.isEmpty {
+      return name
     }
     return nil
   }

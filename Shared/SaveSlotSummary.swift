@@ -80,7 +80,7 @@ struct SaveSlotSummary {
   /// extension, then the tape. A state with none is named by its BASIC mode.
   private static func gameName(_ meta: Meta) -> String? {
     if let cd = meta.cdName, !cd.isEmpty { return cd }
-    let disk = meta.drive0FileName ?? (meta.drive0Name == "Empty" ? nil : meta.drive0Name)
+    let disk = meta.drive0FileName ?? meta.drive0Name
     if let disk, !disk.isEmpty {
       let stem = (disk as NSString).deletingPathExtension
       return stem.isEmpty ? disk : stem

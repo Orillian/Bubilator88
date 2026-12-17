@@ -323,7 +323,7 @@ extension EmulatorViewModel {
     NSApp.activate(ignoringOtherApps: true)
     metalView?.window?.makeKeyAndOrderFront(nil)
     start()
-    showToast("\(String(localized: "Launched", comment: "Toast shown after a URL/command-line launch; followed by the drive 0 disk name")): \(drive0Name)")
+    showToast("\(String(localized: "Launched", comment: "Toast shown after a URL/command-line launch; followed by the drive 0 disk name")): \(drive0Name ?? "Empty")")
   }
 
   /// Resolves a launch request down to which image of which file goes in which
