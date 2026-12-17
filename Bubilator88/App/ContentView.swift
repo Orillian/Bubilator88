@@ -464,9 +464,13 @@ struct ContentView: View {
 
       // Drive 2 + Drive 1 (real hardware order)
       HStack(spacing: 4) {
-        driveLED(access: viewModel.drive1Access)
+        driveLED(access: viewModel.drive1Access,
+                 label: String(format: String(localized: "Drive %lld access lamp",
+                                              comment: "Status bar drive LED accessibility label"), 2))
         driveMenu(drive: 1, name: viewModel.drive1Name, info: viewModel.drive1Info)
-        driveLED(access: viewModel.drive0Access)
+        driveLED(access: viewModel.drive0Access,
+                 label: String(format: String(localized: "Drive %lld access lamp",
+                                              comment: "Status bar drive LED accessibility label"), 1))
         driveMenu(drive: 0, name: viewModel.drive0Name, info: viewModel.drive0Info)
       }
 
@@ -478,7 +482,9 @@ struct ContentView: View {
       // CD-ROM (shown when enabled in Display settings)
       if Settings.shared.showCDInStatusBar {
         HStack(spacing: 4) {
-          driveLED(access: viewModel.cdAccess)
+          driveLED(access: viewModel.cdAccess,
+                   label: String(localized: "CD-ROM access lamp",
+                                 comment: "Status bar CD-ROM LED accessibility label"))
           cdMenu
         }
       }
@@ -513,6 +519,8 @@ struct ContentView: View {
         .buttonStyle(.plain)
         .help(String(localized: "Stop script playback",
                      comment: "Status bar script playback button tooltip"))
+        .accessibilityLabel(Text(String(localized: "Stop script playback",
+                                        comment: "Status bar script playback button tooltip")))
       }
 
       // Operation-recording indicator (distinct from the red A/V record
@@ -529,6 +537,8 @@ struct ContentView: View {
         .buttonStyle(.plain)
         .help(String(localized: "Stop recording and save script",
                      comment: "Status bar operation-recording button tooltip"))
+        .accessibilityLabel(Text(String(localized: "Stop recording and save script",
+                                        comment: "Status bar operation-recording button tooltip")))
       }
 
       // Recording indicator (shown only while recording)
@@ -542,11 +552,8 @@ struct ContentView: View {
             .font(.system(size: 20))
         }
         .buttonStyle(.plain)
-        .help(viewModel.vgmRecorder.isRecording
-          ? String(localized: "Stop VGM recording",
-                   comment: "Status bar record button tooltip while recording VGM")
-          : String(localized: "Stop audio recording",
-                   comment: "Status bar record button tooltip"))
+        .help(recordButtonTitle)
+        .accessibilityLabel(Text(recordButtonTitle))
       }
 
       if viewModel.videoRecorder.isRecording {
@@ -561,6 +568,8 @@ struct ContentView: View {
         .buttonStyle(.plain)
         .help(String(localized: "Stop video recording (speed locked at 1×)",
                      comment: "Status bar video record button tooltip"))
+        .accessibilityLabel(Text(String(localized: "Stop video recording (speed locked at 1×)",
+                                        comment: "Status bar video record button tooltip")))
       }
 
       // Volume slider (right-aligned, before translation icon)
@@ -599,10 +608,34 @@ struct ContentView: View {
           .fill(viewModel.turboMode ? Color.orange :
             viewModel.wantsToRun ? Color.green : Color.gray)
           .frame(width: 8, height: 8)
+          .accessibilityElement()
+          .accessibilityLabel(Text("Emulation state",
+                                   comment: "Status bar run-state dot accessibility label"))
+          .accessibilityValue(runStateDescription)
       }
     }
     .font(.caption)
     .lineLimit(1)
+  }
+
+  /// Tooltip and spoken name of the audio/VGM record button.
+  private var recordButtonTitle: String {
+    viewModel.vgmRecorder.isRecording
+      ? String(localized: "Stop VGM recording",
+               comment: "Status bar record button tooltip while recording VGM")
+      : String(localized: "Stop audio recording",
+               comment: "Status bar record button tooltip")
+  }
+
+  /// Spoken value of the run-state dot, which otherwise shows the state
+  /// only by colour (orange, green, gray).
+  private var runStateDescription: Text {
+    if viewModel.turboMode {
+      return Text("Turbo", comment: "Status bar run-state dot accessibility value")
+    }
+    return viewModel.wantsToRun
+      ? Text("Running", comment: "Status bar run-state dot accessibility value")
+      : Text("Stopped", comment: "Status bar run-state dot accessibility value")
   }
 
   /// Tooltip for the status bar fps readout: the VSYNC rate the machine is
@@ -759,11 +792,18 @@ struct ContentView: View {
     .help("Tape: \(tapeTooltipDetail)")
   }
 
-  private func driveLED(access: Bool) -> some View {
+  /// A drive access lamp. It shows activity only by colour, so it carries
+  /// a spoken name and a lit/unlit value for VoiceOver.
+  private func driveLED(access: Bool, label: String) -> some View {
     Circle()
       .fill(access ? Color.red : Color.gray)
       .frame(width: 8, height: 8)
       .animation(access ? nil : .easeOut(duration: 0.2), value: access)
+      .accessibilityElement()
+      .accessibilityLabel(Text(label))
+      .accessibilityValue(access
+        ? Text("Lit", comment: "Status bar access lamp accessibility value")
+        : Text("Unlit", comment: "Status bar access lamp accessibility value"))
   }
 
 }

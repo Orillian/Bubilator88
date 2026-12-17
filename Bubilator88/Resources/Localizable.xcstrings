@@ -1,12 +1,45 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "CD-ROM access lamp" : {
+      "comment" : "Status bar CD-ROM LED accessibility label",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CD-ROM アクセスランプ"
+          }
+        }
+      }
+    },
     "Disk Image Switch Failed" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ディスクイメージを切り替えられませんでした"
+          }
+        }
+      }
+    },
+    "Drive %lld access lamp" : {
+      "comment" : "Status bar drive LED accessibility label",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ドライブ %lld アクセスランプ"
+          }
+        }
+      }
+    },
+    "Emulation state" : {
+      "comment" : "Status bar run-state dot accessibility label",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動作状態"
           }
         }
       }
@@ -38,6 +71,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "インスタントリプレイ"
+          }
+        }
+      }
+    },
+    "Lit" : {
+      "comment" : "Status bar access lamp accessibility value",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点灯"
           }
         }
       }
@@ -84,6 +128,17 @@
         }
       }
     },
+    "Running" : {
+      "comment" : "Status bar run-state dot accessibility value",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行中"
+          }
+        }
+      }
+    },
     "Save Replay" : {
       "localizations" : {
         "ja" : {
@@ -118,6 +173,17 @@
     "" : {
 
     },
+    "Stopped" : {
+      "comment" : "Status bar run-state dot accessibility value",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止中"
+          }
+        }
+      }
+    },
     "The disk image could not be read from its file." : {
       "localizations" : {
         "ja" : {
@@ -134,6 +200,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "直前のディスクへの書き込みを保存できなかったため、イメージを切り替えませんでした。"
+          }
+        }
+      }
+    },
+    "Turbo" : {
+      "comment" : "Status bar run-state dot accessibility value",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ターボ"
+          }
+        }
+      }
+    },
+    "Unlit" : {
+      "comment" : "Status bar access lamp accessibility value",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "消灯"
           }
         }
       }
