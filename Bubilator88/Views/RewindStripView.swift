@@ -10,6 +10,7 @@ import SwiftUI
 struct RewindStripView: View {
 
   @Bindable var viewModel: EmulatorViewModel
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private static let thumbWidth: CGFloat = 64
   private static let thumbHeight: CGFloat = 40
@@ -64,7 +65,7 @@ struct RewindStripView: View {
           proxy.scrollTo(markerInVisible, anchor: .center)
         }
         .onChange(of: markerInVisible) { _, newIndex in
-          withAnimation(.easeOut(duration: 0.15)) {
+          withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) {
             proxy.scrollTo(newIndex, anchor: .center)
           }
         }
@@ -77,7 +78,8 @@ struct RewindStripView: View {
         .fill(.black.opacity(0.6))
     )
     .padding(.bottom, 24)
-    .transition(.opacity.combined(with: .move(edge: .bottom)))
+    // Reduce Motion keeps the fade and drops the slide.
+    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
     .allowsHitTesting(false)
   }
 
@@ -108,6 +110,7 @@ struct RewindStripView: View {
         Color.clear.frame(height: 10)
       }
     }
-    .animation(.easeOut(duration: 0.12), value: isCurrent)
+    // Reduce Motion snaps the marker instead of growing it into place.
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isCurrent)
   }
 }
