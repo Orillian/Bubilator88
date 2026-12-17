@@ -4686,6 +4686,26 @@
         }
       }
     },
+    "Drop one file at a time" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルは1つずつドロップしてください"
+          }
+        }
+      }
+    },
+    "Unsupported file type: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非対応のファイル形式です: %@"
+          }
+        }
+      }
+    },
     "Nothing to rewind" : {
       "localizations" : {
         "ja" : {
