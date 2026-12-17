@@ -98,7 +98,7 @@ struct ContentView: View {
             Spacer()
             RewindStripView(viewModel: viewModel)
           }
-          .animation(.easeInOut(duration: 0.15),
+          .animation(reduceMotion ? nil : .easeInOut(duration: 0.15),
                      value: viewModel.rewindSnapshotCount)
         }
         if viewModel.romajiInputEnabled && !viewModel.romajiPending.isEmpty {
@@ -294,7 +294,8 @@ struct ContentView: View {
       if let message = viewModel.currentToast {
         ToastView(message: message)
           .padding(.bottom, viewModel.isFullScreen ? 60 : 40)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
+          // Reduce Motion keeps the fade and drops the slide.
+          .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
       }
     }
     .animation(.easeInOut(duration: 0.25), value: viewModel.currentToast != nil)
