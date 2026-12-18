@@ -9,11 +9,14 @@ struct RomajiOverlayView: View {
   var body: some View {
     Text(pending)
       .font(.system(size: 15, weight: .semibold, design: .monospaced))
-      .foregroundStyle(.white)
+      .foregroundStyle(.black)
       .padding(.horizontal, 10)
       .padding(.vertical, 4)
       .background(
-        Capsule().fill(Color.accentColor.opacity(0.9))
+        // The app's own colour, not `Color.accentColor`: a system accent the
+        // user picks (yellow, graphite) would replace it and undo the
+        // contrast with the black text.
+        Capsule().fill(Color("AccentColor").opacity(0.9))
       )
       .overlay(
         Capsule().stroke(Color.white.opacity(0.4), lineWidth: 1)
