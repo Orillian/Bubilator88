@@ -39,8 +39,11 @@ struct SaveStateSheetView: View {
         }
         .labelsHidden()
         .fixedSize()
-        TextField("Search", text: $query)
-          .textFieldStyle(.roundedBorder)
+        // Focused on open, so typing narrows the list without a click.
+        SearchField(text: $query,
+                    placeholder: String(localized: "Search"),
+                    focusOnAppear: true,
+                    onEscapeWhenEmpty: { dismiss() })
       }
       .padding(.horizontal, 16)
       .padding(.bottom, 12)
@@ -106,6 +109,10 @@ private struct SlotCell: View {
   private var slot: Int { entry.slot }
   private var hasData: Bool { !entry.isEmpty }
   private var isLoad: Bool { viewModel.saveStateSheetMode == .load }
+  private var isEnabled: Bool { !(isLoad && !hasData) }
+
+  @State private var isHovered = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private let cellAspect: CGFloat = 160.0 / 100.0  // 8:5 like PC-8801 screen
 
@@ -165,10 +172,25 @@ private struct SlotCell: View {
         RoundedRectangle(cornerRadius: 6)
           .stroke(Color.white.opacity(0.15), lineWidth: 1)
       )
+      // Hover ring: the plain button style gives no other sign that the
+      // cell is clickable.
+      .overlay(
+        RoundedRectangle(cornerRadius: 6)
+          .stroke(Color.accentColor, lineWidth: 2)
+          .opacity(isHovered && isEnabled ? 1 : 0)
+      )
+      .contentShape(RoundedRectangle(cornerRadius: 6))
     }
     .buttonStyle(.plain)
-    .disabled(isLoad && !hasData)
-    .opacity(isLoad && !hasData ? 0.4 : 1.0)
+    .disabled(!isEnabled)
+    .opacity(isEnabled ? 1.0 : 0.4)
+    .onHover { isHovered = $0 }
+    // Grow the hovered cell slightly; it draws above its neighbours, which
+    // it overlaps by a few points. Reduce Motion leaves out the growth and
+    // keeps only the hover ring.
+    .scaleEffect(isHovered && isEnabled && !reduceMotion ? 1.1 : 1.0)
+    .zIndex(isHovered ? 1 : 0)
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
   }
 
   private var slotDateString: String {
