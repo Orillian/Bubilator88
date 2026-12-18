@@ -47,6 +47,8 @@ final class Settings {
     static let showTapeInStatusBar       = "showTapeInStatusBar"
     static let showCDInStatusBar         = "showCDInStatusBar"
     static let diskThumbnails            = DiskThumbnailSetting.key
+    static let saveSheetSort             = "saveSheetSort"
+    static let loadSheetSort             = "loadSheetSort"
 
     // Update check
     static let automaticUpdateCheck      = "automaticUpdateCheck"
@@ -316,6 +318,17 @@ final class Settings {
   /// Show the CD icon in the status bar.
   var showCDInStatusBar: Bool = false {
     didSet { UserDefaults.standard.set(showCDInStatusBar, forKey: Keys.showCDInStatusBar) }
+  }
+
+  /// Sort order of the Save State sheet.
+  var saveSheetSort: SaveSlotSort = .number {
+    didSet { UserDefaults.standard.set(saveSheetSort.rawValue, forKey: Keys.saveSheetSort) }
+  }
+
+  /// Sort order of the Load State sheet, kept apart from the Save one.
+  /// Never `.emptyFirst`: the Load sheet hides empty slots.
+  var loadSheetSort: SaveSlotSort = .number {
+    didSet { UserDefaults.standard.set(loadSheetSort.rawValue, forKey: Keys.loadSheetSort) }
   }
 
   /// Screenshot image format.
@@ -857,6 +870,14 @@ final class Settings {
     }
     if let v = UserDefaults.standard.object(forKey: Keys.windowScale) as? Int, [1, 2, 4].contains(v) {
       windowScale = v
+    }
+    if let v = UserDefaults.standard.string(forKey: Keys.saveSheetSort),
+       let sort = SaveSlotSort(rawValue: v) {
+      saveSheetSort = sort
+    }
+    if let v = UserDefaults.standard.string(forKey: Keys.loadSheetSort),
+       let sort = SaveSlotSort(rawValue: v), sort != .emptyFirst {
+      loadSheetSort = sort
     }
     if let v = UserDefaults.standard.string(forKey: Keys.screenshotFormat),
        ["png", "jpeg", "heic"].contains(v) {
