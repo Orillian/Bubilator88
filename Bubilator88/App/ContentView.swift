@@ -93,14 +93,21 @@ struct ContentView: View {
             viewModel.translationManager.setSession(session)
           }
         }
-        if viewModel.isRewinding {
-          VStack {
-            Spacer()
-            RewindStripView(viewModel: viewModel)
+        // The transition sits on the view the `if` inserts, and the
+        // animation on a container outside it; on the strip itself neither
+        // would run. A fade only, with or without Reduce Motion.
+        ZStack {
+          if viewModel.isRewinding {
+            VStack {
+              Spacer()
+              RewindStripView(viewModel: viewModel)
+            }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.15),
+                       value: viewModel.rewindSnapshotCount)
+            .transition(.opacity)
           }
-          .animation(reduceMotion ? nil : .easeInOut(duration: 0.15),
-                     value: viewModel.rewindSnapshotCount)
         }
+        .animation(.easeOut(duration: 0.2), value: viewModel.isRewinding)
         if viewModel.romajiInputEnabled && !viewModel.romajiPending.isEmpty {
           VStack {
             Spacer()

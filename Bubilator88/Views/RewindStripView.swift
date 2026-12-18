@@ -73,13 +73,9 @@ struct RewindStripView: View {
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 10)
-    .background(
-      RoundedRectangle(cornerRadius: 12)
-        .fill(.black.opacity(0.6))
-    )
+    // Same glass as the toast, so the overlays over the screen match.
+    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
     .padding(.bottom, 24)
-    // Reduce Motion keeps the fade and drops the slide.
-    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
     .allowsHitTesting(false)
   }
 
