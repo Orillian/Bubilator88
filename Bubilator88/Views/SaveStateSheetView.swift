@@ -3,16 +3,28 @@ import SwiftUI
 struct SaveStateSheetView: View {
   let viewModel: EmulatorViewModel
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   @State private var entries: [SaveSlotEntry] = []
   @State private var query = ""
-  @State private var sort: SaveSlotSort = .number
 
   private let columns = [
     GridItem(.adaptive(minimum: 200, maximum: 260), spacing: 12)
   ]
 
   private var isSave: Bool { viewModel.saveStateSheetMode == .save }
+
+  /// The sort order, remembered separately for the Save and Load sheets.
+  private var sort: SaveSlotSort {
+    get { isSave ? Settings.shared.saveSheetSort : Settings.shared.loadSheetSort }
+    nonmutating set {
+      if isSave {
+        Settings.shared.saveSheetSort = newValue
+      } else {
+        Settings.shared.loadSheetSort = newValue
+      }
+    }
+  }
 
   private var sections: [SaveSlotSection] {
     SaveSlotList.sections(
@@ -28,7 +40,11 @@ struct SaveStateSheetView: View {
         .padding(.bottom, 12)
 
       HStack(spacing: 8) {
-        Picker("Sort", selection: $sort) {
+        // Cells slide to their new places; switching to or from By Game
+        // regroups them into separate grids, so those cells fade instead.
+        Picker("Sort", selection: Binding(get: { sort }, set: { newValue in
+          withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { sort = newValue }
+        })) {
           Text("Slot Number").tag(SaveSlotSort.number)
           Text("Newest First").tag(SaveSlotSort.recent)
           Text("Oldest First").tag(SaveSlotSort.oldest)
@@ -39,8 +55,11 @@ struct SaveStateSheetView: View {
         }
         .labelsHidden()
         .fixedSize()
-        TextField("Search", text: $query)
-          .textFieldStyle(.roundedBorder)
+        // Focused on open, so typing narrows the list without a click.
+        SearchField(text: $query,
+                    placeholder: String(localized: "Search"),
+                    focusOnAppear: true,
+                    onEscapeWhenEmpty: { dismiss() })
       }
       .padding(.horizontal, 16)
       .padding(.bottom, 12)
@@ -64,7 +83,7 @@ struct SaveStateSheetView: View {
             }
             LazyVGrid(columns: columns, spacing: 12) {
               ForEach(section.slots, id: \.slot) { entry in
-                SlotCell(viewModel: viewModel, entry: entry) {
+                SlotCell(viewModel: viewModel, entry: entry, sort: sort) {
                   if isSave {
                     viewModel.saveState(slot: entry.slot)
                   } else {
@@ -101,11 +120,18 @@ struct SaveStateSheetView: View {
 private struct SlotCell: View {
   let viewModel: EmulatorViewModel
   let entry: SaveSlotEntry
+  /// Watched only to drop the hover state when the cells move: a cell that
+  /// slides out from under a still pointer gets no hover-exit event.
+  let sort: SaveSlotSort
   let action: () -> Void
 
   private var slot: Int { entry.slot }
   private var hasData: Bool { !entry.isEmpty }
   private var isLoad: Bool { viewModel.saveStateSheetMode == .load }
+  private var isEnabled: Bool { !(isLoad && !hasData) }
+
+  @State private var isHovered = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private let cellAspect: CGFloat = 160.0 / 100.0  // 8:5 like PC-8801 screen
 
@@ -165,10 +191,26 @@ private struct SlotCell: View {
         RoundedRectangle(cornerRadius: 6)
           .stroke(Color.white.opacity(0.15), lineWidth: 1)
       )
+      // Hover ring: the plain button style gives no other sign that the
+      // cell is clickable.
+      .overlay(
+        RoundedRectangle(cornerRadius: 6)
+          .stroke(Color.accentColor, lineWidth: 2)
+          .opacity(isHovered && isEnabled ? 1 : 0)
+      )
+      .contentShape(RoundedRectangle(cornerRadius: 6))
     }
     .buttonStyle(.plain)
-    .disabled(isLoad && !hasData)
-    .opacity(isLoad && !hasData ? 0.4 : 1.0)
+    .disabled(!isEnabled)
+    .opacity(isEnabled ? 1.0 : 0.4)
+    .onHover { isHovered = $0 }
+    .onChange(of: sort) { isHovered = false }
+    // Grow the hovered cell slightly; it draws above its neighbours, which
+    // it overlaps by a few points. Reduce Motion leaves out the growth and
+    // keeps only the hover ring.
+    .scaleEffect(isHovered && isEnabled && !reduceMotion ? 1.1 : 1.0)
+    .zIndex(isHovered ? 1 : 0)
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
   }
 
   private var slotDateString: String {

@@ -14,7 +14,9 @@ struct SaveSlotEntry: Equatable {
   var gameName: String? { diskNames.first }
 }
 
-enum SaveSlotSort: CaseIterable {
+/// Raw values are stored in UserDefaults: renaming a case is safe, changing
+/// its raw value discards the user's saved choice.
+enum SaveSlotSort: String, CaseIterable {
   case number
   case recent
   case oldest
