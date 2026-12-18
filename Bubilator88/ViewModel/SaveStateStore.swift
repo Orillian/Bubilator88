@@ -86,11 +86,11 @@ struct SaveStateStore {
     }
   }
 
-  /// The line under Quick Load in the Control menu: "MM/dd HH:mm — disk —
-  /// disk", or empty when there is no quick save.
+  /// The line under Quick Load in the Control menu: "date — disk — disk",
+  /// or empty when there is no quick save.
   func quickSaveInfo() -> String {
     guard let date = modificationDate(quickSaveURL) else { return "" }
-    let parts = [DateFormatter.stable(pattern: "MM/dd HH:mm").string(from: date)]
+    let parts = [date.formatted(.slotDate)]
       + Self.diskNames(meta(for: quickSaveURL))
     return parts.joined(separator: " — ")
   }
