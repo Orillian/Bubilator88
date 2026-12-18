@@ -471,7 +471,7 @@ struct ContentView: View {
       }
 
       // Drive 2 + Drive 1 (real hardware order)
-      HStack(spacing: 4) {
+      HStack(spacing: 3) {
         driveLED(access: viewModel.drive1Access,
                  label: String(format: String(localized: "Drive %lld access lamp",
                                               comment: "Status bar drive LED accessibility label"), 2))
@@ -489,7 +489,7 @@ struct ContentView: View {
 
       // CD-ROM (shown when enabled in Display settings)
       if Settings.shared.showCDInStatusBar {
-        HStack(spacing: 4) {
+        HStack(spacing: 3) {
           driveLED(access: viewModel.cdAccess,
                    label: String(localized: "CD-ROM access lamp",
                                  comment: "Status bar CD-ROM LED accessibility label"))
@@ -506,7 +506,7 @@ struct ContentView: View {
         Image(systemName: "computermouse.fill")
           .symbolRenderingMode(.hierarchical)
           .foregroundStyle(Color.accentColor)
-          .font(.system(size: 18))
+          .imageScale(.large)
           .help(String(localized: "Mouse captured — press Control+Esc or tap Command to release",
                        comment: "Status bar mouse capture indicator tooltip"))
           .accessibilityLabel(Text(String(localized: "Mouse captured",
@@ -522,7 +522,9 @@ struct ContentView: View {
             .symbolRenderingMode(.hierarchical)
             .symbolEffect(.wiggle.byLayer, options: .repeat(.periodic(delay: 1.0)))
             .foregroundStyle(.green)
-            .font(.system(size: 20))
+            .imageScale(.large)
+            // A plain button hit-tests only the glyph; give it some slack.
+            .contentShape(Rectangle().inset(by: -4))
         }
         .buttonStyle(.plain)
         .help(String(localized: "Stop script playback",
@@ -540,7 +542,9 @@ struct ContentView: View {
           Image(systemName: "square.and.pencil.circle.fill")
             .symbolRenderingMode(.hierarchical)
             .foregroundStyle(.indigo)
-            .font(.system(size: 20))
+            .imageScale(.large)
+            // A plain button hit-tests only the glyph; give it some slack.
+            .contentShape(Rectangle().inset(by: -4))
         }
         .buttonStyle(.plain)
         .help(String(localized: "Stop recording and save script",
@@ -557,7 +561,9 @@ struct ContentView: View {
           Image(systemName: "record.circle.fill")
             .symbolRenderingMode(.hierarchical)
             .foregroundStyle(.red)
-            .font(.system(size: 20))
+            .imageScale(.large)
+            // A plain button hit-tests only the glyph; give it some slack.
+            .contentShape(Rectangle().inset(by: -4))
         }
         .buttonStyle(.plain)
         .help(recordButtonTitle)
@@ -571,7 +577,9 @@ struct ContentView: View {
           Image(systemName: "video.circle.fill")
             .symbolRenderingMode(.hierarchical)
             .foregroundStyle(.red)
-            .font(.system(size: 20))
+            .imageScale(.large)
+            // A plain button hit-tests only the glyph; give it some slack.
+            .contentShape(Rectangle().inset(by: -4))
         }
         .buttonStyle(.plain)
         .help(String(localized: "Stop video recording (speed locked at 1×)",
@@ -600,7 +608,7 @@ struct ContentView: View {
         viewModel.toggleTranslation(!viewModel.translationManager.isEnabled)
       } label: {
         Image(systemName: "translate")
-          .font(.system(size: 18))
+          .imageScale(.large)
           .foregroundStyle(viewModel.translationManager.isEnabled ? Color.accentColor : Color.secondary)
       }
       .buttonStyle(.borderless)
@@ -694,10 +702,7 @@ struct ContentView: View {
 
     } label: {
       HStack(spacing: 3) {
-        Image("FloppyDisk")
-          .renderingMode(.template)
-          .resizable()
-          .frame(width: 12, height: 12)
+        Image("FloppyDiskSymbol")
           .foregroundStyle(name == nil ? .tertiary : .secondary)
         Text(name ?? "Empty")
           .lineLimit(1)
@@ -731,8 +736,6 @@ struct ContentView: View {
     } label: {
       HStack(spacing: 3) {
         Image(systemName: "opticaldisc")
-          .resizable()
-          .frame(width: 12, height: 12)
           .foregroundStyle(viewModel.isCDMounted ? .secondary : .tertiary)
         Text(viewModel.cdName)
           .lineLimit(1)
@@ -782,10 +785,7 @@ struct ContentView: View {
       .disabled(!loaded)
     } label: {
       HStack(spacing: 3) {
-        Image("Cassete")
-          .renderingMode(.template)
-          .resizable()
-          .frame(width: 12, height: 12)
+        Image("CassetteSymbol")
         if loaded {
           // Lowest priority: the tooltip carries the same figure, so this is
           // the first thing to give way when the bar runs short of room.
