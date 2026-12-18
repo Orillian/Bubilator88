@@ -164,7 +164,7 @@ struct SlotTile: View {
           .font(.caption2)
           .lineLimit(1)
       }
-      Text(slot.date.formatted(.dateTime.month().day().hour().minute()))
+      Text(slot.date.formatted(.slotDate))
         .font(.caption2)
         .foregroundStyle(.secondary)
         .lineLimit(1)

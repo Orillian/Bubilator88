@@ -125,7 +125,7 @@ struct SaveStateStoreTests {
     try Self.writeState(store.quickSaveURL, meta: Self.meta(drive0File: "A.d88", drive1Name: "B"))
     let date = try #require(DateFormatter.stable(pattern: "yyyy-MM-dd HH:mm").date(from: "2026-03-04 05:06"))
     try Self.setDate(store.quickSaveURL, date)
-    #expect(store.quickSaveInfo() == "03/04 05:06 — A.d88 — B")
+    #expect(store.quickSaveInfo() == "\(date.formatted(.slotDate)) — A.d88 — B")
   }
 
   @Test func quickSaveInfoWithoutMetaIsTheDate() throws {
@@ -133,7 +133,7 @@ struct SaveStateStoreTests {
     try Self.writeState(store.quickSaveURL, meta: nil)
     let date = try #require(DateFormatter.stable(pattern: "yyyy-MM-dd HH:mm").date(from: "2026-12-31 23:59"))
     try Self.setDate(store.quickSaveURL, date)
-    #expect(store.quickSaveInfo() == "12/31 23:59")
+    #expect(store.quickSaveInfo() == date.formatted(.slotDate))
   }
 
   // MARK: Thumbnail

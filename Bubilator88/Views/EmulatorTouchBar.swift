@@ -343,11 +343,10 @@ final class EmulatorTouchBarController: NSObject, NSTouchBarDelegate, NSScrubber
     guard viewModel.hasState(slot: slot) else { return String(localized: "Empty") }
     let path = viewModel.saveStatePath(forSlot: slot)
     let modified = (try? FileManager.default.attributesOfItem(atPath: path.path))?[.modificationDate] as? Date
-    let format = DateFormatter.stable(pattern: "MM/dd HH:mm")
     // The mounted file's name, falling back to the name stored in the disk image.
     let meta = viewModel.loadSlotMeta(slot)
     let diskName = (meta?.drive0FileName ?? meta?.disk0) ?? ""
-    return [modified.map(format.string(from:)), diskName.isEmpty ? nil : diskName]
+    return [modified.map { $0.formatted(.slotDate) }, diskName.isEmpty ? nil : diskName]
       .compactMap { $0 }.joined(separator: "  ")
   }
 

@@ -215,7 +215,7 @@ private struct SlotCell: View {
 
   private var slotDateString: String {
     guard let date = entry.modified else { return "" }
-    return DateFormatter.stable(pattern: "MM/dd HH:mm").string(from: date)
+    return date.formatted(.slotDate)
   }
 
   private var slotDiskNames: String? {
