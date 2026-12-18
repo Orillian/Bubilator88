@@ -154,7 +154,7 @@ struct ContentView: View {
           .frame(maxWidth: 1280)
           .padding(.horizontal, 16)
           .padding(.vertical, 8)
-          .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 12))
+          .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
           .padding(.bottom, 20)
           .transition(.opacity)
       }
