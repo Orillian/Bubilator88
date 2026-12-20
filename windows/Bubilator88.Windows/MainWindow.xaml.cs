@@ -349,7 +349,8 @@ public sealed partial class MainWindow : Window
     {
         1 => (NativeApi.DipSw1_N88, NativeApi.DipSw2_V1H),
         2 => (NativeApi.DipSw1_N88, NativeApi.DipSw2_V1S),
-        3 => (NativeApi.DipSw1_NBasic, NativeApi.DipSw2_V2),
+        // N-BASIC runs as V1 + standard speed, as on macOS (core BootMode.nbasic).
+        3 => (NativeApi.DipSw1_NBasic, NativeApi.DipSw2_V1S),
         _ => (NativeApi.DipSw1_N88, NativeApi.DipSw2_V2),
     };
 
