@@ -86,6 +86,39 @@
         }
       }
     },
+    "PCG-8800" : {
+      "comment" : "Settings: PCG-8800 toggle label. A product name; leave as is",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PCG-8800"
+          }
+        }
+      }
+    },
+    "PCG-8800 (default: keep current setting)" : {
+      "comment" : "CLI --help: description of the -pcg/-nopcg options",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PCG-8800 の有無 (省略時: 現在の設定を維持)"
+          }
+        }
+      }
+    },
+    "Programmable character generator with three-voice sound. Turn it off for software that misbehaves with it, or to see a game without its PCG characters. Applied on next reset." : {
+      "comment" : "Settings: description under the PCG-8800 toggle",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字を自由に定義できるキャラクタジェネレータと 3 音のサウンド。うまく動かないソフトがあるときや、PCG の文字を使わない画面で遊びたいときはオフにします。次回リセット時に反映されます。"
+          }
+        }
+      }
+    },
     "Replay could not be saved" : {
       "comment" : "Instant replay save error toast",
       "localizations" : {

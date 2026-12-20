@@ -240,6 +240,9 @@ extension EmulatorViewModel {
     if let extramCards = req.extramCards {
       Settings.shared.extramCards = extramCards
     }
+    if let pcgEnabled = req.pcgEnabled {
+      Settings.shared.pcgEnabled = pcgEnabled
+    }
 
     for drive in 0..<LaunchRequest.driveCount {
       if let mount = resolved.first(where: { $0.drive == drive }) {
@@ -294,6 +297,7 @@ extension EmulatorViewModel {
       // (same constraint as EmulatorViewModel.init()).
       s.pc88.monitorType = Settings.shared.monitorType
       s.pc88.memoryWaitDip = Settings.shared.memoryWaitDip
+      s.pc88.pcgEnabled = Settings.shared.pcgEnabled
       s.pc88.cdDriveInstalled = s.pc88.isCDMounted  // as in performReset
       s.pc88.reset(preserveRAM: false)
       switch forcedBootStrap {

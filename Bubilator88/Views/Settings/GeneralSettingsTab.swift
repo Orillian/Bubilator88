@@ -32,6 +32,10 @@ struct GeneralSettingsTab: View {
         .pickerStyle(.menu)
         Text("Applied on next reset.")
           .settingsDescriptionStyle()
+
+        Toggle("PCG-8800", isOn: $settings.pcgEnabled)
+        Text("Programmable character generator with three-voice sound. Turn it off for software that misbehaves with it, or to see a game without its PCG characters. Applied on next reset.")
+          .settingsDescriptionStyle()
       }
 
       Section("AI Upscale Models") {

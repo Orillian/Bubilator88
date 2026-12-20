@@ -54,6 +54,8 @@ struct LaunchRequest: Equatable {
   /// Extended RAM in 128KB cards (`-extram <n>`/`-noextram`): 0, 1 or 8, the
   /// sizes the settings offer. nil keeps the current setting.
   var extramCards: Int?
+  /// PCG-8800 (`-pcg`/`-nopcg`, as in QUASI88). nil keeps the current setting.
+  var pcgEnabled: Bool?
 
   /// Whether the given image file is an `.m3u` / `.m3u8` playlist. The parser
   /// guarantees a playlist is specified alone, so checking the first entry is
@@ -185,6 +187,8 @@ struct LaunchRequest: Equatable {
     case "-mem_wait":   memoryWaitDip = true
     case "-mem_nowait": memoryWaitDip = false
     case "-noextram":   extramCards = 0
+    case "-pcg":        pcgEnabled = true
+    case "-nopcg":      pcgEnabled = false
     default: throw LaunchParseError.unknownOption(option)
     }
   }
@@ -350,6 +354,9 @@ struct LaunchRequest: Equatable {
     let extramDesc = String(
       localized:       "extended RAM: 0 none, 1 128KB, 8 1MB (default: keep current setting)",
       comment: "CLI --help: description of the -extram/-noextram options. The numbers are 128KB cards, as in QUASI88")
+    let pcgDesc = String(
+      localized:       "PCG-8800 (default: keep current setting)",
+      comment: "CLI --help: description of the -pcg/-nopcg options")
     let helpDesc = String(
       localized:       "show this help and exit",
       comment: "CLI --help: description of the -h/-help/--help options")
@@ -372,6 +379,7 @@ struct LaunchRequest: Equatable {
       -24k, -15k             \(monitorDesc)
       -mem_wait, -mem_nowait \(memWaitDesc)
       -extram <n>, -noextram \(extramDesc)
+      -pcg, -nopcg           \(pcgDesc)
       -h, -help, --help      \(helpDesc)
 
     \(body)

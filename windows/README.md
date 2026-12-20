@@ -48,6 +48,7 @@ C ABI の公開や試作コードの存在だけでは対応済みとしてい�
 | テープ | ファイルを開く、自動起動、巻戻し、取出し、履歴 | Tape メニューなし。共通コア・C ABI の対応と Windows UI の対応は別 |
 | PC-8001 メモリイメージ | `.n80` 読込 | 読込 UI なし（C ABI は公開済み） |
 | PC-8801MC CD-ROM | `.cue` / `.ccd` の読込・取出し・履歴 | CD メニューなし（C ABI は公開済み） |
+| PCG-8800 の ON / OFF | 一般 › ハードウェア構成で切替（既定 ON）、起動引数 `-pcg` / `-nopcg`、MCP の `reset` の `pcg` | 共通コアにより常に装着（ON）で動作。切替 UI・起動引数なし。MCP の `pcg` 指定はエラー（C ABI `b88_set_pcg_enabled` / `b88_mcp_app_session_set_pcg` は公開済み） |
 | CPU オーバークロック | Develop メニューで ×1 / ×2 / ×4 を設定 | 設定 UI なし。`b88_set_cpu_overclock` の宣言はあるが通常実行は ×1。Emulation Speed の早送りとは別 |
 | 巻戻し（Rewind） | 過去のスナップショットへ戻る | スナップショットの自動蓄積・巻戻し操作なし |
 | 終了時の状態から再開 | Resume where you left off | 自動保存・次回起動時の自動復元なし。手動のクイック保存・読込を使用 |
