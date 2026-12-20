@@ -91,6 +91,8 @@ internal sealed class LaunchRequest
     /// <summary>Extended RAM in 128KB cards (<c>-extram &lt;n&gt;</c>/<c>-noextram</c>):
     /// 0, 1 or 8, the sizes the settings offer. null keeps the setting.</summary>
     public int? ExtRamCards { get; private set; }
+    /// <summary>PCG-8800 (<c>-pcg</c>/<c>-nopcg</c>, as in QUASI88). null keeps the setting.</summary>
+    public bool? PcgEnabled { get; private set; }
 
     /// <summary>Whether the image file is a playlist. The parser guarantees a
     /// playlist is given alone, so the first entry decides.</summary>
@@ -200,6 +202,8 @@ internal sealed class LaunchRequest
             case "-mem_wait": MemoryWaitDip = true; break;
             case "-mem_nowait": MemoryWaitDip = false; break;
             case "-noextram": ExtRamCards = NativeApi.ExtRam_None; break;
+            case "-pcg": PcgEnabled = true; break;
+            case "-nopcg": PcgEnabled = false; break;
             default: throw new LaunchParseException(LaunchParseErrorKind.UnknownOption, option);
         }
     }
@@ -304,6 +308,7 @@ internal sealed class LaunchRequest
           -24k, -15k             monitor frequency (default: keep current setting)
           -mem_wait, -mem_nowait memory wait (default: keep current setting)
           -extram <n>, -noextram extended RAM: 0 none, 1 128KB, 8 1MB (default: keep current setting)
+          -pcg, -nopcg           PCG-8800 (default: keep current setting)
           -h, -help, --help      show this help and exit
 
         image-file is a .d88/.m3u/.m3u8 path. A number right after it selects the

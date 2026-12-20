@@ -22,6 +22,12 @@ public sealed partial class MainWindow : IEmulatorAppCommands
         _extRamCards = NormalizeExtRamCards(cards);
         SaveSettings();
     }
+    void IEmulatorAppCommands.SetPcgEnabled(bool enabled)
+    {
+        // As the settings dialog does: the next reset applies it.
+        _pcgEnabled = enabled;
+        SaveSettings();
+    }
     void IEmulatorAppCommands.SaveState(string path) => SaveStateFile(path);
     void IEmulatorAppCommands.LoadState(string path) => LoadStateFile(path);
 
