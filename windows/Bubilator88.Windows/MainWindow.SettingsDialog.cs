@@ -209,6 +209,12 @@ public sealed partial class MainWindow
             _extRamCards.ToString(),
             tag => { _extRamCards = int.Parse(tag); SaveSettings(); });
 
+        var pcgToggle = Toggle("PCG-8800", _pcgEnabled, on =>
+        {
+            _pcgEnabled = on;
+            SaveSettings();
+        });
+
         panel.Children.Add(Section("Hardware Configuration", new FrameworkElement[]
         {
             monitorCombo,
@@ -220,6 +226,10 @@ public sealed partial class MainWindow
                     "PC-8801. Applied on next reset."),
             extRamCombo,
             Caption("Applied on next reset."),
+            pcgToggle,
+            Caption("Programmable character generator with three-voice sound. Turn it off for " +
+                    "software that misbehaves with it, or to see a game without its PCG " +
+                    "characters. Applied on next reset."),
         }));
 
         var coldBootToggle = Toggle("Power cycle when a disk is dropped", _coldBootOnDrop, on =>

@@ -175,6 +175,14 @@ internal static unsafe partial class NativeApi
     [LibraryImport(Dll)]
     public static partial int b88_get_memory_wait_dip(IntPtr handle);
 
+    // PCG-8800 (1 = fitted, the default). Takes effect at once and clears the
+    // card; save states carry it. Set before b88_reset, like the DIP switches.
+    [LibraryImport(Dll)]
+    public static partial void b88_set_pcg_enabled(IntPtr handle, int on);
+
+    [LibraryImport(Dll)]
+    public static partial int b88_get_pcg_enabled(IntPtr handle);
+
     // CPU-only overclock (1 = real speed); CRTC/sound/RTC keep real time.
     [LibraryImport(Dll)]
     public static partial void b88_set_cpu_overclock(IntPtr handle, int multiplier);

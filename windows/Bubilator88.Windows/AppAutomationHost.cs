@@ -19,6 +19,9 @@ internal interface IEmulatorAppCommands
     /// <summary>Change the extended RAM setting (NativeApi.ExtRam_*); the cold
     /// reset that follows fits it.</summary>
     void SetExtRamCards(int cards);
+    /// <summary>Change the PCG-8800 setting; the cold reset that follows
+    /// applies it.</summary>
+    void SetPcgEnabled(bool enabled);
     void SaveState(string path);
     void LoadState(string path);
 }
@@ -60,6 +63,8 @@ internal sealed class AppAutomationHost
         _ui.Invoke(() => _commands.SetWriteProtect(drive, protectedFlag), token);
     public void SetExtRamCards(int cards, CancellationToken token) =>
         _ui.Invoke(() => _commands.SetExtRamCards(cards), token);
+    public void SetPcgEnabled(bool enabled, CancellationToken token) =>
+        _ui.Invoke(() => _commands.SetPcgEnabled(enabled), token);
     public void SaveState(string path, CancellationToken token) => _ui.Invoke(() => _commands.SaveState(path), token);
     public void LoadState(string path, CancellationToken token) => _ui.Invoke(() => _commands.LoadState(path), token);
 }

@@ -171,6 +171,14 @@ public class LaunchRequestTests
         Assert.Equal(expected, Parse(raw, @"D:\a.d88").MemoryWaitDip);
 
     [Theory]
+    [InlineData(true, "-pcg")]
+    [InlineData(false, "-nopcg")]
+    [InlineData(false, "-NOPCG")]
+    [InlineData(false, "-pcg", "-nopcg")]
+    public void PcgOptions(bool expected, params string[] raw) =>
+        Assert.Equal(expected, Parse(raw.Append(@"D:\a.d88").ToArray()).PcgEnabled);
+
+    [Theory]
     [InlineData(8, "-extram", "8")]
     [InlineData(1, "-extram", "1")]
     [InlineData(0, "-extram", "0")]
@@ -232,6 +240,7 @@ public class LaunchRequestTests
         Assert.Null(req.MonitorType);
         Assert.Null(req.MemoryWaitDip);
         Assert.Null(req.ExtRamCards);
+        Assert.Null(req.PcgEnabled);
     }
 
     [Fact]

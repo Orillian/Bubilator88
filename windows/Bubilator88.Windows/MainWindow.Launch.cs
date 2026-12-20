@@ -96,11 +96,12 @@ public sealed partial class MainWindow
                 if (req.MonitorType is { } monitor) _monitorType = monitor;
                 if (req.MemoryWaitDip is { } memoryWait) _memoryWaitDip = memoryWait;
                 if (req.ExtRamCards is { } cards) _extRamCards = NormalizeExtRamCards(cards);
+                if (req.PcgEnabled is { } pcg) _pcgEnabled = pcg;
                 SaveSettings();
 
                 var (dipSw1, dipSw2Base) = BootSelection();
                 host.ConfigureForLaunch(_clock8MHz, dipSw1, dipSw2Base, _extRamCards, _monitorType,
-                    _memoryWaitDip, req.BootStrap);
+                    _memoryWaitDip, _pcgEnabled, req.BootStrap);
                 UpdateTextScanlineExempt();
                 _sliceIndex = 0;
                 SyncBootConfigUi();

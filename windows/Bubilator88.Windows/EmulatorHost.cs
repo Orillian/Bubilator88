@@ -166,7 +166,8 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
     /// </summary>
     public void Configure(bool clock8MHz, int dipSw1, int dipSw2Base, bool preserveRam = false,
                           int extRamCards = NativeApi.ExtRam_128KB,
-                          int monitorType = NativeApi.Monitor24kHz, bool memoryWaitDip = false)
+                          int monitorType = NativeApi.Monitor24kHz, bool memoryWaitDip = false,
+                          bool pcgEnabled = true)
     {
         lock (SyncRoot)
         {
@@ -176,6 +177,7 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
         // (and so the frame rate) — same ordering as macOS performReset.
         NativeApi.b88_set_monitor_type(_handle, monitorType);
         NativeApi.b88_set_memory_wait_dip(_handle, memoryWaitDip ? 1 : 0);
+        NativeApi.b88_set_pcg_enabled(_handle, pcgEnabled ? 1 : 0);
         // Cold reset (clear RAM) for the first boot and Power Cycle; the other
         // re-applies (Reset / boot mode / clock) preserve RAM, matching the
         // macOS performReset.
@@ -211,13 +213,15 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
     /// mount, which the sub-system reset settles either way.
     /// </remarks>
     public void ConfigureForLaunch(bool clock8MHz, int dipSw1, int dipSw2Base, int extRamCards,
-                                   int monitorType, bool memoryWaitDip, LaunchBootStrap? bootStrap)
+                                   int monitorType, bool memoryWaitDip, bool pcgEnabled,
+                                   LaunchBootStrap? bootStrap)
     {
         lock (SyncRoot)
         {
             NativeApi.b88_set_dipsw1(_handle, dipSw1);
             NativeApi.b88_set_monitor_type(_handle, monitorType);
             NativeApi.b88_set_memory_wait_dip(_handle, memoryWaitDip ? 1 : 0);
+            NativeApi.b88_set_pcg_enabled(_handle, pcgEnabled ? 1 : 0);
             NativeApi.b88_reset(_handle, 0);
             switch (bootStrap)
             {

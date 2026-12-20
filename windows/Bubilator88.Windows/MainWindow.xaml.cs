@@ -101,6 +101,7 @@ public sealed partial class MainWindow : Window
     private int _extRamCards = NativeApi.ExtRam_128KB;  // matches macOS Settings.extramCards default
     private int _monitorType = NativeApi.Monitor24kHz;  // matches macOS Settings.monitorType default
     private bool _memoryWaitDip;                        // matches macOS Settings.memoryWaitDip default (off)
+    private bool _pcgEnabled = true;                    // matches macOS Settings.pcgEnabled default (on)
 
     // Per-drive mounted-disk state (bytes kept so images can be switched without
     // re-reading the file; mirrors macOS MountedDiskInfo for multi-image .d88).
@@ -358,7 +359,8 @@ public sealed partial class MainWindow : Window
     {
         if (_host is null) return;
         var (dipSw1, dipSw2Base) = BootSelection();
-        _host.Configure(clockOverride ?? _clock8MHz, dipSw1, dipSw2Base, preserveRam, _extRamCards, _monitorType, _memoryWaitDip);
+        _host.Configure(clockOverride ?? _clock8MHz, dipSw1, dipSw2Base, preserveRam, _extRamCards, _monitorType, _memoryWaitDip,
+            _pcgEnabled);
         UpdateTextScanlineExempt();
         ModeLabel.Text = _bootModeIndex switch
         {
@@ -1151,6 +1153,7 @@ public sealed partial class MainWindow : Window
         public int ExtRamCards { get; set; } = NativeApi.ExtRam_128KB;  // 0=none 1=128KB 8=1MB
         public int MonitorType { get; set; } = NativeApi.Monitor24kHz;  // 0=15kHz 1=24kHz
         public bool MemoryWaitDip { get; set; }
+        public bool PcgEnabled { get; set; } = true;
         public double Volume { get; set; } = 0.5;    // matches macOS default
         public string VideoFilter { get; set; } = "None";  // None/Linear/Bicubic/CRT/xBRZ/Enhanced
         public bool ScanlineEnabled { get; set; }    // matches macOS default (off)
@@ -1211,6 +1214,7 @@ public sealed partial class MainWindow : Window
             _extRamCards = NormalizeExtRamCards(s.ExtRamCards);
             _monitorType = s.MonitorType == NativeApi.Monitor15kHz ? NativeApi.Monitor15kHz : NativeApi.Monitor24kHz;
             _memoryWaitDip = s.MemoryWaitDip;
+            _pcgEnabled = s.PcgEnabled;
             _volume = Math.Clamp(s.Volume, 0.0, 1.0);
             _automaticUpdateCheck = s.AutomaticUpdateCheck;
             _lastUpdateCheck = s.LastUpdateCheck;
@@ -1275,6 +1279,7 @@ public sealed partial class MainWindow : Window
                 ExtRamCards = _extRamCards,
                 MonitorType = _monitorType,
                 MemoryWaitDip = _memoryWaitDip,
+                PcgEnabled = _pcgEnabled,
                 Volume = _volume,
                 VideoFilter = _videoFilter,
                 ScanlineEnabled = _scanlineEnabled,
@@ -1764,6 +1769,11 @@ public sealed partial class MainWindow : Window
             _memoryWaitDip = memoryWait;
             if (_host is not null) _host.MemoryWaitDip = memoryWait;
         }
+
+        // The PCG-8800 is left to the state, which says whether it is fitted,
+        // and the setting alone, as on macOS: the next Reset restarts the
+        // program anyway, so it can put the user's choice back. Mirroring it
+        // would turn the setting off for every state from before the PCG existed.
 
         (_bootModeIndex switch { 1 => BootN88V1H, 2 => BootN88V1S, 3 => BootNBasic, _ => BootN88V2 }).IsChecked = true;
         (_clock8MHz ? Clock8 : Clock4).IsChecked = true;
