@@ -22,6 +22,7 @@ final class Settings {
     static let monitorType               = "monitorType"
     static let memoryWaitDip             = "memoryWaitDip"
     static let extramCards               = "extramCards"
+    static let pcgEnabled                = "pcgEnabled"
 
     // Audio
     static let volume                    = "volume"
@@ -181,6 +182,11 @@ final class Settings {
   /// 0 = none, 1 = 128KB, 8 = 1MB. Encoding follows QUASI88 `use_extram`.
   var extramCards: Int = 1 {
     didSet { UserDefaults.standard.set(extramCards, forKey: Keys.extramCards) }
+  }
+
+  /// Whether a PCG-8800 is fitted. On by default. Applied on reset.
+  var pcgEnabled: Bool = true {
+    didSet { UserDefaults.standard.set(pcgEnabled, forKey: Keys.pcgEnabled) }
   }
 
   // MARK: - UI
@@ -742,6 +748,9 @@ final class Settings {
     if let v = UserDefaults.standard.object(forKey: Keys.extramCards) as? Int,
        [0, 1, 8].contains(v) {
       extramCards = v
+    }
+    if let v = UserDefaults.standard.object(forKey: Keys.pcgEnabled) as? Bool {
+      pcgEnabled = v
     }
     if let v = UserDefaults.standard.object(forKey: Keys.tapeAutoBoot) as? Bool {
       tapeAutoBoot = v

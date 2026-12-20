@@ -93,6 +93,8 @@ core work too.
   pin here in the same PR as the app change that needs it — raise
   `minimumVersion` in `project.pbxproj` when the app needs the new version, and
   run `xcodebuild -resolvePackageDependencies` so `Package.resolved` follows.
+  Then run `python3 scripts/make_blank_disk_templates.py`: its manifest
+  records the pinned core, and the Windows CI fails until it matches.
   The Windows workflows build whatever `Package.resolved` pins.
 - **Core commits are made in the core clone** (`git -C ../Bubilator88Core …`)
   and its pull requests go to bubio/Bubilator88Core. Refer to this repository's

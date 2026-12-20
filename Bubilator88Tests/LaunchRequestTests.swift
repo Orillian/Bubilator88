@@ -210,6 +210,13 @@ struct LaunchRequestTests {
     #expect(try parse([raw, "/d/a.d88"]).memoryWaitDip == expected)
   }
 
+  @Test("PCG-8800 オプション", arguments: [
+    (["-pcg"], true), (["-nopcg"], false), (["-NOPCG"], false), (["-pcg", "-nopcg"], false),
+  ])
+  func pcgOptions(raw: [String], expected: Bool) throws {
+    #expect(try parse(raw + ["/d/a.d88"]).pcgEnabled == expected)
+  }
+
   @Test("拡張RAMオプション", arguments: [
     (["-extram", "8"], 8), (["-extram", "1"], 1), (["-extram", "0"], 0),
     (["-EXTRAM", "8"], 8), (["-noextram"], 0), (["-extram", "8", "-noextram"], 0),
@@ -258,6 +265,7 @@ struct LaunchRequestTests {
     #expect(req.clock8MHz == nil)
     #expect(req.bootStrap == nil)
     #expect(req.monitorType == nil)
+    #expect(req.pcgEnabled == nil)
     #expect(req.memoryWaitDip == nil)
     #expect(req.extramCards == nil)
   }

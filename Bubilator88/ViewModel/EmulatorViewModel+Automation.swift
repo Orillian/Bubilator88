@@ -169,12 +169,22 @@ nonisolated final class AppAutomationHost: AutomationHost, @unchecked Sendable {
   /// launch argument or a loaded state does: left alone, the user's next
   /// Reset would refit the old size and lose what is in it.
   func reset(cold: Bool, mode: BootMode?, clock8MHz: Bool?, extRAMCards: Int?) throws {
+    try reset(cold: cold, mode: mode, clock8MHz: clock8MHz, extRAMCards: extRAMCards, pcgEnabled: nil)
+  }
+
+  /// The PCG-8800, like the extended RAM, changes the setting, which
+  /// `performReset` applies.
+  func reset(cold: Bool, mode: BootMode?, clock8MHz: Bool?, extRAMCards: Int?, pcgEnabled: Bool?) throws {
     if extRAMCards != nil, !cold {
       throw AutomationError("The extended RAM changes at a cold reset only.")
+    }
+    if pcgEnabled != nil, !cold {
+      throw AutomationError("The PCG-8800 changes at a cold reset only.")
     }
     try onMain { viewModel in
       // `performReset` → `loadROMs()` fits the new size.
       if let extRAMCards { Settings.shared.extramCards = extRAMCards }
+      if let pcgEnabled { Settings.shared.pcgEnabled = pcgEnabled }
       if let mode {
         viewModel._bootModeStorage = switch mode {
         case .n88v2: .n88v2

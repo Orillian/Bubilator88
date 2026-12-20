@@ -991,12 +991,14 @@ final class EmulatorViewModel {
     let sw2 = _bootModeStorage.dipSw2 | 0x08
     let monitor = Settings.shared.monitorType
     let memoryWait = Settings.shared.memoryWaitDip
+    let pcgEnabled = Settings.shared.pcgEnabled
     emu.sync { s in
       s.pc88.dipSw1 = sw1
       s.pc88.dipSw2 = sw2
       // Set before the reset: the monitor decides the CRTC's reset geometry.
       s.pc88.monitorType = monitor
       s.pc88.memoryWaitDip = memoryWait
+      s.pc88.pcgEnabled = pcgEnabled
     }
     activeMonitorType = monitor
     // No CD is in yet, so no drive (see `performReset`).
@@ -1443,6 +1445,7 @@ final class EmulatorViewModel {
     let use8MHz = clockOverride ?? clock8MHz
     let monitorType = Settings.shared.monitorType
     let memoryWaitDip = Settings.shared.memoryWaitDip
+    let pcgEnabled = Settings.shared.pcgEnabled
     refreshCDBios()
     emu.sync { s in
       // Auto-select ROM/DISK boot: if drive 0 is empty, set DIP SW2
@@ -1458,6 +1461,7 @@ final class EmulatorViewModel {
       // Like the DIP switches, the monitor type only takes effect on reset.
       s.pc88.monitorType = monitorType
       s.pc88.memoryWaitDip = memoryWaitDip
+      s.pc88.pcgEnabled = pcgEnabled
       // Reset before choosing the boot strap, as `performLaunch` does: the
       // reset seats a disk still in its swap delay, which a reset right
       // after a mount (a dropped disk) would otherwise read as no disk.
@@ -1631,6 +1635,10 @@ final class EmulatorViewModel {
     // The state brings its own extended RAM, or none; match the setting so the
     // next Reset does not install a different size.
     Settings.shared.extramCards = restored.extRAMCards
+    // The PCG-8800 is left to the state, which says whether it is fitted,
+    // and the setting alone: the next Reset restarts the program anyway, so
+    // it can put the user's choice back. Mirroring it would turn the setting
+    // off for every state from before the PCG existed.
     if let meta {
       if let memoryWait = meta.memoryWaitDip {
         emu.sync { s in s.pc88.memoryWaitDip = memoryWait }
