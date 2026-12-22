@@ -3418,6 +3418,16 @@
     "F:" : {
 
     },
+    "Fast Forward While Loading" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロード中は早送り"
+          }
+        }
+      }
+    },
     "Failed to create blank disk" : {
       "localizations" : {
         "ja" : {

@@ -580,15 +580,12 @@ final class AudioOutput {
 
   // MARK: - Drain Samples
 
-  /// Transfer the samples `pc88` generated since the last call into ring
-  /// buffer(s).
+  /// Transfer `samples`, just taken from `pc88`, into ring buffer(s).
   ///
   /// Call on the emulation thread, which owns the machine: the caller passes
   /// it in rather than this object keeping a reference that other threads
   /// could reach.
-  nonisolated func drainSamples(from pc88: PC88) {
-    let samples = pc88.takeAudioSamples()
-
+  nonisolated func drainSamples(_ samples: PC88.AudioSamples, from pc88: PC88) {
     // Tap for recording BEFORE draining. For separated mode, per-channel
     // buffers are only populated when immersiveOutputEnabled == true, which
     // the view model turns on for the duration of a separated session.

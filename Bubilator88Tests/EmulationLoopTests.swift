@@ -109,6 +109,31 @@ struct EmulationLoopTests {
     #expect(waitForFrames(recorder, atLeast: parked + 3))
   }
 
+  /// A load fast forward can take longer than its tick. What it fell behind
+  /// must not be replayed once the game is back to normal speed. Counted
+  /// against the time that really passed, so a busy machine cannot fail it.
+  @Test("Dropping the backlog returns to the normal pace at once")
+  func droppedBacklogIsNotReplayed() {
+    let (loop, recorder) = makeLoop()
+    defer { loop.terminate { recorder.join() } }
+
+    let interval = 0.02
+    loop.setFrameInterval(interval)
+    recorder.stepDuration = 0.04
+    loop.start()
+    #expect(waitForFrames(recorder, atLeast: 15))  // about 0.3s behind
+
+    let before = recorder.queue.sync {
+      recorder.stepDuration = 0
+      loop.dropBacklog()
+      return (count: recorder.count.load(ordering: .relaxed), time: Date())
+    }
+    Thread.sleep(forTimeInterval: 0.1)
+    let ran = recorder.count.load(ordering: .relaxed) - before.count
+    let due = Date().timeIntervalSince(before.time) / interval
+    #expect(Double(ran) <= due + 2)
+  }
+
   /// Resuming must not try to make up for the wall-clock time that passed while
   /// parked. A backlog replay would show up here as a burst of frames in the
   /// first instant after `start()`.

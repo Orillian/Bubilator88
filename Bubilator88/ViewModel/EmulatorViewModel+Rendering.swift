@@ -75,6 +75,7 @@ nonisolated struct LoopSettings: Sendable {
   var debugTextLayerEnabled = true
   var markTextPixels = false
   var hapticEnabled = false
+  var autoFastForward = false
 }
 
 extension EmulatorViewModel {
@@ -111,33 +112,44 @@ extension EmulatorViewModel {
   nonisolated func runEmulationStep(frameCount: Int) {
     emu.sync { s in
       guard emulationLoop.shouldRun else { return }
-      // At x1 the frame runs in slices, one per tick, so audio reaches the
-      // ring in ~4.5ms pieces spread over the frame instead of one ~18ms
-      // burst. The fill level has to cover everything that drains before the
-      // next write, so a smaller write is what lets a 20ms buffer hold. Fast
-      // forward and rewind keep whole frames: latency doesn't matter there.
-      let sliced = frameCount == 1 && !s.rewind.isActive
-      // Only real-time ticks feed the instant replay buffer; fast-forward and
-      // rewind would otherwise splice sped-up or reversed time into it.
-      instantReplayRecorder.beginTick(open: sliced)
-      if sliced {
-        runFrameSliceForMetal(s)
-      } else {
-        runFrameForMetal(s, frameCount: frameCount)
-      }
-      // Re-pace from the machine itself rather than a fixed 1/60. The frame
-      // rate is a function of the monitor and the CRTC parameters, so it
-      // changes when software reprograms the CRTC (a 20-row screen on a 24kHz
-      // monitor is 56.4Hz, a 25-row one 55.4Hz) — reading it here keeps the
-      // pacer correct without the host having to be told.
-      fddSound.updateTapeMotor(running: s.pc88.isTapeMotorRunning)
-      let rate = s.pc88.frameRate
-      if rate > 0 {
-        let ticksPerFrame = sliced ? Double(Self.audioSlicesPerFrame) : 1
-        emulationLoop.setFrameInterval(1.0 / (rate * ticksPerFrame))
-        if s.render.noteFrameRate(rate) {
-          Task { @MainActor [weak self] in self?.targetFrameRate = rate }
-        }
+      runTick(s, frameCount: frameCount)
+    }
+  }
+
+  /// The work of one tick. Called with the emulation queue held.
+  nonisolated func runTick(_ s: EmulationState, frameCount: Int) {
+    // At x1 the frame runs in slices, one per tick, so audio reaches the
+    // ring in ~4.5ms pieces spread over the frame instead of one ~18ms
+    // burst. The fill level has to cover everything that drains before the
+    // next write, so a smaller write is what lets a 20ms buffer hold. Fast
+    // forward and rewind keep whole frames: latency doesn't matter there.
+    let skipsLoad = canFastForwardLoad(s, frameCount: frameCount)
+    if !skipsLoad { s.loadFastForward.reset() }
+    let skipping = s.loadFastForward.isActive
+    let sliced = frameCount == 1 && !s.rewind.isActive && !skipping
+    // Only real-time ticks feed the instant replay buffer; fast-forward and
+    // rewind would otherwise splice sped-up or reversed time into it.
+    instantReplayRecorder.beginTick(open: sliced)
+    if sliced {
+      runFrameSliceForMetal(s)
+    } else {
+      runFrameForMetal(s, frameCount: frameCount)
+    }
+    // Eight frames may not fit in one tick. Catching up once the load is over
+    // would rush the game through the first sound.
+    if skipping { emulationLoop.dropBacklog() }
+    // Re-pace from the machine itself rather than a fixed 1/60. The frame
+    // rate is a function of the monitor and the CRTC parameters, so it
+    // changes when software reprograms the CRTC (a 20-row screen on a 24kHz
+    // monitor is 56.4Hz, a 25-row one 55.4Hz) — reading it here keeps the
+    // pacer correct without the host having to be told.
+    fddSound.updateTapeMotor(running: s.pc88.isTapeMotorRunning)
+    let rate = s.pc88.frameRate
+    if rate > 0 {
+      let ticksPerFrame = sliced ? Double(Self.audioSlicesPerFrame) : 1
+      emulationLoop.setFrameInterval(1.0 / (rate * ticksPerFrame))
+      if s.render.noteFrameRate(rate) {
+        Task { @MainActor [weak self] in self?.targetFrameRate = rate }
       }
     }
   }
@@ -166,14 +178,87 @@ extension EmulatorViewModel {
       }
       return
     }
-    for _ in 0..<frameCount {
-      runHostFrame(s)
+    if s.loadFastForward.isActive {
+      runLoadFastForward(s, keeping: frameCount)
+    } else {
+      for _ in 0..<frameCount {
+        runHostFrame(s)
+      }
+      // Drain audio immediately after emulation, before the potentially
+      // expensive pixel rendering step, to minimize ring buffer underruns.
+      drainAudio(s)
+      noteLoadFrames(s, count: frameCount)
     }
-
-    // Drain audio immediately after emulation, before the potentially
-    // expensive pixel rendering step, to minimize ring buffer underruns.
-    audio.drainSamples(from: s.pc88)
     finishFrame(s)
+  }
+
+  // MARK: - Load Fast Forward
+
+  /// Whether the loop may speed up by itself on this tick. Not while something
+  /// needs real time (audio and video recording) or already sets the pace
+  /// (rewind, turbo, the debugger).
+  nonisolated func canFastForwardLoad(_ s: EmulationState, frameCount: Int) -> Bool {
+    s.loopSettings.autoFastForward
+      && frameCount < LoadFastForward.speed
+      && !s.rewind.isActive
+      && !videoRecorder.isRecordingFlag
+      && !audioRecorder.isRecordingFlag
+      && !(s.pc88.debugger?.isPaused ?? false)
+  }
+
+  /// One tick of the load fast forward: up to `LoadFastForward.speed` machine
+  /// frames, ending early on the frame where the load ends.
+  ///
+  /// The frames are silent, so only the last `normalCount` of them (what this
+  /// tick would have played) go to the ring buffer; the rest would pile up as
+  /// latency. The frame that ends the load with a sound is that sound's first,
+  /// and always goes out.
+  nonisolated func runLoadFastForward(_ s: EmulationState, keeping normalCount: Int) {
+    for index in 0..<LoadFastForward.speed {
+      runHostFrame(s)
+      let samples = s.pc88.takeAudioSamples()
+      s.loadFastForward.noteAudio(samples.stereo)
+      noteLoadFrames(s, count: 1)
+      let ended = !s.loadFastForward.isActive
+      if ended || index >= LoadFastForward.speed - normalCount {
+        audio.drainSamples(samples, from: s.pc88)
+      }
+      if ended { return }
+    }
+  }
+
+  /// Hand the audio generated since the last call to the output, and let the
+  /// load detector hear it.
+  nonisolated func drainAudio(_ s: EmulationState) {
+    let samples = s.pc88.takeAudioSamples()
+    audio.drainSamples(samples, from: s.pc88)
+    if s.loopSettings.autoFastForward {
+      s.loadFastForward.noteAudio(samples.stereo)
+    }
+  }
+
+  /// Tell the load detector that machine frames ended.
+  nonisolated func noteLoadFrames(_ s: EmulationState, count: Int) {
+    // Taken even when the setting is off, so a stale access is not seen later.
+    let diskRead = fddAccessed.exchange(false, ordering: .relaxed)
+    let adpcmLoad = s.pc88.takeADPCMLoadActivity()
+    guard s.loopSettings.autoFastForward else { return }
+    s.loadFastForward.noteFrames(count, diskRead: diskRead, adpcmLoad: adpcmLoad)
+  }
+
+  /// Show the load detector the frame just rendered, and publish when a fast
+  /// forward starts or stops.
+  nonisolated func updateLoadFastForward(_ s: EmulationState) {
+    if s.loopSettings.autoFastForward {
+      s.loadFastForward.notePicture(s.render.pixels)
+    }
+    guard s.loadFastForward.takeActiveChange() else { return }
+    let active = s.loadFastForward.isActive
+    renderLog.debug("Load fast forward \(active ? "started" : "stopped")")
+    // Ordered, unlike an unstructured `Task`: a stop must not overtake a start.
+    DispatchQueue.main.async { [weak self] in
+      self?.isFastForwardingLoad = active
+    }
   }
 
   /// Slices per frame on the x1 path (`runFrameSliceForMetal`).
@@ -191,13 +276,14 @@ extension EmulatorViewModel {
       beginHostFrame(s)
     }
     let ended = s.pc88.runFrameSlice(s.render.sliceIndex, of: Self.audioSlicesPerFrame)
-    audio.drainSamples(from: s.pc88)
+    drainAudio(s)
     guard ended else {
       s.render.sliceIndex += 1
       return
     }
     s.render.sliceIndex = 0
     endHostFrame(s)
+    noteLoadFrames(s, count: 1)
     finishFrame(s)
   }
 
@@ -251,6 +337,7 @@ extension EmulatorViewModel {
                        debugTextLayerEnabled: s.loopSettings.debugTextLayerEnabled,
                        markTextPixels: s.loopSettings.markTextPixels)
     publishFrame(s)
+    updateLoadFastForward(s)
 
     // Snapshot recording happens after render so the thumbnail
     // captured from the frame matches the state we just saved.

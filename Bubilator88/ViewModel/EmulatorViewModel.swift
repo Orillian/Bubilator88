@@ -115,6 +115,10 @@ final class EmulatorViewModel {
   }
   private var savedSpeed: EmulationSpeed = .x1
 
+  /// Whether the emulation loop is skipping through a load by itself
+  /// (`LoadFastForward`), for the status bar.
+  var isFastForwardingLoad = false
+
   // MARK: - Video Filter
 
   enum VideoFilter: String, CaseIterable {
@@ -782,6 +786,12 @@ final class EmulatorViewModel {
   /// happen where the pixel buffer lives.
   @ObservationIgnored let ocrSampleRequested = Atomic<Bool>(false)
 
+  /// Set by the core's drive callback when a sector is read or written, taken
+  /// at the end of the machine frame for `LoadFastForward`. Both happen on the
+  /// emulation thread; `Atomic` because the callback cannot reach
+  /// `EmulationState`.
+  @ObservationIgnored let fddAccessed = Atomic<Bool>(false)
+
   /// Host input (keyboard matrix, bus mouse) posted from the main thread and
   /// applied by the emulation loop at a frame boundary. See `InputEvent`.
   @ObservationIgnored let inputQueue = InputEventQueue()
@@ -797,7 +807,8 @@ final class EmulatorViewModel {
     let snapshot = LoopSettings(
       debugTextLayerEnabled: debugTextLayerEnabled,
       markTextPixels: markTextPixelsForDisplay,
-      hapticEnabled: Settings.shared.controllerHapticEnabled
+      hapticEnabled: Settings.shared.controllerHapticEnabled,
+      autoFastForward: Settings.shared.autoFastForward
     )
     emu.sync { $0.loopSettings = snapshot }
   }
@@ -1031,7 +1042,9 @@ final class EmulatorViewModel {
       s.pc88.onFDDEvent = { [weak self] drive, event in
         switch event {
         case .seekStep: self?.fddSound.playSeekStep(drive: drive)
-        case .access:   self?.fddSound.playReadAccess(drive: drive)
+        case .access:
+          self?.fddSound.playReadAccess(drive: drive)
+          self?.fddAccessed.store(true, ordering: .relaxed)
         }
       }
       // Take write notifications from SubSystem and schedule them with
@@ -2122,7 +2135,9 @@ final class EmulatorViewModel {
   /// events to an operation recording. Called at the frame boundary by the
   /// emulation loop, and inline by `postInput` while the loop is parked.
   nonisolated func applyPendingInput(_ s: EmulationState) {
-    for event in inputQueue.drain() {
+    let events = inputQueue.drain()
+    if !events.isEmpty { s.loadFastForward.noteInput() }
+    for event in events {
       apply(event, to: s.pc88)
       s.script.record(event)
     }

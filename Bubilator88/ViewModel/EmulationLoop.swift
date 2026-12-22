@@ -35,6 +35,8 @@ nonisolated final class EmulationLoop: @unchecked Sendable {
   /// Set when the loop resumes, so the pacer does not try to make up for the
   /// wall-clock time that passed while it was parked.
   private var pacingNeedsReset = true
+  /// Set by `dropBacklog()`, taken by the loop before its next tick.
+  private var backlogDropped = false
 
   private var thread: Thread?
 
@@ -67,6 +69,17 @@ nonisolated final class EmulationLoop: @unchecked Sendable {
   func setFrameInterval(_ interval: CFTimeInterval) {
     condition.lock()
     frameInterval = interval
+    condition.unlock()
+  }
+
+  /// Forget how far the loop has fallen behind, and go on from now.
+  ///
+  /// For ticks that may take longer than their interval on purpose
+  /// (`LoadFastForward`): replaying the lag afterwards would rush the game.
+  /// Being ahead is kept, so calling this every tick still leaves it paced.
+  func dropBacklog() {
+    condition.lock()
+    backlogDropped = true
     condition.unlock()
   }
 
@@ -152,6 +165,10 @@ nonisolated final class EmulationLoop: @unchecked Sendable {
       if pacingNeedsReset {
         pacingNeedsReset = false
         nextDue = CACurrentMediaTime()
+      }
+      if backlogDropped {
+        backlogDropped = false
+        nextDue = max(nextDue, CACurrentMediaTime())
       }
       let interval = frameInterval
       let batch = framesPerStep
