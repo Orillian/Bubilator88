@@ -220,9 +220,11 @@ struct ContentView: View {
       allowsMultipleSelection: false
     ) { result in
       if case .success(let urls) = result, let url = urls.first {
+        OpenPanelFolders.shared.remember(file: url, for: .disk)
         viewModel.mountDisk(url: url, drive: viewModel.diskPickerDrive)
       }
     }
+    .fileDialogDefaultDirectory(viewModel.showingDiskPicker ? OpenPanelFolders.shared.folder(for: .disk) : nil)
     // SwiftUI silently drops all but the last .fileImporter attached
     // to the same view. The tape picker therefore lives on an
     // invisible sibling view via .background.
@@ -233,9 +235,11 @@ struct ContentView: View {
         allowsMultipleSelection: false
       ) { result in
         if case .success(let urls) = result, let url = urls.first {
+          OpenPanelFolders.shared.remember(file: url, for: .tape)
           viewModel.mountTape(url: url)
         }
       }
+      .fileDialogDefaultDirectory(viewModel.showingTapePicker ? OpenPanelFolders.shared.folder(for: .tape) : nil)
     )
     .background(
       Color.clear.fileImporter(
@@ -244,9 +248,11 @@ struct ContentView: View {
         allowsMultipleSelection: false
       ) { result in
         if case .success(let urls) = result, let url = urls.first {
+          OpenPanelFolders.shared.remember(file: url, for: .cd)
           viewModel.mountCD(url: url)
         }
       }
+      .fileDialogDefaultDirectory(viewModel.showingCDPicker ? OpenPanelFolders.shared.folder(for: .cd) : nil)
     )
     .background(
       Color.clear.fileImporter(
@@ -255,9 +261,11 @@ struct ContentView: View {
         allowsMultipleSelection: false
       ) { result in
         if case .success(let urls) = result, let url = urls.first {
+          OpenPanelFolders.shared.remember(file: url, for: .memoryImage)
           viewModel.loadMemoryImage(url: url)
         }
       }
+      .fileDialogDefaultDirectory(viewModel.showingMemoryImagePicker ? OpenPanelFolders.shared.folder(for: .memoryImage) : nil)
     )
     // Binding the pickerContext sum type directly keeps which picker is showing
     // and what it contains permanently consistent. `.sheet(item:)` rebuilds the

@@ -91,8 +91,12 @@ struct ClickZoneSettingsSections: View {
             // The open and save panels are sheets on the Settings window, on
             // separate views: SwiftUI keeps only one file panel per view.
             .fileImporter(isPresented: $showsImporter, allowedContentTypes: [.clickZoneLayout]) { result in
-              if case .success(let url) = result { importLayout(from: url) }
+              if case .success(let url) = result {
+                OpenPanelFolders.shared.remember(file: url, for: .clickZoneLayout)
+                importLayout(from: url)
+              }
             }
+            .fileDialogDefaultDirectory(showsImporter ? OpenPanelFolders.shared.folder(for: .clickZoneLayout) : nil)
             .background(
               Color.clear.fileExporter(
                 isPresented: Binding(get: { exporting != nil }, set: { if !$0 { exporting = nil } }),
