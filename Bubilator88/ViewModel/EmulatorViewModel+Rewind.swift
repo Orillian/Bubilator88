@@ -152,13 +152,15 @@ extension EmulatorViewModel {
 
   /// Wipe the buffer. Call when the timeline is invalidated by reset,
   /// save-state load, or disk mount/eject. Also resets all hold-mode
-  /// transient state so a subsequent rewind starts from a clean slate.
+  /// transient state so a subsequent rewind starts from a clean slate, and
+  /// the load fast forward, which judged the old timeline.
   ///
   /// Always called from the main thread, and never from inside an emulation queue
   /// block, so taking the queue here is safe.
   func clearRewindBuffer() {
     emu.sync { s in
       s.rewind.clear()
+      s.loadFastForward.reset()
       rewindStartSnapshotCount = 0
     }
     rewindSnapshotCount = 0

@@ -629,7 +629,7 @@ struct ContentView: View {
           .frame(minWidth: 40, alignment: .trailing)
           .help(fpsTooltip)
         Circle()
-          .fill(viewModel.turboMode ? Color.orange :
+          .fill(isRunningFast ? Color.orange :
             viewModel.wantsToRun ? Color.green : Color.gray)
           .frame(width: 8, height: 8)
           .accessibilityElement()
@@ -651,10 +651,15 @@ struct ContentView: View {
                comment: "Status bar record button tooltip")
   }
 
+  /// Turbo held by the user, or a load being skipped.
+  private var isRunningFast: Bool {
+    viewModel.turboMode || (viewModel.wantsToRun && viewModel.isFastForwardingLoad)
+  }
+
   /// Spoken value of the run-state dot, which otherwise shows the state
   /// only by colour (orange, green, gray).
   private var runStateDescription: Text {
-    if viewModel.turboMode {
+    if isRunningFast {
       return Text("Turbo", comment: "Status bar run-state dot accessibility value")
     }
     return viewModel.wantsToRun

@@ -41,6 +41,10 @@ nonisolated final class EmulationState {
   /// still read them as arguments.
   var loopSettings = LoopSettings()
 
+  /// Whether the machine is only loading, and so may run ahead
+  /// (`runLoadFastForward(_:keeping:)`).
+  var loadFastForward = LoadFastForward()
+
   /// Script playback and operation recording
   /// (`EmulatorViewModel+Script.swift`, `+ScriptRecord.swift`).
   var script = ScriptSession()

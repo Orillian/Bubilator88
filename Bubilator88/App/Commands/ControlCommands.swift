@@ -43,6 +43,9 @@ struct ControlCommands: Commands {
         || viewModel.audioRecorder.isRecording)
       .disabled(!viewModel.allows(.emulation))
 
+      Toggle("Fast Forward While Loading", isOn: Bindable(Settings.shared).autoFastForward)
+        .disabled(!viewModel.allows(.emulation))
+
       Divider()
 
       Button {
