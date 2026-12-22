@@ -27,7 +27,9 @@ extension EmulatorViewModel {
     panel.allowedContentTypes = [UTType(filenameExtension: "pat", conformingTo: .data)].compactMap { $0 }
     panel.message = String(localized: "Choose a cheat file (.pat) for the mounted disks",
                            comment: "Prompt in the open panel for importing an 88PAR .pat file")
+    panel.directoryURL = OpenPanelFolders.shared.folder(for: .cheat)
     guard panel.runModal() == .OK, let url = panel.url else { return }
+    OpenPanelFolders.shared.remember(file: url, for: .cheat)
     importCheatFile(url: url)
   }
 

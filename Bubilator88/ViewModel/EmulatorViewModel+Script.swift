@@ -94,7 +94,9 @@ extension EmulatorViewModel {
     panel.allowedContentTypes = [scriptType, .plainText, .text].compactMap { $0 }
     panel.message = String(localized: "Choose a timeline script to play",
                            comment: "Prompt in the open panel for picking a .b88script file")
+    panel.directoryURL = OpenPanelFolders.shared.folder(for: .script)
     guard panel.runModal() == .OK, let url = panel.url else { return }
+    OpenPanelFolders.shared.remember(file: url, for: .script)
     playScript(url: url)
   }
 
