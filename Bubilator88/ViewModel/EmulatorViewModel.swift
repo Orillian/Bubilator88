@@ -935,16 +935,12 @@ final class EmulatorViewModel {
   /// Toggle translation overlay on/off.
   func toggleTranslation(_ enabled: Bool) {
     if enabled {
-      if translationManager.isSessionActive {
-        // Re-activation: just show cached results instantly
-        translationManager.show()
-      } else {
-        // First activation: establish session and kick off OCR
+      if !translationManager.isSessionActive {
         translationManager.isSessionActive = true
         translationManager.prepareTranslation()
-        translationManager.show()
-        triggerImmediateOCR()
       }
+      translationManager.show()
+      triggerImmediateOCR()
     } else {
       translationManager.hide()
     }
@@ -952,10 +948,8 @@ final class EmulatorViewModel {
 
   /// Trigger OCR immediately with current pixel buffer.
   func triggerImmediateOCR() {
-    let buffer = emu.sync { $0.render.pixels }
-    Task {
-      await translationManager.processOCR(pixelBuffer: buffer, width: 640, height: 400)
-    }
+    let frame = emu.sync { $0.render.captureOCRFrame() }
+    translationManager.sampleOCR(frame, immediate: true)
   }
 
   #if DEBUG

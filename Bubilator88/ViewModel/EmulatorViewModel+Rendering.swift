@@ -23,6 +23,14 @@ nonisolated struct RenderState {
   /// is one property of a class and traps as a simultaneous access.
   var pixels = [UInt8](repeating: 0, count: PC88.frameBufferSize)
 
+  private var ocrSequence: UInt64 = 0
+
+  /// Order synchronous pause snapshots and asynchronously delivered UI samples.
+  mutating func captureOCRFrame() -> OCRFrame {
+    ocrSequence += 1
+    return OCRFrame(sequence: ocrSequence, pixels: pixels)
+  }
+
   /// Next slice of the current frame on the x1 path
   /// (`runFrameSliceForMetal`). 0 means the next tick starts a frame.
   var sliceIndex = 0
@@ -301,9 +309,9 @@ extension EmulatorViewModel {
       // update). `TranslationManager` is main-actor state, so the *decision*
       // is made on the main thread one tick earlier and left here as an
       // atomic request; only the pixel copy happens on the emulation thread.
-      let ocrPixelBuffer: [UInt8]? =
+      let ocrFrame: OCRFrame? =
         ocrSampleRequested.exchange(false, ordering: .relaxed)
-          ? s.render.pixels : nil
+          ? s.render.captureOCRFrame() : nil
 
       // `DispatchQueue.main.async`, not `Task { @MainActor }`: this fires from
       // the emulation thread several times a second and the hops must land in
@@ -323,21 +331,9 @@ extension EmulatorViewModel {
         // acts as a backstop.
         self.syncLoopSettings()
 
-        // Decide whether the next 4Hz tick should sample the screen for OCR.
-        if self.translationManager.isSessionActive,
-           self.translationManager.shouldRunOCR() {
+        if let ocrFrame { self.translationManager.sampleOCR(ocrFrame) }
+        if self.translationManager.wantsOCRSample {
           self.ocrSampleRequested.store(true, ordering: .relaxed)
-        }
-
-        // Trigger OCR translation
-        if let ocrPixelBuffer {
-          Task {
-            await self.translationManager.processOCR(
-              pixelBuffer: ocrPixelBuffer,
-              width: 640,
-              height: 400
-            )
-          }
         }
       }
     }

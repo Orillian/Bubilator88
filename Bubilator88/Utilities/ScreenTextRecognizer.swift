@@ -82,7 +82,7 @@ nonisolated enum ScreenTextRecognizer {
   // MARK: - Scale2x
 
   /// EPX/Scale2x: edge-aware 2x pixel art upscaler (parallelized by row).
-  private static func scale2x(_ src: [UInt8], width: Int, height: Int) -> [UInt8] {
+  static func scale2x(_ src: [UInt8], width: Int, height: Int) -> [UInt8] {
     let dstW = width * 2
     let dst = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: dstW * height * 2 * 4)
     dst.initialize(repeating: 0)
@@ -133,7 +133,7 @@ nonisolated enum ScreenTextRecognizer {
 
   // MARK: - Vision
 
-  private static func createCGImage(from pixelBuffer: [UInt8], width: Int, height: Int) -> CGImage? {
+  static func createCGImage(from pixelBuffer: [UInt8], width: Int, height: Int) -> CGImage? {
     let bytesPerRow = width * 4
     let colorSpace = CGColorSpaceCreateDeviceRGB()
     return pixelBuffer.withUnsafeBytes { rawBuffer -> CGImage? in
@@ -155,7 +155,7 @@ nonisolated enum ScreenTextRecognizer {
   /// `VNRecognizedTextObservation` is a non-Sendable class, so the observations
   /// are flattened to `ScreenTextLine` inside the completion handler instead of
   /// being resumed through the continuation.
-  private static func recognizeText(in image: CGImage) async throws -> [ScreenTextLine] {
+  static func recognizeText(in image: CGImage, limit: Int = 1) async throws -> [ScreenTextLine] {
     try await withCheckedThrowingContinuation { continuation in
       let request = VNRecognizeTextRequest { request, error in
         if let error {
@@ -165,9 +165,14 @@ nonisolated enum ScreenTextRecognizer {
         let observations = request.results as? [VNRecognizedTextObservation] ?? []
         let lines = observations.map { observation in
           let box = observation.boundingBox
-          return ScreenTextLine(
-            text: observation.topCandidates(1).first?.string ?? "",
+          let candidates = observation.topCandidates(limit)
+          var line = ScreenTextLine(
+            text: candidates.first?.string ?? "",
             rect: CGRect(x: box.origin.x, y: 1.0 - box.maxY, width: box.width, height: box.height))
+          if limit > 1 {
+            line.readings = candidates.map { .init(text: $0.string, confidence: $0.confidence) }
+          }
+          return line
         }
         continuation.resume(returning: lines)
       }
@@ -193,4 +198,10 @@ nonisolated struct ScreenTextLine: Equatable, Sendable {
   let text: String
   /// Normalized 0..1 box with a top-left origin.
   let rect: CGRect
+
+  nonisolated struct Reading: Equatable, Sendable {
+    let text: String
+    let confidence: Float
+  }
+  var readings: [Reading] = []
 }
