@@ -778,10 +778,10 @@ final class EmulatorViewModel {
   @ObservationIgnored let framePublisher =
     FramePublisher(pixelCount: PC88.frameBufferSize)
 
-  /// Set on the main thread when the translation overlay wants a fresh screen
-  /// sample; consumed by the emulation loop on its next 4Hz tick.
+  /// Set on the main thread when `ScreenReader` wants a fresh screen sample;
+  /// consumed by the emulation loop on its next 4Hz tick.
   ///
-  /// `Atomic` because `TranslationManager` is main-actor state that the
+  /// `Atomic` because `ScreenReader` is main-actor state that the
   /// emulation thread must not touch, but the pixel copy it gates has to
   /// happen where the pixel buffer lives.
   @ObservationIgnored let ocrSampleRequested = Atomic<Bool>(false)
@@ -940,8 +940,11 @@ final class EmulatorViewModel {
   let rewindSound = RewindSound()
   let gameController = GameControllerManager()
 
+  /// Runs OCR on the live screen for every feature that reads it.
+  @ObservationIgnored let screenReader: ScreenReader
+
   /// Translation overlay manager
-  let translationManager = TranslationManager()
+  let translationManager: TranslationManager
 
   /// Toggle translation overlay on/off.
   func toggleTranslation(_ enabled: Bool) {
@@ -950,8 +953,9 @@ final class EmulatorViewModel {
         translationManager.isSessionActive = true
         translationManager.prepareTranslation()
       }
-      translationManager.show()
-      triggerImmediateOCR()
+      let frame = emu.sync { $0.render.captureOCRFrame() }
+      translationManager.show(over: frame)
+      screenReader.sample(frame, immediate: true)
     } else {
       translationManager.hide()
     }
@@ -960,7 +964,7 @@ final class EmulatorViewModel {
   /// Trigger OCR immediately with current pixel buffer.
   func triggerImmediateOCR() {
     let frame = emu.sync { $0.render.captureOCRFrame() }
-    translationManager.sampleOCR(frame, immediate: true)
+    screenReader.sample(frame, immediate: true)
   }
 
   #if DEBUG
@@ -985,6 +989,8 @@ final class EmulatorViewModel {
 
   init() {
     let machine = PC88()
+    screenReader = ScreenReader()
+    translationManager = TranslationManager(reader: screenReader)
     self.builtInFont = (0...255).flatMap { machine.glyph(for: UInt8($0)) }
     self.fontGlyphs = builtInFont
     // From here on the machine is reached only through `emu`; nothing keeps
@@ -1262,7 +1268,7 @@ final class EmulatorViewModel {
     guard wantsToRun else { return }
     stop()
     showToast("Paused")
-    if translationManager.isSessionActive {
+    if translationManager.isOverlayVisible {
       triggerImmediateOCR()
     }
   }

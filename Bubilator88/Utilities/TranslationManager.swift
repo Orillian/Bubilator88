@@ -6,77 +6,18 @@ import SwiftUI
 // diagnostics are downgraded rather than worked around.
 @preconcurrency import Translation
 
-/// Sequence numbers are assigned on the emulation queue, before delivery.
-nonisolated struct OCRFrame: Sendable {
-  let sequence: UInt64
-  let pixels: [UInt8]
-}
-
-/// Compare against the last successful OCR input, just like AI upscaling.
-/// A pause or explicit request can outlive the last periodic UI tick.
-nonisolated struct OCRSchedule {
-  private var lastSequence: UInt64 = 0
-  private var completed: [UInt8]?
-  private var active: [UInt8]?
-  private var pending: (pixels: [UInt8], immediate: Bool)?
-  private var started: ContinuousClock.Instant?
-  private var notBefore: ContinuousClock.Instant?
-
-  var isBusy: Bool { started != nil }
-
-  mutating func observe(_ frame: OCRFrame, immediate: Bool = false) {
-    guard frame.sequence > lastSequence else { return }
-    lastSequence = frame.sequence
-    guard !isBusy || immediate else { return }
-    pending = (frame.pixels, immediate)
-  }
-
-  mutating func start(at now: ContinuousClock.Instant) -> [UInt8]? {
-    guard !isBusy, let pending else { return nil }
-    self.pending = nil
-    if !pending.immediate, let notBefore, now < notBefore { return nil }
-    let pixels = pending.pixels
-    if let completed, completed.count == pixels.count, completed.withUnsafeBytes({ previous in
-      pixels.withUnsafeBytes { current in
-        pixels.isEmpty || memcmp(previous.baseAddress!, current.baseAddress!, pixels.count) == 0
-      }
-    }) { return nil }
-    started = now
-    active = pixels
-    return pixels
-  }
-
-  /// Leave the worker occupied until the old Vision call returns.
-  mutating func reset() {
-    completed = nil
-    active = nil
-    pending = nil
-    notBefore = nil
-  }
-
-  mutating func finish(at now: ContinuousClock.Instant, success: Bool) {
-    guard let started else { return }
-    self.started = nil
-    guard let active else { return }
-    self.active = nil
-    if success { completed = active }
-    notBefore = now + (now - started)
-  }
-}
-
-/// Orchestrates Vision OCR text detection and translation overlay.
-///
-/// Pipeline: `ScreenTextRecognizer` (Vision OCR) → Translation.framework
+/// Translates the text `ScreenReader` finds and publishes it for the overlay.
 ///
 /// Two-state model:
-/// - `isSessionActive`: translation pipeline running (session + background OCR)
-/// - `isOverlayVisible`: overlay shown to user (toggled rapidly without teardown)
+/// - `isSessionActive`: the translation session and the cached translations
+///   exist, so showing the overlay again needs no setup
+/// - `isOverlayVisible`: overlay shown; only then does this read or translate
 @Observable @MainActor
 final class TranslationManager {
 
   // MARK: - Public State
 
-  /// Whether the translation session is active and OCR runs in background.
+  /// Whether the translation session exists. It outlives hiding the overlay.
   var isSessionActive: Bool = false
 
   /// Whether the translation overlay is visible to the user.
@@ -92,11 +33,14 @@ final class TranslationManager {
 
   private var translationConfiguration: TranslationSession.Configuration?
   private var translationCache: [String: String] = [:]
-  @ObservationIgnored private var schedule = OCRSchedule()
+  @ObservationIgnored private let reader: ScreenReader
   @ObservationIgnored private var generation = 0
-  private var cropCache = ScreenTextRecognizer.CropCache()
   @ObservationIgnored private var translator: (@MainActor (String) async throws -> String)?
   @ObservationIgnored private(set) var translationRetry: Task<Void, Never>?
+
+  init(reader: ScreenReader = ScreenReader()) {
+    self.reader = reader
+  }
 
   // MARK: - Translation Session
 
@@ -116,7 +60,11 @@ final class TranslationManager {
   /// The first recognition may finish before the translation session is ready.
   func installTranslator(_ translate: @escaping @MainActor (String) async throws -> String) {
     translator = translate
-    guard ocrDetectionRects.contains(where: { $0.needsTranslation }) else { return }
+    translateMissing()
+  }
+
+  private func translateMissing() {
+    guard isOverlayVisible, translator != nil, ocrDetectionRects.contains(where: { $0.needsTranslation }) else { return }
     translationRetry?.cancel()
     let job = generation
     translationRetry = Task {
@@ -126,58 +74,51 @@ final class TranslationManager {
 
   // MARK: - Show / Hide
 
-  /// Show overlay. Results appear instantly from cache/last OCR.
-  func show() {
+  /// Shows the overlay over `frame`, the screen as it is now. Lines of the
+  /// last reading whose pixels have not changed appear at once; the rest wait
+  /// for the next OCR, so an old translation never covers a new scene.
+  func show(over frame: OCRFrame) {
+    guard !isOverlayVisible else { return }
     isOverlayVisible = true
+    generation += 1
+    let known = ocrDetectionRects
+    ocrDetectionRects = reader.latest.map { last in
+      Self.detections(last.lines.filter { last.isUnchanged($0.rect, in: frame.pixels) })
+    } ?? []
+    for i in ocrDetectionRects.indices where ocrDetectionRects[i].needsTranslation {
+      let text = ocrDetectionRects[i].text
+      ocrDetectionRects[i].translatedText = translationCache[text]
+        ?? known.first { $0.text == text }?.translatedText
+    }
+    reader.start(.translation) { [weak self] reading in
+      // An OCR from before this call may still be running. Its lines belong
+      // here only if the screen has not changed since.
+      guard reading.sequence >= frame.sequence || reading.pixels == frame.pixels else { return }
+      await self?.publishOCR(Self.detections(reading.lines))
+    }
+    translateMissing()
   }
 
-  /// Hide overlay without destroying session or cache.
+  /// Hides the overlay and stops reading and translating. The session, the
+  /// translations and the reader's last screen stay for the next `show`.
   func hide() {
     isOverlayVisible = false
+    reader.stop(.translation)
+    generation += 1
+    translationRetry?.cancel()
+    translationRetry = nil
   }
 
-  // MARK: - Process Frame (Vision OCR)
-
-  var wantsOCRSample: Bool { isSessionActive && !schedule.isBusy }
-
-  func sampleOCR(_ frame: OCRFrame, immediate: Bool = false) {
-    guard isSessionActive, frame.pixels.count == 640 * 400 * 4 else { return }
-    schedule.observe(frame, immediate: immediate)
-    startIfReady()
-  }
-
-  private func startIfReady() {
-    guard isSessionActive, let pixels = schedule.start(at: .now) else { return }
-    let job = generation
-    Task {
-      let success = await processOCR(pixels, job: job)
-      schedule.finish(at: .now, success: success)
-      // Pausing stops the UI ticks. Deliver an urgent sample even in that case.
-      startIfReady()
-    }
-  }
-
-  private func processOCR(_ pixelBuffer: [UInt8], job: Int) async -> Bool {
-    guard job == generation else { return false }
-    let legacy = UserDefaults.standard.bool(forKey: "LegacyTranslationOCR")
-    let lines = await Task.detached(priority: .userInitiated) { [cropCache] () -> [ScreenTextLine]? in
-      if !legacy,
-         let lines = await ScreenTextRecognizer.translationLines(pixelBuffer, cache: cropCache) {
-        return lines
-      }
-      return await ScreenTextRecognizer.recognize(pixelBuffer: pixelBuffer, width: 640, height: 400)
-    }.value
-    guard job == generation, let lines else { return false }
-    let rects = lines.map { line in
+  private static func detections(_ lines: [ScreenTextLine]) -> [OCRDetectionRect] {
+    lines.map { line in
       OCRDetectionRect(
         rect: line.rect,
         text: line.text,
-        isJapanese: line.text.unicodeScalars.contains(where: { Self.isJapanese($0) }))
+        isJapanese: line.text.unicodeScalars.contains(where: { isJapanese($0) }))
     }
-
-    await publishOCR(rects)
-    return true
   }
+
+  // MARK: - Translate a Reading
 
   /// Change the retry target only once OCR has produced a replacement.
   func publishOCR(_ rects: [OCRDetectionRect]) async {
@@ -221,16 +162,12 @@ final class TranslationManager {
 
   /// Full teardown for emulator reset or language change.
   func hardReset() {
-    translationRetry?.cancel()
-    translationRetry = nil
+    hide()
+    reader.reset()
     translator = nil
     isSessionActive = false
-    isOverlayVisible = false
     translationConfiguration = nil
     translationCache = [:]
-    cropCache = ScreenTextRecognizer.CropCache()
-    generation += 1
-    schedule.reset()
     ocrDetectionRects = []
   }
 
