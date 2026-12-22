@@ -10,15 +10,19 @@ if [[ -n "${OCR_BASE_REV:-}" ]]; then
   git -C "$root" show "${OCR_BASE_REV}:Bubilator88/Utilities/ScreenTextRecognizer.swift" > "$work/old.swift"
   sed '/^import Logging/d; /ocrLog/d' "$work/old.swift" > "$work/main.swift"
   cat >> "$work/main.swift" <<'SWIFT'
-extension ScreenTextRecognizer {
-  static func translationLines(_ pixels: [UInt8]) async -> [ScreenTextLine]? {
-    await recognize(pixelBuffer: pixels, width: 640, height: 400)
-  }
+func scanFrame(_ pixels: [UInt8]) async -> [ScreenTextLine]? {
+  await ScreenTextRecognizer.recognize(pixelBuffer: pixels, width: 640, height: 400)
 }
 SWIFT
 else
   sed '/^import Logging/d; /ocrLog/d' "$root/ScreenTextRecognizer.swift" > "$work/main.swift"
   cat "$root"/TranslationOCR*.swift >> "$work/main.swift"
+  cat >> "$work/main.swift" <<'SWIFT'
+let cache = ScreenTextRecognizer.CropCache()
+func scanFrame(_ pixels: [UInt8]) async -> [ScreenTextLine]? {
+  await ScreenTextRecognizer.translationLines(pixels, cache: cache)
+}
+SWIFT
 fi
 cat >> "$work/main.swift" <<'SWIFT'
 for path in CommandLine.arguments.dropFirst() {
@@ -35,7 +39,7 @@ for path in CommandLine.arguments.dropFirst() {
   }
   let name = url.deletingPathExtension().lastPathComponent
   let start = Date()
-  let lines = await ScreenTextRecognizer.translationLines(pixels)!
+  let lines = await scanFrame(pixels)!
   FileHandle.standardError.write(Data("\(name) \(Date().timeIntervalSince(start))s\n".utf8))
   for line in lines {
     let r = line.rect

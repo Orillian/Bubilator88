@@ -88,16 +88,17 @@ nonisolated extension ScreenTextRecognizer {
 }
 
 nonisolated extension ScreenTextRecognizer {
-  /// Recognize the entire frame before looking for missing menu labels.
-  static func translationLines(_ pixels: [UInt8]) async -> [ScreenTextLine]? {
+  /// Find panels in the original colors while Vision reads the binary frame.
+  static func translationLines(_ pixels: [UInt8], cache: CropCache = CropCache()) async -> [ScreenTextLine]? {
     guard pixels.count == 640 * 400 * 4 else { return nil }
+    async let regions = labelRegions(pixels)
     let binary = binaryPixels(pixels)
     guard let full = await scanBinary(binary, width: 640, height: 400) else { return nil }
-    let bodies = menuBodies(await splitTallObservations(full, binary: binary))
-    let labels = await readLabels(pixels, full: bodies)
-    let merged = await refineReadings(mergeLabels(bodies, labels), pixels: pixels)
+    let bodies = menuBodies(await splitTallObservations(full, binary: binary, cache: cache))
+    let labels = await readLabels(pixels, regions: regions, full: bodies, cache: cache)
+    let merged = await refineReadings(mergeLabels(bodies, labels), pixels: pixels, cache: cache)
     let missed = missedLabels(binary, known: merged)
-    let recovered = await scanBands(missed, in: binary, step: 2)
+    let recovered = await scanBands(missed, in: binary, cache: cache, step: 2)
     return merged + recovered.filter { $0.text.contains(#/[ぁ-んァ-ヶ一-龯]/#) }
   }
 
@@ -135,14 +136,14 @@ nonisolated extension ScreenTextRecognizer {
   }
 
   /// Keep the original observations unless every row yields Japanese text.
-  private static func splitTallObservations(_ lines: [ScreenTextLine], binary: [UInt8]) async -> [ScreenTextLine] {
+  private static func splitTallObservations(_ lines: [ScreenTextLine], binary: [UInt8], cache: CropCache) async -> [ScreenTextLine] {
     var result = lines
     var attempted = Set<CGFloat>()
     for line in lines where line.text.contains(#/[ぁ-んァ-ヶ一-龯]/#) {
       let rows = touchingRows(binary, around: line.rect)
       guard let first = rows.first, let last = rows.last, attempted.insert(first.minY).inserted else { continue }
       let region = first.union(last)
-      let hits = await scanBands(rows, in: binary, step: 1, pad: 16)
+      let hits = await scanBands(rows, in: binary, cache: cache, step: 1, pad: 16)
       let valid = rows.allSatisfy { row in
         hits.contains { row.minY <= $0.rect.midY * 400 && $0.rect.midY * 400 < row.maxY &&
           $0.text.count >= 2 && $0.text.contains(#/[ぁ-んァ-ヶ一-龯]/#) }
@@ -191,9 +192,89 @@ nonisolated extension ScreenTextRecognizer {
     return result
   }
 
-  private static func scanBands(_ bands: [CGRect], in binary: [UInt8], step: Int, pad: Int = 12) async -> [ScreenTextLine] {
-    var labels: [ScreenTextLine] = []
-    for band in bands {
+  /// An opaque RGBA image with blank margins around the text.
+  nonisolated struct Crop {
+    let pixels: [UInt8]
+    let width: Int
+    var height: Int { pixels.count / (width * 4) }
+  }
+
+  /// Session-local LRU of Vision inputs. Boxes stay relative to the crop so
+  /// the same text can move without reusing the previous screen position.
+  actor CropCache {
+    private let byteLimit: Int
+    private var bytes = 0
+    private var entries: [(crop: Crop, lines: [ScreenTextLine])] = []
+
+    init(byteLimit: Int = 4 * 1024 * 1024) {
+      self.byteLimit = byteLimit
+    }
+
+    func scan(_ crop: Crop, recognize: @Sendable (Crop) async -> [ScreenTextLine]? = {
+      await ScreenTextRecognizer.scanBinary($0.pixels, width: $0.width, height: $0.height)
+    }) async -> [ScreenTextLine]? {
+      if let index = entries.lastIndex(where: {
+        $0.crop.width == crop.width && $0.crop.pixels == crop.pixels
+      }) {
+        let hit = entries.remove(at: index)
+        entries.append(hit)
+        return hit.lines
+      }
+      guard let lines = await recognize(crop) else { return nil }
+      let size = crop.pixels.count
+      guard size <= byteLimit, !Task.isCancelled else { return lines }
+      while bytes + size > byteLimit || entries.count >= 64 {
+        bytes -= entries.removeFirst().crop.pixels.count
+      }
+      entries.append((crop, lines))
+      bytes += size
+      return lines
+    }
+  }
+
+  /// Stack padded crops vertically. Cap sheet height to keep small text detectable.
+  static func scanCrops(_ crops: [Crop], cache: CropCache) async -> [[ScreenTextLine]] {
+    guard let width = crops.map(\.width).max() else { return [] }
+    if crops.count == 1 {
+      return [await cache.scan(crops[0]) ?? []]
+    }
+    let height = crops.reduce(0) { $0 + $1.height }
+    if height > 400 {
+      let mid = crops.count / 2
+      let first = await scanCrops(Array(crops[..<mid]), cache: cache)
+      return first + (await scanCrops(Array(crops[mid...]), cache: cache))
+    }
+    var sheet = [UInt8](repeating: 0, count: width * height * 4)
+    for i in stride(from: 3, to: sheet.count, by: 4) { sheet[i] = 255 }
+    var top = 0
+    for crop in crops {
+      let count = crop.width * 4
+      for y in 0..<crop.height {
+        let dst = (top + y) * width * 4
+        sheet.replaceSubrange(dst..<(dst + count), with: crop.pixels[(y * count)..<((y + 1) * count)])
+      }
+      top += crop.height
+    }
+    let lines = await cache.scan(Crop(pixels: sheet, width: width)) ?? []
+    return splitSheet(lines, crops: crops, width: width, height: height)
+  }
+
+  static func splitSheet(_ lines: [ScreenTextLine], crops: [Crop], width: Int, height: Int) -> [[ScreenTextLine]] {
+    var top = 0
+    return crops.map { crop in
+      defer { top += crop.height }
+      return lines.compactMap { line -> ScreenTextLine? in
+        let rect = line.rect.applying(CGAffineTransform(scaleX: CGFloat(width), y: CGFloat(height)))
+          .offsetBy(dx: 0, dy: -CGFloat(top))
+        guard rect.midY >= 0, rect.midY < CGFloat(crop.height), rect.midX < CGFloat(crop.width) else { return nil }
+        let box = rect.applying(CGAffineTransform(scaleX: 1 / CGFloat(crop.width), y: 1 / CGFloat(crop.height)))
+        return ScreenTextLine(text: line.text, rect: box, readings: line.readings)
+      }
+    }
+  }
+
+  private static func scanBands(_ bands: [CGRect], in binary: [UInt8], cache: CropCache, step: Int, pad: Int = 12) async -> [ScreenTextLine] {
+    let crops = bands.map { band in
       let width = Int(band.width) + 2 * pad
       let height = Int(band.height) / step + 2 * pad
       var crop = [UInt8](repeating: 0, count: width * height * 4)
@@ -204,7 +285,14 @@ nonisolated extension ScreenTextRecognizer {
         let count = Int(band.width) * 4
         crop.replaceSubrange(dst..<(dst + count), with: binary[src..<(src + count)])
       }
-      guard let lines = await scanBinary(crop, width: width, height: height) else { continue }
+      return Crop(pixels: crop, width: width)
+    }
+    let groups = await scanCrops(crops, cache: cache)
+    var labels: [ScreenTextLine] = []
+    for (index, band) in bands.enumerated() {
+      let width = crops[index].width
+      let height = crops[index].height
+      let lines = groups[index]
       for line in lines {
         let r = line.rect
         let rect = CGRect(

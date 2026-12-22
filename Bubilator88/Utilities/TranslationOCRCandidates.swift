@@ -109,7 +109,7 @@ nonisolated extension ScreenTextRecognizer {
 
   /// Recheck uncertain observations not already replaced by the layout pass.
   /// Bound the number of additional Vision requests on busy screens.
-  static func refineReadings(_ lines: [ScreenTextLine], pixels: [UInt8]) async -> [ScreenTextLine] {
+  static func refineReadings(_ lines: [ScreenTextLine], pixels: [UInt8], cache: CropCache) async -> [ScreenTextLine] {
     let scale = CGAffineTransform(scaleX: 640, y: 400)
     var result = lines
     var budget = 10
@@ -133,10 +133,17 @@ nonisolated extension ScreenTextRecognizer {
       let doubled = ink != nil && hasPairedRows(pixels, box: region.rect)
       // Avoid downsampling below the native height of a full-width glyph.
       let heights = doubled && h >= 28 ? [h / 2, h * 3 / 4] : [h, h * 5 / 4]
-      for height in heights {
-        if budget == 0 { break }
+      // Stack both heights only for short labels. Long lines lose accuracy
+      // when Vision sees both variants in the same image.
+      let variants = heights.prefix(budget)
+      let groups = region.rect.width <= 192 ? await scanCrops(variants.map {
+        regionCrop(region, pixels: pixels, height: $0)
+      }, cache: cache) : []
+      for (i, height) in variants.enumerated() {
         budget -= 1
-        guard let readings = await regionReadings(region, pixels: pixels, height: height) else { continue }
+        let reading = groups.isEmpty ? await regionReadings(region, pixels: pixels, cache: cache, height: height)
+          : joinedReadings(groups[i])
+        guard let readings = reading else { continue }
         passes.append(readings)
         if readings.first?.text == line.text { break }
       }

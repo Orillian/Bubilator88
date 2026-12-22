@@ -3,6 +3,187 @@ import Testing
 @testable import Bubilator88
 
 struct TranslationOCRTests {
+  @MainActor @Test func lateTranslationSessionUsesLatestRecognition() async throws {
+    let manager = TranslationManager()
+    await manager.publishOCR([OCRDetectionRect(rect: .zero, text: "見る", isJapanese: true)])
+    await manager.publishOCR([OCRDetectionRect(rect: .zero, text: "話す", isJapanese: true)])
+    #expect(manager.translationRetry == nil)
+    var requests: [String] = []
+    manager.installTranslator { text in
+      requests.append(text)
+      return "Talk"
+    }
+    let translation = try #require(manager.translationRetry)
+    await translation.value
+    #expect(requests == ["話す"])
+    #expect(manager.ocrDetectionRects.first?.translatedText == "Talk")
+  }
+
+  @Test func blinkingCursorDoesNotInvalidateCompletedWork() {
+    var schedule = OCRSchedule()
+    let t = ContinuousClock.now
+    // Cursor flips every 540 ms. Both samples of the other phase can
+    // arrive during a 575 ms recognition that began on the second tick.
+    schedule.observe(OCRFrame(sequence: 1, pixels: [1, 0]))
+    #expect(schedule.start(at: t) == [1, 0])
+    for tick in 1...2 {
+      schedule.observe(OCRFrame(sequence: UInt64(tick + 1), pixels: [1, 1]))
+      #expect(schedule.start(at: t + .milliseconds(270 * tick)) == nil)
+    }
+    schedule.finish(at: t + .milliseconds(575), success: true)
+    schedule.observe(OCRFrame(sequence: 4, pixels: [1, 0]))
+    #expect(schedule.start(at: t + .milliseconds(1150)) == nil)
+    schedule.observe(OCRFrame(sequence: 5, pixels: [2, 0]))
+    #expect(schedule.start(at: t + .milliseconds(1350)) == [2, 0])
+  }
+
+  @MainActor @Test func retriesOnlyMissingTranslationsWithoutAnotherFrame() async throws {
+    let manager = TranslationManager()
+    var requests: [String] = []
+    manager.installTranslator { text in
+      requests.append(text)
+      if requests.count == 2 { throw CancellationError() }
+      return "translated " + text
+    }
+    let rects = ["見る", "聞く"].map { OCRDetectionRect(rect: .zero, text: $0, isJapanese: true) }
+    await manager.publishOCR(rects)
+    #expect(manager.ocrDetectionRects.map(\.translatedText) == ["translated 見る", nil])
+    let retry = try #require(manager.translationRetry)
+    await retry.value
+    #expect(requests == ["見る", "聞く", "聞く"])
+    #expect(manager.ocrDetectionRects.map(\.translatedText) == ["translated 見る", "translated 聞く"])
+    #expect(manager.translationRetry == nil)
+  }
+
+  @MainActor @Test func newRecognitionAndResetCancelTranslationRetries() async throws {
+    let manager = TranslationManager()
+    manager.installTranslator { _ in throw CancellationError() }
+    let rects = [OCRDetectionRect(rect: .zero, text: "調べる", isJapanese: true)]
+    await manager.publishOCR(rects)
+    let first = try #require(manager.translationRetry)
+    await manager.publishOCR([])
+    #expect(first.isCancelled)
+    #expect(manager.ocrDetectionRects.isEmpty)
+    await manager.publishOCR(rects)
+    let second = try #require(manager.translationRetry)
+    manager.hardReset()
+    #expect(second.isCancelled)
+    #expect(manager.translationRetry == nil)
+  }
+
+  @Test func onlySuccessfulIdenticalFramesAreSkipped() {
+    var schedule = OCRSchedule()
+    let t = ContinuousClock.now
+    let a: [UInt8] = [0, 2, 3, 255]
+    let b: [UInt8] = [0, 2, 3, 254]
+    schedule.observe(OCRFrame(sequence: 1, pixels: a))
+    #expect(schedule.start(at: t) == a)
+    schedule.finish(at: t + .seconds(1), success: true)
+    schedule.observe(OCRFrame(sequence: 2, pixels: a), immediate: true)
+    #expect(schedule.start(at: t + .seconds(2)) == nil)
+    schedule.observe(OCRFrame(sequence: 3, pixels: b))
+    #expect(schedule.start(at: t + .seconds(2)) == b)
+    schedule.finish(at: t + .seconds(3), success: false)
+    schedule.observe(OCRFrame(sequence: 4, pixels: b))
+    #expect(schedule.start(at: t + .seconds(4)) == b)
+  }
+
+  @Test func slowWorkerRestsForItsRuntimeAndUsesFreshPixels() {
+    var schedule = OCRSchedule()
+    let t = ContinuousClock.now
+    schedule.observe(OCRFrame(sequence: 1, pixels: [1]))
+    #expect(schedule.start(at: t) == [1])
+    schedule.observe(OCRFrame(sequence: 2, pixels: [2]))
+    #expect(schedule.start(at: t + .seconds(1)) == nil)
+    schedule.finish(at: t + .seconds(2), success: true)
+    schedule.observe(OCRFrame(sequence: 3, pixels: [3]))
+    #expect(schedule.start(at: t + .seconds(3)) == nil)
+    schedule.observe(OCRFrame(sequence: 4, pixels: [4]))
+    #expect(schedule.start(at: t + .seconds(4)) == [4])
+  }
+
+  @Test func olderTickCannotReplacePausedFrame() {
+    var schedule = OCRSchedule()
+    let t = ContinuousClock.now
+    schedule.observe(OCRFrame(sequence: 1, pixels: [1]))
+    #expect(schedule.start(at: t) == [1])
+    schedule.observe(OCRFrame(sequence: 3, pixels: [3]), immediate: true)
+    schedule.observe(OCRFrame(sequence: 2, pixels: [1]))
+    #expect(schedule.start(at: t) == nil)
+    schedule.finish(at: t + .seconds(1), success: true)
+    #expect(schedule.start(at: t + .seconds(1)) == [3])
+    schedule.finish(at: t + .seconds(2), success: true)
+    schedule.observe(OCRFrame(sequence: 2, pixels: [1]))
+    #expect(schedule.start(at: t + .seconds(4)) == nil)
+  }
+
+  @Test func resetWaitsForOldWorkerAndInvalidatesPreviousOutput() {
+    var schedule = OCRSchedule()
+    let t = ContinuousClock.now
+    schedule.observe(OCRFrame(sequence: 1, pixels: [1]))
+    #expect(schedule.start(at: t) == [1])
+    schedule.reset()
+    schedule.observe(OCRFrame(sequence: 2, pixels: [1]), immediate: true)
+    #expect(schedule.start(at: t + .seconds(1)) == nil)
+    schedule.finish(at: t + .seconds(2), success: true)
+    #expect(schedule.start(at: t + .seconds(2)) == [1])
+  }
+
+  @Test func reusesOnlyIdenticalInputsAndEvictsOldCrops() async {
+    let cache = ScreenTextRecognizer.CropCache(byteLimit: 16)
+    let pixels = [UInt8](repeating: 255, count: 16)
+    let crop = ScreenTextRecognizer.Crop(pixels: pixels, width: 2)
+    let wide = ScreenTextRecognizer.Crop(pixels: pixels, width: 4)
+    var changed = pixels
+    changed[12] = 0
+    let other = ScreenTextRecognizer.Crop(pixels: changed, width: 2)
+    let lines = [ScreenTextLine(text: "選択", rect: CGRect(x: 0, y: 0, width: 1, height: 1),
+                                readings: [.init(text: "選択", confidence: 0.5)])]
+    #expect(await cache.scan(crop) { _ in nil } == nil)
+    #expect(await cache.scan(crop) { _ in lines } == lines)
+    #expect(await cache.scan(crop) { _ in nil } == lines)
+    #expect(await cache.scan(wide) { _ in nil } == nil)
+    #expect(await cache.scan(other) { _ in [] } == [])
+    #expect(await cache.scan(crop) { _ in nil } == nil)
+  }
+
+  @Test func restoresCropCoordinatesAndPreservesEmptyRows() {
+    let wide = ScreenTextRecognizer.Crop(pixels: Array(repeating: 0, count: 64 * 16 * 4), width: 64)
+    let narrow = ScreenTextRecognizer.Crop(pixels: Array(repeating: 0, count: 32 * 32 * 4), width: 32)
+    let text = ScreenTextLine(text: "選択", rect: CGRect(x: 0.125, y: 0.625, width: 0.25, height: 0.25),
+                              readings: [.init(text: "選択", confidence: 0.5)])
+    let margin = ScreenTextLine(text: "余白", rect: CGRect(x: 0.75, y: 0.625, width: 0.25, height: 0.25))
+    let rows = ScreenTextRecognizer.splitSheet([text, margin], crops: [wide, wide, narrow], width: 64, height: 64)
+    let expected = ScreenTextLine(text: text.text, rect: CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5),
+                                  readings: text.readings)
+    #expect(rows == [[], [], [expected]])
+  }
+
+  @Test func reusesConfidentLabelsOnlyWhenComplete() {
+    let box = CGRect(x: 128, y: 352, width: 96, height: 16)
+    func accepts(_ text: String, confidence: Float = 1, menu: Bool = false) -> Bool {
+      let line = ScreenTextLine(text: text, rect: CGRect(x: 0.2, y: 0.88, width: 0.15, height: 0.04),
+                                readings: [.init(text: text, confidence: confidence)])
+      return ScreenTextRecognizer.canReuseLabel(line, in: box, menu: menu)
+    }
+    #expect(accepts("ひょんな事から"))
+    #expect(accepts("取調室に行く", menu: true))
+    #expect(!accepts("１取調室に行く", menu: true))
+    #expect(!accepts("「こんにちは"))
+    #expect(!accepts("取調室に行く", confidence: 0.5))
+    #expect(!accepts("聞く", menu: true))
+  }
+
+  @Test func onlyTrustCompleteDialogueWithMatchingBounds() {
+    let box = CGRect(x: 128, y: 352, width: 96, height: 16)
+    var line = ScreenTextLine(text: "「こんにちは」", rect: CGRect(x: 0.2, y: 0.88, width: 0.15, height: 0.04))
+    line.readings = [.init(text: line.text, confidence: 1)]
+    #expect(ScreenTextRecognizer.canReuseLabel(line, in: box, menu: false))
+    #expect(!ScreenTextRecognizer.canReuseLabel(line, in: box.insetBy(dx: -12, dy: 0), menu: false))
+    line.readings = [.init(text: line.text, confidence: 0.5)]
+    #expect(!ScreenTextRecognizer.canReuseLabel(line, in: box, menu: false))
+  }
+
   @Test func findsNarrowOffGridMenu() {
     var pixels = [UInt8](repeating: 0, count: 640 * 400 * 4)
     // A dark 47-pixel panel between two textured borders.

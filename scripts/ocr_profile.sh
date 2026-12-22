@@ -24,7 +24,9 @@ SWIFT
 ' -e '/try handler.perform/a\
         mark("  perform", begin)
 ' "$root/ScreenTextRecognizer.swift"
-  sed -e '/let binary = binaryPixels/i\
+  sed -e '/return hit.lines/i\
+        FileHandle.standardError.write(Data("  cache hit \\(crop.width)x\\(crop.height)\\n".utf8))
+' -e '/let binary = binaryPixels/i\
     let frame = now()
 ' -e '/let labels = await readLabels/i\
     mark("full", frame)\
@@ -40,6 +42,7 @@ SWIFT
     mark("  preprocess \\(width)x\\(height)", preprocess)
 ' "$root"/TranslationOCR*.swift
   cat <<'SWIFT'
+let cache = ScreenTextRecognizer.CropCache()
 for path in CommandLine.arguments.dropFirst() {
   let url = URL(fileURLWithPath: path)
   let data = try Data(contentsOf: url)
@@ -53,7 +56,7 @@ for path in CommandLine.arguments.dropFirst() {
     }
   }
   let start = now()
-  let lines = await ScreenTextRecognizer.translationLines(pixels)!
+  let lines = await ScreenTextRecognizer.translationLines(pixels, cache: cache)!
   mark("total \(url.lastPathComponent) \(lines.count) lines", start)
 }
 SWIFT

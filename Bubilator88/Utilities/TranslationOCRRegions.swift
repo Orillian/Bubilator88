@@ -1,7 +1,7 @@
 import CoreGraphics
 
 nonisolated extension ScreenTextRecognizer {
-  struct LabelRegion {
+  nonisolated struct LabelRegion: Sendable {
     let rect: CGRect
     let background: UInt32
     let keyed: Bool
@@ -151,8 +151,15 @@ nonisolated extension ScreenTextRecognizer {
     return scale2x(dots, width: w, height: h)
   }
 
-  static func regionReadings(_ region: LabelRegion, pixels: [UInt8], height: Int,
+  static func regionReadings(_ region: LabelRegion, pixels: [UInt8], cache: CropCache, height: Int,
                                  extra: Int = 0, compact: Bool = false) async -> [ScreenTextLine.Reading]? {
+    let crop = regionCrop(region, pixels: pixels, height: height, extra: extra, compact: compact)
+    guard let lines = await cache.scan(crop) else { return nil }
+    return joinedReadings(lines)
+  }
+
+  static func regionCrop(_ region: LabelRegion, pixels: [UInt8], height: Int,
+                         extra: Int = 0, compact: Bool = false) -> Crop {
     let x = Int(region.rect.minX)
     let y = Int(region.rect.minY)
     let w = Int(region.rect.width)
@@ -185,7 +192,10 @@ nonisolated extension ScreenTextRecognizer {
         scanWidth = crop.count / (height + 24) / 4
       }
     }
-    guard let lines = await scanBinary(crop, width: scanWidth, height: height + 24) else { return nil }
+    return Crop(pixels: crop, width: scanWidth)
+  }
+
+  static func joinedReadings(_ lines: [ScreenTextLine]) -> [ScreenTextLine.Reading]? {
     let text = lines.sorted { $0.rect.minX < $1.rect.minX }.map(\.text).joined()
     guard text.count >= 2, text.contains(#/[ぁ-んァ-ヶ一-龯]/#) else { return nil }
     if lines.count == 1 { return lines[0].readings }
@@ -195,7 +205,7 @@ nonisolated extension ScreenTextRecognizer {
 
   /// A row of keyboard shortcuts can use arbitrary keys. Keep each body
   /// separate, but join spaced words belonging to the same key.
-  static func horizontalChoices(_ regions: [LabelRegion], pixels: [UInt8]) async -> [ScreenTextLine] {
+  static func horizontalChoices(_ regions: [LabelRegion], pixels: [UInt8], cache: CropCache) async -> [ScreenTextLine] {
     let keyed = regions.filter { $0.keyed && $0.rect.width >= 32 }
     let anchors = keyed.filter { item in
       keyed.filter { abs($0.rect.midY - item.rect.midY) <= 3 }.count >= 3
@@ -215,7 +225,7 @@ nonisolated extension ScreenTextRecognizer {
       for part in [item] + rest {
         if part.rect != item.rect && (part.keyed || part.rect.minX - box.maxX > 24) { break }
         let height = Int(part.rect.height) + (onMainRow ? 2 : 0)
-        guard let word = await regionReadings(part, pixels: pixels, height: height)?.first?.text else {
+        guard let word = await regionReadings(part, pixels: pixels, cache: cache, height: height)?.first?.text else {
           words.removeAll()
           break
         }
@@ -230,11 +240,22 @@ nonisolated extension ScreenTextRecognizer {
     return labels
   }
 
+  /// Require both ends to match the ink. Short labels and attached menu
+  /// shortcuts still need a separate pass even with maximum confidence.
+  static func canReuseLabel(_ line: ScreenTextLine, in box: CGRect, menu: Bool) -> Bool {
+    guard line.readings.first?.confidence == 1,
+          abs(line.rect.minX * 640 - box.minX) < 8, abs(line.rect.maxX * 640 - box.maxX) < 8,
+          abs(line.rect.midY * 400 - box.midY) < 6 else { return false }
+    if line.text.hasPrefix("「") { return !menu && line.text.hasSuffix("」") }
+    if menu, let first = line.text.first, first.isASCII || first.isNumber { return false }
+    return line.text.filter { !$0.isWhitespace }.count >= 3 && line.text.contains(#/[ぁ-んァ-ヶ一-龯]/#)
+  }
+
   /// Choose the sampling height from the layout. Dense two-column labels
   /// and doubled dialogue benefit from a shorter aspect than single-column menus.
-  static func readLabels(_ pixels: [UInt8], full: [ScreenTextLine]) async -> [ScreenTextLine] {
-    let regions = labelRegions(pixels)
-    var labels = await horizontalChoices(regions, pixels: pixels)
+  static func readLabels(_ pixels: [UInt8], regions: [LabelRegion], full: [ScreenTextLine],
+                         cache: CropCache) async -> [ScreenTextLine] {
+    var labels = await horizontalChoices(regions, pixels: pixels, cache: cache)
     for region in regions {
       let box = region.rect
       let w = Int(box.width)
@@ -280,10 +301,14 @@ nonisolated extension ScreenTextRecognizer {
       let original = full.first {
         abs($0.rect.midY * 400 - box.midY) < 6 && abs($0.rect.minX * 640 - box.minX) < 8
       }
+      if let original, canReuseLabel(original, in: box, menu: menu) {
+        labels.append(ScreenTextLine(text: original.text, rect: rect))
+        continue
+      }
       let prefix = original?.text
       var candidate: String?
       for height in target == h ? [h] : [target, h] {
-        let readings = await regionReadings(region, pixels: pixels, height: height,
+        let readings = await regionReadings(region, pixels: pixels, cache: cache, height: height,
                                             extra: extra, compact: menu && doubled && height == h && extra > 0)
         guard let readings, let text = readings.first?.text else { continue }
         // Prefer a completion that preserves a previously detected prefix.
