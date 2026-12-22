@@ -34,7 +34,8 @@ final class TranslationManager {
 
   private var translationConfiguration: TranslationSession.Configuration?
   private var translationCache: [String: String] = [:]
-  private var lastPixelHash: Int = 0
+  private var processingOCR = false
+  private var lastOCRFrame: [UInt8]?
   private var ocrTimer: Int = 11  // Start at 11 so first call triggers immediately
   private var pendingOCRRects: [OCRDetectionRect]?
 
@@ -65,8 +66,8 @@ final class TranslationManager {
   /// Show overlay. Results appear instantly from cache/last OCR.
   func show() {
     isOverlayVisible = true
-    // Reset pixel hash so next periodic OCR re-runs (screen may have changed while hidden)
-    lastPixelHash = 0
+    // Clear the previous frame so next periodic OCR re-runs (screen may have changed while hidden)
+    lastOCRFrame = nil
   }
 
   /// Hide overlay without destroying session or cache.
@@ -78,20 +79,22 @@ final class TranslationManager {
 
   /// Process pixel buffer with Vision OCR for GVRAM-drawn text.
   /// Called at ~0.3Hz (every ~3 seconds at 4Hz trigger rate).
-  /// Heavy work (Scale2x, Vision OCR) runs off main thread.
+  /// Heavy work (preprocessing, Vision OCR) runs off main thread.
   func processOCR(pixelBuffer: [UInt8], width: Int, height: Int) async {
-    // Simple pixel hash (sample every 4000th byte)
-    var hash = 0
-    for i in stride(from: 0, to: pixelBuffer.count, by: 4000) {
-      hash = hash &* 31 &+ Int(pixelBuffer[i])
-    }
-    guard hash != lastPixelHash else { return }
-    lastPixelHash = hash
-
-    // Scale4x + Vision OCR on a background thread
-    let lines = await Task.detached(priority: .userInitiated) {
-      await ScreenTextRecognizer.recognize(pixelBuffer: pixelBuffer, width: width, height: height)
+    // Small menu changes can fall between sampled pixels.
+    guard !processingOCR, pixelBuffer != lastOCRFrame else { return }
+    processingOCR = true
+    defer { processingOCR = false }
+    lastOCRFrame = pixelBuffer
+    let legacy = UserDefaults.standard.bool(forKey: "LegacyTranslationOCR")
+    let lines = await Task.detached(priority: .userInitiated) { () -> [ScreenTextLine]? in
+      if !legacy, width == 640, height == 400,
+         let lines = await ScreenTextRecognizer.translationLines(pixelBuffer) {
+        return lines
+      }
+      return await ScreenTextRecognizer.recognize(pixelBuffer: pixelBuffer, width: width, height: height)
     }.value
+    guard lastOCRFrame == pixelBuffer else { return }
     let rects = lines?.map { line in
       OCRDetectionRect(
         rect: line.rect,
@@ -99,7 +102,10 @@ final class TranslationManager {
         isJapanese: line.text.unicodeScalars.contains(where: { Self.isJapanese($0) }))
     }
 
-    guard let allRects = rects else { return }
+    guard let allRects = rects else {
+      lastOCRFrame = nil
+      return
+    }
 
     await translateAndPublish(allRects)
   }
@@ -156,7 +162,7 @@ final class TranslationManager {
     isOverlayVisible = false
     translationConfiguration = nil
     translationCache = [:]
-    lastPixelHash = 0
+    lastOCRFrame = nil
     ocrTimer = 11  // Next trigger fires immediately
     ocrDetectionRects = []
     pendingOCRRects = nil
