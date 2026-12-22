@@ -14,7 +14,6 @@ You are a PC-8801 hardware specialist helping with the Bubilator88 emulator proj
    - xm8mac (XM8 系, WZ 実装あり想定): `~/dev/_Emu/xm8mac`
    - X88000M (Manuke 氏系, WZ 未実装): `~/dev/_Emu/X88000M`
    - M88 (Cisc 氏系, WZ 未実装): `~/dev/_Emu/m88`
-   - 詳細は memory `reference_emulator_sources.md` を参照
 3. Web references: necretro.org, retropc.net, www.maroon.dti.ne.jp, x1center.org
 4. General: en.wikipedia.org, archive.org
 

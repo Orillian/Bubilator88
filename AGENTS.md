@@ -13,7 +13,8 @@ hardware behavior for commercial software compatibility — it does NOT simulate
 at the transistor, gate, or LSI level.
 
 The primary app targets macOS; `windows/` contains the native Windows shell.
-macOS deployment targets are **not** uniform: the app target is 26.0, the project and test targets are 26.2, and the core's `Package.swift`
+macOS deployment targets differ between the app and the core: the Xcode
+project and all its targets are 26.0, and the core's `Package.swift`
 declares `.macOS(.v15)`.
 
 ## Build, Test & Lint
@@ -132,7 +133,7 @@ Updating these docs:
 - **Push the dev-docs commit before pushing this repository**, so the pointer
   never names a commit the remote does not have.
 - **Bump the `docs/develop` pointer in the same commit or PR as the change it
-  documents** (`git add docs/develop`), as `c24c408` did.
+  documents** (`git add docs/develop`).
 
 `docs/develop/README.md` is the index of these documents. Read it to find the
 one you need; when you add, merge or remove a document, update that index in
