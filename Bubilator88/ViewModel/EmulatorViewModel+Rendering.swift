@@ -392,8 +392,8 @@ extension EmulatorViewModel {
       // what notices.
       let tapeMountedSample = s.pc88.isTapeLoaded
 
-      // Capture OCR snapshot if translation enabled (piggyback on 4Hz UI
-      // update). `TranslationManager` is main-actor state, so the *decision*
+      // Capture an OCR snapshot if a feature reads the screen (piggyback on 4Hz
+      // UI update). `ScreenReader` is main-actor state, so the *decision*
       // is made on the main thread one tick earlier and left here as an
       // atomic request; only the pixel copy happens on the emulation thread.
       let ocrFrame: OCRFrame? =
@@ -418,8 +418,8 @@ extension EmulatorViewModel {
         // acts as a backstop.
         self.syncLoopSettings()
 
-        if let ocrFrame { self.translationManager.sampleOCR(ocrFrame) }
-        if self.translationManager.wantsOCRSample {
+        if let ocrFrame { self.screenReader.sample(ocrFrame) }
+        if self.screenReader.wantsSample {
           self.ocrSampleRequested.store(true, ordering: .relaxed)
         }
       }

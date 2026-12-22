@@ -5,6 +5,7 @@ import Testing
 struct TranslationOCRTests {
   @MainActor @Test func lateTranslationSessionUsesLatestRecognition() async throws {
     let manager = TranslationManager()
+    manager.show(over: OCRFrame(sequence: 1, pixels: []))
     await manager.publishOCR([OCRDetectionRect(rect: .zero, text: "見る", isJapanese: true)])
     await manager.publishOCR([OCRDetectionRect(rect: .zero, text: "話す", isJapanese: true)])
     #expect(manager.translationRetry == nil)
