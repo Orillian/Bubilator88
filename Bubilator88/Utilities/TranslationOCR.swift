@@ -16,6 +16,67 @@ nonisolated extension ScreenTextRecognizer {
     return result
   }
 
+  /// Recover dark prompts only when thresholding erased the entire screen.
+  /// A few colored pixels on black can also be sprites or borders.
+  static func addDarkText(_ pixels: [UInt8], to binary: inout [UInt8]) {
+    let rowBytes = 640 * 4
+    let rows = pixels.count / rowBytes
+    func isInk(_ i: Int) -> Bool { pixels[i] | pixels[i + 1] | pixels[i + 2] != 0 }
+    var inked = [Bool](repeating: false, count: rows)
+    var total = 0
+    for y in 0..<rows {
+      for i in stride(from: y * rowBytes, to: (y + 1) * rowBytes, by: 4) where isInk(i) {
+        guard binary[i] == 0 else { return }
+        inked[y] = true
+        total += 1
+        guard total <= rows * 640 / 10 else { return }
+      }
+    }
+
+    var y = 0
+    while y < rows {
+      guard inked[y] else { y += 1; continue }
+      let top = y
+      // A 200-line display can have a blank scanline between rows of ink.
+      while y < rows, inked[y] || (y + 1 < rows && inked[y + 1]) { y += 1 }
+      let height = y - top
+      guard (8...32).contains(height) else { continue }
+      let active = (top..<y).filter { inked[$0] }
+      // Project ink onto columns. Require several separate glyphs reaching
+      // both the top and bottom of the band, with space between strokes.
+      var glyphs = 0
+      var x = 0
+      while x < 640 {
+        let left = x
+        var count = 0
+        var first = y
+        var last = top
+        while x < 640 {
+          let before = count
+          for row in active where isInk(row * rowBytes + x * 4) {
+            first = min(first, row)
+            last = max(last, row)
+            count += 1
+          }
+          if count == before { break }
+          x += 1
+        }
+        let width = x - left
+        if (2...height * 2).contains(width), first == top, last == y - 1,
+           count * 3 <= width * active.count * 2 {
+          glyphs += 1
+        }
+        x += 1
+      }
+      guard glyphs >= 4 else { continue }
+      for i in stride(from: top * rowBytes, to: y * rowBytes, by: 4) where isInk(i) {
+        binary[i] = 255
+        binary[i + 1] = 255
+        binary[i + 2] = 255
+      }
+    }
+  }
+
   /// Leave the original key visible when Vision joins a menu number to its label.
   /// Require three aligned numbered rows with consistent spacing, allowing gaps.
   static func menuBodies(_ lines: [ScreenTextLine]) -> [ScreenTextLine] {
@@ -92,7 +153,8 @@ nonisolated extension ScreenTextRecognizer {
   static func translationLines(_ pixels: [UInt8], cache: CropCache = CropCache()) async -> [ScreenTextLine]? {
     guard pixels.count == 640 * 400 * 4 else { return nil }
     async let regions = labelRegions(pixels)
-    let binary = binaryPixels(pixels)
+    var binary = binaryPixels(pixels)
+    addDarkText(pixels, to: &binary)
     guard let full = await scanBinary(binary, width: 640, height: 400) else { return nil }
     let bodies = menuBodies(await splitTallObservations(full, binary: binary, cache: cache))
     let labels = await readLabels(pixels, regions: regions, full: bodies, cache: cache)

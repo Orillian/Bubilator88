@@ -181,6 +181,7 @@ extension EmulatorViewModel {
     stop()
     turboMode = false
     cancelPasteQueue()
+    dropPromptedSetup()
 
     var setupError: Error?
     let mounts = emu.sync { s -> [ScriptPlayer.DriveMount?] in

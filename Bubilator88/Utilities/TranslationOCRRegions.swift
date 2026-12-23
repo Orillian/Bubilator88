@@ -75,10 +75,12 @@ nonisolated extension ScreenTextRecognizer {
 
   private static func labelParts(_ rgb: [UInt32], columns: Range<Int>, rows: Range<Int>,
                                  background: UInt32) -> [LabelRegion] {
-    var runs: [(start: Int, end: Int, color: UInt32)] = []
+    var runs: [(start: Int, end: Int, color: UInt32, hasStroke: Bool)] = []
     var ink = 0
+    var adjacentColumns = 0
     for x in columns {
       var color: UInt32?
+      let previousInk = ink
       for y in rows {
         let pixel = rgb[y * 640 + x]
         if pixel == background { continue }
@@ -89,9 +91,16 @@ nonisolated extension ScreenTextRecognizer {
       guard let color else { continue }
       if let last = runs.last, last.color == color, x - last.end <= 20,
          !(runs.count == 1 && last.end - last.start <= 14 && x - last.end >= 12) {
+        adjacentColumns = x == last.end ? adjacentColumns + 1 : 1
         runs[runs.count - 1].end = x + 1
       } else {
-        runs.append((x, x + 1, color))
+        adjacentColumns = 1
+        runs.append((x, x + 1, color, false))
+      }
+      // Repeated tiles can look like aligned labels. Isolated 2×2 dots
+      // occupy at most two consecutive columns and two pixels per column.
+      if adjacentColumns >= 3 || ink - previousInk >= 3 {
+        runs[runs.count - 1].hasStroke = true
       }
     }
     guard !runs.isEmpty, runs.count <= 8, ink < rows.count * columns.count / 2 else { return [] }
@@ -103,6 +112,7 @@ nonisolated extension ScreenTextRecognizer {
         key = true
         continue
       }
+      guard run.hasStroke else { continue }
       let x = max(columns.lowerBound, run.start / 8 * 8)
       let end = min(columns.upperBound, (run.end + 7) / 8 * 8)
       // A solid edge across a label belongs to the panel, not the glyphs.

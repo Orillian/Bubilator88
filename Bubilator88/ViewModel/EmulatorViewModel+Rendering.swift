@@ -26,9 +26,9 @@ nonisolated struct RenderState {
   private var ocrSequence: UInt64 = 0
 
   /// Order synchronous pause snapshots and asynchronously delivered UI samples.
-  mutating func captureOCRFrame() -> OCRFrame {
+  mutating func captureOCRFrame(text: String) -> OCRFrame {
     ocrSequence += 1
-    return OCRFrame(sequence: ocrSequence, pixels: pixels)
+    return OCRFrame(sequence: ocrSequence, pixels: pixels, text: text)
   }
 
   /// Next slice of the current frame on the x1 path
@@ -398,7 +398,7 @@ extension EmulatorViewModel {
       // atomic request; only the pixel copy happens on the emulation thread.
       let ocrFrame: OCRFrame? =
         ocrSampleRequested.exchange(false, ordering: .relaxed)
-          ? s.render.captureOCRFrame() : nil
+          ? s.render.captureOCRFrame(text: s.pc88.copyTextAsUnicode()) : nil
 
       // `DispatchQueue.main.async`, not `Task { @MainActor }`: this fires from
       // the emulation thread several times a second and the hops must land in
@@ -422,6 +422,7 @@ extension EmulatorViewModel {
         if self.screenReader.wantsSample {
           self.ocrSampleRequested.store(true, ordering: .relaxed)
         }
+        self.followPrompts()
       }
     }
   }

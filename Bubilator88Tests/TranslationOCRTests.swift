@@ -185,6 +185,23 @@ struct TranslationOCRTests {
     #expect(!ScreenTextRecognizer.canReuseLabel(line, in: box, menu: false))
   }
 
+  @Test func repeatedIsolatedDotsDoNotFormMenuRows() {
+    var pixels = [UInt8](repeating: 0, count: 640 * 400 * 4)
+    for y in 0..<400 {
+      for x in 32..<64 { pixels[(y * 640 + x) * 4 + 1] = 255 }
+    }
+    for top in [66, 98, 130] {
+      for (row, columns) in [[18, 28], [3, 4], [12], [22, 23], [7, 8]].enumerated() {
+        for x in columns {
+          for y in (top + row * 2)..<(top + row * 2 + 2) {
+            pixels[(y * 640 + 32 + x) * 4] = 255
+          }
+        }
+      }
+    }
+    #expect(ScreenTextRecognizer.labelRegions(pixels).isEmpty)
+  }
+
   @Test func findsNarrowOffGridMenu() {
     var pixels = [UInt8](repeating: 0, count: 640 * 400 * 4)
     // A dark 47-pixel panel between two textured borders.
@@ -344,6 +361,52 @@ struct TranslationOCRTests {
   @Test func threshold() {
     let binary = ScreenTextRecognizer.binaryPixels([127, 127, 127, 255, 128, 128, 128, 255])
     #expect(binary == [0, 0, 0, 255, 255, 255, 255, 255])
+  }
+
+  @Test func darkTextOnBlackIsKept() {
+    let red: [UInt8] = [255, 0, 0]
+    let white: [UInt8] = [255, 255, 255]
+    var pixels = [UInt8](repeating: 0, count: 640 * 400 * 4)
+    func fill(_ rows: some Sequence<Int>, _ columns: Range<Int>, _ color: [UInt8]) {
+      for y in rows { for x in columns { pixels.replaceSubrange(((640 * y + x) * 4)..<((640 * y + x) * 4 + 3), with: color) } }
+    }
+    func visible(_ x: Int, _ y: Int) -> Bool {
+      var binary = ScreenTextRecognizer.binaryPixels(pixels)
+      ScreenTextRecognizer.addDarkText(pixels, to: &binary)
+      return binary[(640 * y + x) * 4] != 0
+    }
+    // Four E-shaped glyphs, including a band with alternate blank scanlines.
+    for top in [100, 200, 300] {
+      for x in stride(from: 200, to: 264, by: 16) {
+        for row in 0..<16 where top != 200 || row.isMultiple(of: 2) {
+          let width = [0, 3, 7].contains(row / 2) ? 12 : 2
+          fill([top + row], x..<(x + width), red)
+        }
+      }
+    }
+    #expect(visible(248, 108))
+    #expect(!visible(100, 108))
+    #expect(visible(248, 208))
+    #expect(!visible(248, 209))
+
+    // Sparse artwork can occupy much less than ten percent of the screen.
+    fill(20..<36, 200..<300, red)
+    fill(50..<52, 20..<620, red)
+    fill(70..<86, 200..<212, red)
+    #expect(!visible(250, 28))
+    #expect(!visible(250, 50))
+    #expect(!visible(205, 75))
+
+    // Leave frames with visible ink untouched.
+    fill(304..<312, 400..<500, white)
+    #expect(!visible(248, 108))
+    #expect(!visible(248, 308))
+    #expect(visible(450, 308))
+    fill(304..<312, 400..<500, [0, 0, 0])
+
+    // Pictures keep the plain threshold.
+    fill(0..<60, 0..<640, red)
+    #expect(!visible(248, 108))
   }
 
   @Test func keepsMenuKeysOutsideTranslation() {

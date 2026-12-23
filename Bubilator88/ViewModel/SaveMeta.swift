@@ -47,4 +47,7 @@ struct SaveMeta: Codable {
   /// file — only the drive's position is — so it is mounted again from here.
   var cdName: String?
   var cdSourceURL: String?
+  /// Set when `bootMode` and `clock8MHz` are what a message on screen asked
+  /// for, so that loading does not make them the user's settings.
+  var promptedSetup: PromptedSetup?
 }

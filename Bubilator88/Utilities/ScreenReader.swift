@@ -5,17 +5,18 @@ import Foundation
 nonisolated struct OCRFrame: Sendable {
   let sequence: UInt64
   let pixels: [UInt8]
+  /// Text VRAM at the same moment, from `PC88.copyTextAsUnicode()`.
+  var text = ""
 }
 
 /// Compare against the last successful OCR input, just like AI upscaling.
 /// A pause or explicit request can outlive the last periodic UI tick.
 nonisolated struct OCRSchedule {
   private var lastSequence: UInt64 = 0
-  private var completed: [UInt8]?
-  private var active: [UInt8]?
-  private var pending: (sequence: UInt64, pixels: [UInt8], immediate: Bool)?
-  /// The frame `start` returned last.
-  private(set) var startedSequence: UInt64 = 0
+  private var completed: OCRFrame?
+  /// The frame being read, from `start` to `finish`.
+  private(set) var active: OCRFrame?
+  private var pending: (frame: OCRFrame, immediate: Bool)?
   private var started: ContinuousClock.Instant?
   private var lastStart: ContinuousClock.Instant?
   private var notBefore: ContinuousClock.Instant?
@@ -31,7 +32,7 @@ nonisolated struct OCRSchedule {
     guard frame.sequence > lastSequence else { return }
     lastSequence = frame.sequence
     guard !isBusy || immediate else { return }
-    pending = (frame.sequence, frame.pixels, immediate)
+    pending = (frame, immediate)
   }
 
   mutating func start(at now: ContinuousClock.Instant, interval: Duration = .zero) -> [UInt8]? {
@@ -41,16 +42,17 @@ nonisolated struct OCRSchedule {
       guard isDue(at: now, interval: interval) else { return nil }
       if let notBefore, now < notBefore { return nil }
     }
-    let pixels = pending.pixels
-    if let completed, completed.count == pixels.count, completed.withUnsafeBytes({ previous in
+    let pixels = pending.frame.pixels
+    // The text counts too: a program can write it with the display off.
+    let last = completed?.text == pending.frame.text ? completed?.pixels : nil
+    if let last, last.count == pixels.count, last.withUnsafeBytes({ previous in
       pixels.withUnsafeBytes { current in
         pixels.isEmpty || memcmp(previous.baseAddress!, current.baseAddress!, pixels.count) == 0
       }
     }) { return nil }
-    startedSequence = pending.sequence
     started = now
     lastStart = now
-    active = pixels
+    active = pending.frame
     return pixels
   }
 
@@ -82,7 +84,15 @@ nonisolated struct ScreenReading: Sendable {
   /// Which frame was read, as numbered by `OCRFrame`.
   let sequence: UInt64
   let pixels: [UInt8]
+  /// `OCRFrame.text`: exact, but text screen only, and not always displayed.
+  let text: String
   let lines: [ScreenTextLine]
+
+  /// This reading with a newer frame, less the lines that have changed.
+  func updated(to frame: OCRFrame) -> ScreenReading {
+    ScreenReading(sequence: frame.sequence, pixels: frame.pixels, text: frame.text,
+                  lines: lines.filter { isUnchanged($0.rect, in: frame.pixels) })
+  }
 
   /// Whether the pixels under a normalized box are the same in `other`.
   func isUnchanged(_ rect: CGRect, in other: [UInt8]) -> Bool {
@@ -114,6 +124,7 @@ nonisolated struct ScreenReading: Sendable {
 final class ScreenReader {
   /// In the order they receive a reading.
   enum Client: Int {
+    case prompts
     case translation
   }
 
@@ -145,8 +156,8 @@ final class ScreenReader {
   /// Registers `client`. An interval of zero reads as often as the pause after
   /// each OCR allows. The handler's own work counts towards that pause.
   /// The first reading can be of a frame older than this call, when its OCR was
-  /// already running.
-  func start(_ client: Client, every interval: Duration = .zero, handler: @escaping Handler) {
+  /// already running. Without a handler, look at `latest`.
+  func start(_ client: Client, every interval: Duration = .zero, handler: @escaping Handler = { _ in }) {
     clients[client] = (interval, handler)
   }
 
@@ -171,9 +182,9 @@ final class ScreenReader {
   }
 
   private func startIfReady() {
-    guard let interval, let pixels = schedule.start(at: .now, interval: interval) else { return }
+    guard let interval, schedule.start(at: .now, interval: interval) != nil,
+          let frame = schedule.active else { return }
     let job = generation
-    let frame = OCRFrame(sequence: schedule.startedSequence, pixels: pixels)
     Task {
       let success = await read(frame, job: job)
       schedule.finish(at: .now, success: success)
@@ -187,7 +198,7 @@ final class ScreenReader {
       await recognize(frame.pixels, cropCache)
     }.value
     guard job == generation, let lines else { return false }
-    let reading = ScreenReading(sequence: frame.sequence, pixels: frame.pixels, lines: lines)
+    let reading = ScreenReading(sequence: frame.sequence, pixels: frame.pixels, text: frame.text, lines: lines)
     latest = reading
     for client in clients.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
       // A handler can suspend, and the user can turn the next one off.
