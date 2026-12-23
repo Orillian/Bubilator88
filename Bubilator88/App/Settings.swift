@@ -47,6 +47,7 @@ final class Settings {
     static let loadAnimationEnabled      = "loadAnimationEnabled"
     static let autoFastForward           = "autoFastForward"
     static let autoModeClock             = "autoModeClock"
+    static let autoDiskSwap              = "autoDiskSwap"
     static let showTapeInStatusBar       = "showTapeInStatusBar"
     static let showCDInStatusBar         = "showCDInStatusBar"
     static let diskThumbnails            = DiskThumbnailSetting.key
@@ -230,6 +231,12 @@ final class Settings {
   /// (`ScreenPrompt`).
   var autoModeClock: Bool = false {
     didSet { UserDefaults.standard.set(autoModeClock, forKey: Keys.autoModeClock) }
+  }
+
+  /// Swap the disk images of a mounted file when a program asks for one on
+  /// screen (`DiskPrompt`).
+  var autoDiskSwap: Bool = false {
+    didSet { UserDefaults.standard.set(autoDiskSwap, forKey: Keys.autoDiskSwap) }
   }
 
   /// Let Finder boot `.d88` images to draw their thumbnails. Read by the
@@ -782,6 +789,9 @@ final class Settings {
     }
     if let v = UserDefaults.standard.object(forKey: Keys.autoModeClock) as? Bool {
       autoModeClock = v
+    }
+    if let v = UserDefaults.standard.object(forKey: Keys.autoDiskSwap) as? Bool {
+      autoDiskSwap = v
     }
     if let v = UserDefaults.standard.object(forKey: Keys.loadAnimationEnabled) as? Bool {
       loadAnimationEnabled = v

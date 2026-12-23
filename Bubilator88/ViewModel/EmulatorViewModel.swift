@@ -359,7 +359,8 @@ final class EmulatorViewModel {
   var promptedSetup: PromptedSetup?
 
   /// The message waiting to have been on screen long enough.
-  @ObservationIgnored var promptTimer = PromptTimer()
+  @ObservationIgnored var setupTimer = PromptTimer<ScreenPrompt>()
+  @ObservationIgnored var diskTimer = PromptTimer<[Int: Int]>()
 
   /// Current boot mode — triggers reset on change via UI.
   /// Setting a non-custom mode updates Settings.dipSw1/dipSw2Base.

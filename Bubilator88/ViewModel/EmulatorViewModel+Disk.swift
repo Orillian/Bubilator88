@@ -115,6 +115,8 @@ extension EmulatorViewModel {
       drive1WriteProtected = state.writeProtected
     }
     syncActiveCheats()
+    // Whoever changed the disk has seen to the message on the screen.
+    diskTimer.markAnswered()
   }
 
   // MARK: - Disk Operations
@@ -563,10 +565,12 @@ extension EmulatorViewModel {
     recordDiskMountIfNeeded(drive: drive)
   }
 
-  /// Switch to a different disk image within the same source file.
-  func switchDiskImage(drive: Int, index: Int) {
-    guard let info = (drive == 0 ? drive0Info : drive1Info),
-          index >= 0, index < info.imageCount else { return }
+  /// Switch to a different disk image within the same source file. An empty
+  /// drive takes it from the file of `source`. false when it could not.
+  @discardableResult
+  func switchDiskImage(drive: Int, index: Int, from source: MountedDiskInfo? = nil) -> Bool {
+    guard let info = (drive == 0 ? drive0Info : drive1Info) ?? source,
+          index >= 0, index < info.imageCount else { return false }
     // Commit the guest's writes to the file first: the file, not a copy kept
     // from mount time, is where the next image comes from.
     diskWriteBackScheduler.flushNow(drive: drive)
@@ -577,14 +581,14 @@ extension EmulatorViewModel {
         title: String(localized: "Disk Image Switch Failed", comment: ""),
         message: String(localized: "The last write to the disk could not be saved, so the image was not switched.", comment: "")
       )
-      return
+      return false
     }
     guard let disk = loadImage(info.source(at: index)) else {
       showAlert(
         title: String(localized: "Disk Image Switch Failed", comment: ""),
         message: String(localized: "The disk image could not be read from its file.", comment: "")
       )
-      return
+      return false
     }
     emu.sync { s in
       s.pc88.mountDisk(drive: drive, disk: disk)
@@ -613,6 +617,7 @@ extension EmulatorViewModel {
     } else {
       emu.sync { $0.script.recorder?.diskSelect(drive: drive, image: index) }
     }
+    return true
   }
 
   /// Reads one image back from the file that holds it. nil when there is no
