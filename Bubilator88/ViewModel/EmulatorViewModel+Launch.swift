@@ -222,6 +222,8 @@ extension EmulatorViewModel {
     cancelPasteQueue()
     cancelClickZonePlayer()
 
+    promptedSetup = nil
+    translationManager.forgetScreen()
     if let system = req.system {
       _bootModeStorage = system
       Settings.shared.dipSw1 = system.dipSw1

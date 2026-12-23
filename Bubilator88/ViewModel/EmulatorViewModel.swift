@@ -15,7 +15,7 @@ final class EmulatorViewModel {
   // MARK: - Boot Mode
 
   /// PC-8801 boot mode — determines ROM, clock speed, and DIP switch config.
-  enum BootMode: String, CaseIterable {
+  enum BootMode: String, CaseIterable, Codable {
     case n88v2  = "N88-BASIC V2"
     case n88v1h = "N88-BASIC V1H"
     case n88v1s = "N88-BASIC V1S"
@@ -348,13 +348,23 @@ final class EmulatorViewModel {
   /// problem. The machine has never actually run at 60Hz.
   var targetFrameRate: Double = 0.0
 
-  /// Current boot mode (backing storage, also used for save state restore without reset)
-  var _bootModeStorage: BootMode = .n88v2
+  /// The user's boot mode (backing storage, also used for save state restore without reset)
+  var _bootModeStorage: BootMode = .n88v2 {
+    // Whoever sets the machine up anew decides the clock along with it.
+    didSet { promptedSetup = nil }
+  }
+
+  /// What the running program asked for on screen. It stands in for the
+  /// user's boot mode and clock and is never saved to `Settings`.
+  var promptedSetup: PromptedSetup?
+
+  /// The message waiting to have been on screen long enough.
+  @ObservationIgnored var promptTimer = PromptTimer()
 
   /// Current boot mode — triggers reset on change via UI.
   /// Setting a non-custom mode updates Settings.dipSw1/dipSw2Base.
   var bootMode: BootMode {
-    get { _bootModeStorage }
+    get { promptedSetup?.machine.mode ?? _bootModeStorage }
     set {
       _bootModeStorage = newValue
       if newValue != .custom {
@@ -373,9 +383,10 @@ final class EmulatorViewModel {
   /// CPU clock mode — persisted via Settings.
   /// Applied on next reset, not immediately.
   var clock8MHz: Bool {
-    get { Settings.shared.clock8MHz }
+    get { promptedSetup?.machine.clock8MHz ?? Settings.shared.clock8MHz }
     set {
       Settings.shared.clock8MHz = newValue
+      promptedSetup?.machine.clock8MHz = newValue
       applyBootMode()
     }
   }
@@ -953,7 +964,7 @@ final class EmulatorViewModel {
         translationManager.isSessionActive = true
         translationManager.prepareTranslation()
       }
-      let frame = emu.sync { $0.render.captureOCRFrame() }
+      let frame = captureOCRFrame()
       translationManager.show(over: frame)
       screenReader.sample(frame, immediate: true)
     } else {
@@ -961,9 +972,13 @@ final class EmulatorViewModel {
     }
   }
 
+  func captureOCRFrame() -> OCRFrame {
+    emu.sync { s in s.render.captureOCRFrame(text: s.pc88.copyTextAsUnicode()) }
+  }
+
   /// Trigger OCR immediately with current pixel buffer.
   func triggerImmediateOCR() {
-    let frame = emu.sync { $0.render.captureOCRFrame() }
+    let frame = captureOCRFrame()
     screenReader.sample(frame, immediate: true)
   }
 
@@ -1446,14 +1461,16 @@ final class EmulatorViewModel {
     stop()
     cancelPasteQueue()
     cancelClickZonePlayer()
-    let mode = _bootModeStorage
+    if promptedSetup?.disk != promptDisk { promptedSetup = nil }
+    let mode = bootMode
     let sw1 = mode.dipSw1
     let sw2Base = mode.dipSw2
     // Keep Settings in sync so a user toggling back to the same mode
     // through the UI still sees a consistent stored state.
-    if mode != .custom {
-      if Settings.shared.dipSw1 != sw1 { Settings.shared.dipSw1 = sw1 }
-      if Settings.shared.dipSw2Base != sw2Base { Settings.shared.dipSw2Base = sw2Base }
+    let chosen = _bootModeStorage
+    if chosen != .custom {
+      if Settings.shared.dipSw1 != chosen.dipSw1 { Settings.shared.dipSw1 = chosen.dipSw1 }
+      if Settings.shared.dipSw2Base != chosen.dipSw2 { Settings.shared.dipSw2Base = chosen.dipSw2 }
     }
     let use8MHz = clockOverride ?? clock8MHz
     let monitorType = Settings.shared.monitorType
@@ -1486,7 +1503,8 @@ final class EmulatorViewModel {
     activeClock8MHz = use8MHz
     activeMonitorType = monitorType
     if romLoaded { loadROMs() }
-    if resetTranslation { translationManager.hardReset() }
+    // Without the full reset the overlay stays on, but the old scene is gone.
+    if resetTranslation { translationManager.hardReset() } else { translationManager.forgetScreen() }
     // `pc88.reset` cleared the matrix itself.
     heldKeys.removeAll()
     clearRewindBuffer()
@@ -1559,7 +1577,8 @@ final class EmulatorViewModel {
         tapeSourceURL: s.pc88.isTapeLoaded ? self.tapeSourceURL?.absoluteString : nil,
         tapeFormatT88: s.pc88.isTapeLoaded ? (self.tapeFormat == .t88) : nil,
         cdName: s.pc88.isCDMounted ? self.cdName : nil,
-        cdSourceURL: s.pc88.isCDMounted ? self.cdSourceURL?.path(percentEncoded: false) : nil
+        cdSourceURL: s.pc88.isCDMounted ? self.cdSourceURL?.path(percentEncoded: false) : nil,
+        promptedSetup: promptedSetup
       )
       let metaJSON = try? JSONEncoder().encode(meta)
       // Thumbnail and app metadata go inside the .b88s so the file stands on
@@ -1652,13 +1671,17 @@ final class EmulatorViewModel {
     // and the setting alone: the next Reset restarts the program anyway, so
     // it can put the user's choice back. Mirroring it would turn the setting
     // off for every state from before the PCG existed.
+    promptedSetup = nil
     if let meta {
       if let memoryWait = meta.memoryWaitDip {
         emu.sync { s in s.pc88.memoryWaitDip = memoryWait }
         Settings.shared.memoryWaitDip = memoryWait
       }
       if let mode = BootMode(rawValue: meta.bootMode) {
-        _bootModeStorage = mode
+        let isPrompted = meta.promptedSetup != nil
+        // Right after launch the storage does not hold the user's mode yet.
+        _bootModeStorage = isPrompted ? BootMode(rawValue: effectiveBootModePreset.rawValue) ?? .custom : mode
+        promptedSetup = meta.promptedSetup
         // Keep Settings.dipSw{1,2}Base in sync with the restored boot
         // mode. The save state doesn't serialize DIP switches, so on
         // the next Reset the ViewModel would otherwise re-apply the
@@ -1666,8 +1689,10 @@ final class EmulatorViewModel {
         // making the status bar disagree with the actual mode the
         // ROM boots into (e.g. UI says V2 but the game behaves as V1).
         if mode != .custom {
-          Settings.shared.dipSw1 = mode.dipSw1
-          Settings.shared.dipSw2Base = mode.dipSw2
+          if !isPrompted {
+            Settings.shared.dipSw1 = mode.dipSw1
+            Settings.shared.dipSw2Base = mode.dipSw2
+          }
           let sw1 = mode.dipSw1
           let sw2 = mode.dipSw2
           emu.sync { s in
@@ -1676,7 +1701,7 @@ final class EmulatorViewModel {
           }
         }
       }
-      Settings.shared.clock8MHz = meta.clock8MHz
+      if meta.promptedSetup == nil { Settings.shared.clock8MHz = meta.clock8MHz }
       drive0Name = restored.disks[0].map { meta.drive0Name ?? $0.name }
       drive1Name = restored.disks[1].map { meta.drive1Name ?? $0.name }
       drive0FileName = restored.disks[0] == nil ? nil : meta.drive0FileName
@@ -1690,6 +1715,7 @@ final class EmulatorViewModel {
     // Reconstruct MountedDiskInfo from saved source URL or restored disk
     drive0Info = reconstructDiskInfo(drive: 0, disk: restored.disks[0], meta: meta, archiveOrder: archiveOrder)
     drive1Info = reconstructDiskInfo(drive: 1, disk: restored.disks[1], meta: meta, archiveOrder: archiveOrder)
+    translationManager.forgetScreen()
     syncActiveCheats()
     drive0WriteProtected = restored.writeProtected[0]
     drive1WriteProtected = restored.writeProtected[1]

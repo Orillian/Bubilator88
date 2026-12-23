@@ -35,7 +35,7 @@ extension EmulatorViewModel {
     if let media = bootedMediaName {
       game = DiscordGame(name: media, since: Date(), fromMedia: true)
     } else {
-      let mode = _bootModeStorage
+      let mode = bootMode
       game = DiscordGame(name: mode == .custom ? nil : mode.rawValue, since: Date(), fromMedia: false)
     }
     setDiscordGame(game)

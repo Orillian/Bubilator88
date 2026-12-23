@@ -189,12 +189,39 @@ struct ScreenReaderTests {
     #expect(manager.translationRetry == nil)
   }
 
+  @Test func twoClientsShareOneOCR() async {
+    var prompts: [[String]] = []
+    // Far longer than the test can take on a busy machine.
+    reader.start(.prompts, every: .seconds(3600)) { prompts.append($0.lines.map(\.text)) }
+    manager.show(over: OCRFrame(sequence: 1, pixels: screen()))
+    reader.sample(OCRFrame(sequence: 1, pixels: screen()), immediate: true)
+    await vision.waitForCall(1)
+    await vision.release(lines)
+    while manager.ocrDetectionRects.isEmpty { await Task.yield() }
+    #expect(prompts == [["見る", "話す"]])
+    #expect(await vision.calls == 1)
+    // Hiding the overlay leaves the slower client in charge.
+    manager.hide()
+    #expect(!reader.wantsSample)
+  }
+
   @Test func resetForgetsTheScreen() async {
     await showAndHide()
     manager.hardReset()
     #expect(reader.latest == nil)
     manager.show(over: OCRFrame(sequence: 1, pixels: screen()))
     #expect(manager.ocrDetectionRects.isEmpty)
+  }
+
+  /// Text written while the text display is off changes no pixel.
+  @Test func newTextOnTheSamePictureIsReadAgain() {
+    var schedule = OCRSchedule()
+    let t = ContinuousClock.now
+    for (sequence, text, isRead) in [(1, "", true), (2, "", false), (3, "V2 MODE ONLY !", true)] as [(UInt64, String, Bool)] {
+      schedule.observe(OCRFrame(sequence: sequence, pixels: screen(), text: text), immediate: true)
+      #expect((schedule.start(at: t) != nil) == isRead)
+      schedule.finish(at: t, success: true)
+    }
   }
 
   @Test func intervalHoldsBackOnlyPeriodicFrames() {

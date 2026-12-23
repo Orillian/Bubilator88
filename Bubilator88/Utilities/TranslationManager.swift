@@ -158,6 +158,15 @@ final class TranslationManager {
     }
   }
 
+  /// The machine was reset, or a state loaded. A visible overlay stays on.
+  func forgetScreen() {
+    generation += 1
+    translationRetry?.cancel()
+    translationRetry = nil
+    ocrDetectionRects = []
+    reader.reset()
+  }
+
   // MARK: - Hard Reset
 
   /// Full teardown for emulator reset or language change.

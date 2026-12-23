@@ -46,6 +46,9 @@ struct ControlCommands: Commands {
       Toggle("Fast Forward While Loading", isOn: Bindable(Settings.shared).autoFastForward)
         .disabled(!viewModel.allows(.emulation))
 
+      Toggle("Switch Mode and Clock Automatically", isOn: Bindable(Settings.shared).autoModeClock)
+        .disabled(!viewModel.allows(.emulation))
+
       Divider()
 
       Button {

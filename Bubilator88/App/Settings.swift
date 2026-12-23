@@ -46,6 +46,7 @@ final class Settings {
     static let coldBootOnDrop            = "coldBootOnDrop"
     static let loadAnimationEnabled      = "loadAnimationEnabled"
     static let autoFastForward           = "autoFastForward"
+    static let autoModeClock             = "autoModeClock"
     static let showTapeInStatusBar       = "showTapeInStatusBar"
     static let showCDInStatusBar         = "showCDInStatusBar"
     static let diskThumbnails            = DiskThumbnailSetting.key
@@ -223,6 +224,12 @@ final class Settings {
   /// Run at turbo speed while a game is only loading (`LoadFastForward`).
   var autoFastForward: Bool = false {
     didSet { UserDefaults.standard.set(autoFastForward, forKey: Keys.autoFastForward) }
+  }
+
+  /// Switch boot mode or clock and reset when a program asks for it on screen
+  /// (`ScreenPrompt`).
+  var autoModeClock: Bool = false {
+    didSet { UserDefaults.standard.set(autoModeClock, forKey: Keys.autoModeClock) }
   }
 
   /// Let Finder boot `.d88` images to draw their thumbnails. Read by the
@@ -772,6 +779,9 @@ final class Settings {
     }
     if let v = UserDefaults.standard.object(forKey: Keys.autoFastForward) as? Bool {
       autoFastForward = v
+    }
+    if let v = UserDefaults.standard.object(forKey: Keys.autoModeClock) as? Bool {
+      autoModeClock = v
     }
     if let v = UserDefaults.standard.object(forKey: Keys.loadAnimationEnabled) as? Bool {
       loadAnimationEnabled = v

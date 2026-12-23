@@ -7048,6 +7048,26 @@
         }
       }
     },
+    "Switch Mode and Clock Automatically" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モードとクロックを自動切替"
+          }
+        }
+      }
+    },
+    "Switched to %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ に切り替えました"
+          }
+        }
+      }
+    },
     "System Default" : {
       "comment" : "FDD output device picker — follow system audio output",
       "localizations" : {
