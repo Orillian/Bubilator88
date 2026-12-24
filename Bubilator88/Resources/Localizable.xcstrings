@@ -1,270 +1,27 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "CD-ROM access lamp" : {
-      "comment" : "Status bar CD-ROM LED accessibility label",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CD-ROM アクセスランプ"
-          }
-        }
-      }
-    },
-    "Disk Image Switch Failed" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ディスクイメージを切り替えられませんでした"
-          }
-        }
-      }
-    },
-    "Drive %lld access lamp" : {
-      "comment" : "Status bar drive LED accessibility label",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ドライブ %lld アクセスランプ"
-          }
-        }
-      }
-    },
-    "Emulation state" : {
-      "comment" : "Status bar run-state dot accessibility label",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "動作状態"
-          }
-        }
-      }
-    },
-    "Instant replay was turned off because recording failed" : {
-      "comment" : "Toast when the video encoder for instant replay fails to start or stops working",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "録画できなかったため、インスタントリプレイをオフにしました"
-          }
-        }
-      }
-    },
-    "%lld seconds" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 秒"
-          }
-        }
-      }
-    },
-    "Instant Replay" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "インスタントリプレイ"
-          }
-        }
-      }
-    },
-    "Lit" : {
-      "comment" : "Status bar access lamp accessibility value",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点灯"
-          }
-        }
-      }
-    },
-    "PCG-8800" : {
-      "comment" : "Settings: PCG-8800 toggle label. A product name; leave as is",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PCG-8800"
-          }
-        }
-      }
-    },
-    "PCG-8800 (default: keep current setting)" : {
-      "comment" : "CLI --help: description of the -pcg/-nopcg options",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PCG-8800 の有無 (省略時: 現在の設定を維持)"
-          }
-        }
-      }
-    },
-    "Programmable character generator with three-voice sound. Turn it off for software that misbehaves with it, or to see a game without its PCG characters. Applied on next reset." : {
-      "comment" : "Settings: description under the PCG-8800 toggle",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "文字を自由に定義できるキャラクタジェネレータと 3 音のサウンド。うまく動かないソフトがあるときや、PCG の文字を使わない画面で遊びたいときはオフにします。次回リセット時に反映されます。"
-          }
-        }
-      }
-    },
-    "Replay could not be saved" : {
-      "comment" : "Instant replay save error toast",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リプレイを保存できませんでした"
-          }
-        }
-      }
-    },
-    "Keep recent play" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "直近のプレイを残す"
-          }
-        }
-      }
-    },
-    "Length" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "長さ"
-          }
-        }
-      }
-    },
-    "Nothing to save yet" : {
-      "comment" : "Instant replay save toast when the buffer is empty",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "まだ保存できる映像がありません"
-          }
-        }
-      }
-    },
-    "Running" : {
-      "comment" : "Status bar run-state dot accessibility value",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実行中"
-          }
-        }
-      }
-    },
-    "Save Replay" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リプレイを保存"
-          }
-        }
-      }
-    },
-    "Save Replay (⌥⌘S) saves the last moments of play as an H.264 video in the video recording folder." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「リプレイを保存」(⌥⌘S) で、直前のプレイを H.264 動画として動画録画の保存先に保存します。"
-          }
-        }
-      }
-    },
-    "Saved replay to %@" : {
-      "comment" : "Instant replay saved toast",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リプレイを「%@」に保存しました"
-          }
-        }
-      }
-    },
     "" : {
 
     },
-    "Stopped" : {
-      "comment" : "Status bar run-state dot accessibility value",
+    "-extram needs a value: 0, 1 or 8 (none, 128KB or 1MB)." : {
+      "comment" : "Launch argument error: -extram was the last argument, with no number after it",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "停止中"
+            "value" : "-extram には値が必要です: 0、1、8（なし、128KB、1MB）。"
           }
         }
       }
     },
-    "The disk image could not be read from its file." : {
+    "-extram takes 0, 1 or 8 (none, 128KB or 1MB), not \"%@\"." : {
+      "comment" : "Launch argument error: -extram was given a number of 128KB cards the app does not offer. %@ is the value as written",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ファイルからディスクイメージを読み込めませんでした。"
-          }
-        }
-      }
-    },
-    "The last write to the disk could not be saved, so the image was not switched." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "直前のディスクへの書き込みを保存できなかったため、イメージを切り替えませんでした。"
-          }
-        }
-      }
-    },
-    "Turbo" : {
-      "comment" : "Status bar run-state dot accessibility value",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ターボ"
-          }
-        }
-      }
-    },
-    "Unlit" : {
-      "comment" : "Status bar access lamp accessibility value",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "消灯"
-          }
-        }
-      }
-    },
-    "When on, your Discord profile shows the game on screen." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "オンにすると、画面のゲームをDiscordのプロフィールに表示します。"
+            "value" : "-extram に指定できるのは 0、1、8（なし、128KB、1MB）です（\"%@\" は指定できません）。"
           }
         }
       }
@@ -276,6 +33,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "\"%@\" にディスクイメージのエントリがありません。"
+          }
+        }
+      }
+    },
+    "\"%@\" contains no disk images." : {
+      "comment" : "Error: an archive named in the launch arguments holds no D88 disk image. %@ is the file path",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" にディスクイメージが含まれていません。"
           }
         }
       }
@@ -324,452 +93,6 @@
         }
       }
     },
-    "%@" : {
-      "shouldTranslate" : false
-    },
-    "AI Control Unavailable" : {
-      "comment" : "Alert title: the AI tools server could not start (port in use, for one)",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI からの操作を開始できません"
-          }
-        }
-      }
-    },
-    "Allow control from AI tools" : {
-      "comment" : "Settings toggle: serve the MCP tools to AI agents",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI ツールからの操作を許可"
-          }
-        }
-      }
-    },
-    "Bubilator88 is not ready." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bubilator88 の準備ができていません。"
-          }
-        }
-      }
-    },
-    "Choose a port from 1024 to 65535." : {
-      "comment" : "Settings warning under the AI tools port field: the number is out of range",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1024〜65535 のポート番号を指定してください。"
-          }
-        }
-      }
-    },
-    "Copied" : {
-      "comment" : "Toast after copying the Claude Code setup command",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コピーしました"
-          }
-        }
-      }
-    },
-    "AI Tool Control (MCP)" : {
-      "comment" : "Settings section title for the AI tools server",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI ツールからの操作 (MCP)"
-          }
-        }
-      }
-    },
-    "Add it to ~/.codex/config.toml, then start a new session." : {
-      "comment" : "AI tool registration for Codex CLI",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "~/.codex/config.toml に追記し、新しいセッションを始めます。"
-          }
-        }
-      }
-    },
-    "Add it to ~/.config/opencode/opencode.json, then start a new session." : {
-      "comment" : "AI tool registration for opencode",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "~/.config/opencode/opencode.json に追記し、新しいセッションを始めます。"
-          }
-        }
-      }
-    },
-    "Add it to ~/.cursor/mcp.json." : {
-      "comment" : "AI tool registration for Cursor",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "~/.cursor/mcp.json に追記します。"
-          }
-        }
-      }
-    },
-    "Add it to ~/.pi/agent/mcp.json, then run /reload in Pi." : {
-      "comment" : "AI tool registration for Pi",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "~/.pi/agent/mcp.json に追記し、Pi で /reload を実行します。"
-          }
-        }
-      }
-    },
-    "Allow Control from AI Tools" : {
-      "comment" : "Develop menu toggle for the AI tools server",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI ツールからの操作を許可"
-          }
-        }
-      }
-    },
-    "Copy" : {
-      "comment" : "Settings button: copies the AI tool registration as shown",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コピー"
-          }
-        }
-      }
-    },
-    "Disk Image" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ディスクイメージ"
-          }
-        }
-      }
-    },
-    "Editors" : {
-      "comment" : "AI tool picker section: editor-based tools",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エディタ"
-          }
-        }
-      }
-    },
-    "No disk is inserted." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ディスクが入っていません。"
-          }
-        }
-      }
-    },
-    "Open ${disk}" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "${disk} を開く"
-          }
-        }
-      }
-    },
-    "Open Disk" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ディスクを開く"
-          }
-        }
-      }
-    },
-    "Opens a disk in the drive or a recently used one." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ドライブにあるディスクか、最近使ったディスクを開きます。"
-          }
-        }
-      }
-    },
-    "Other (JSON)" : {
-      "comment" : "AI tool picker: any MCP client, given the settings as JSON",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "その他 (JSON)"
-          }
-        }
-      }
-    },
-    "Pause Emulation" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エミュレーションをポーズ"
-          }
-        }
-      }
-    },
-    "Pauses the emulator." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エミュレータをポーズします。"
-          }
-        }
-      }
-    },
-    "Recording failed: %@" : {
-      "comment" : "Recording error toast with the reason",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "録音に失敗しました: %@"
-          }
-        }
-      }
-    },
-    "Register With" : {
-      "comment" : "Settings picker: which AI tool to show the registration for",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登録先"
-          }
-        }
-      }
-    },
-    "Reset Machine" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "マシンをリセット"
-          }
-        }
-      }
-    },
-    "Resets the emulated PC-8801." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PC-8801 をリセットします。"
-          }
-        }
-      }
-    },
-    "Resume Emulation" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エミュレーションを再開"
-          }
-        }
-      }
-    },
-    "Resumes the paused emulator." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ポーズ中のエミュレータを再開します。"
-          }
-        }
-      }
-    },
-    "Run it in Terminal, then start a new session." : {
-      "comment" : "AI tool registration: how to use a command",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ターミナルで実行し、新しいセッションを始めます。"
-          }
-        }
-      }
-    },
-    "Saves the current state to the quick save slot." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "現在の状態をクイックセーブスロットに保存します。"
-          }
-        }
-      }
-    },
-    "Saves the sound chip's performance for VGM players, without the beeper." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "音源チップの演奏データを VGM プレイヤー向けに保存します。ビープ音は含まれません。"
-          }
-        }
-      }
-    },
-    "Start VGM Recording" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VGM 録音を開始"
-          }
-        }
-      }
-    },
-    "Start VGM Recording…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VGM 録音を開始…"
-          }
-        }
-      }
-    },
-    "Stop VGM Recording" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VGM 録音を停止"
-          }
-        }
-      }
-    },
-    "Stop VGM recording" : {
-      "comment" : "Status bar record button tooltip while recording VGM",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VGM 録音を停止"
-          }
-        }
-      }
-    },
-    "Terminal" : {
-      "comment" : "AI tool picker section: terminal-based tools",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ターミナル"
-          }
-        }
-      }
-    },
-    "Paste it into your AI tool's MCP settings, or ask the AI to add it." : {
-      "comment" : "AI tool registration for any other MCP client",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI ツールの MCP 設定に貼り付けるか、AI に渡して登録を頼みます。"
-          }
-        }
-      }
-    },
-    "The disk could not be opened." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ディスクを開けませんでした。"
-          }
-        }
-      }
-    },
-    "The disk was not found." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ディスクが見つかりません。"
-          }
-        }
-      }
-    },
-    "The screen is not available." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "画面を取得できません。"
-          }
-        }
-      }
-    },
-    "This can't be done right now." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "現在この操作はできません。"
-          }
-        }
-      }
-    },
-    "VGM" : {
-      "shouldTranslate" : false
-    },
-    "VGZ (compressed VGM)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VGZ（圧縮した VGM）"
-          }
-        }
-      }
-    },
-    "When on, AI tools that support MCP can operate and inspect the emulator." : {
-      "comment" : "Settings description for the AI tools toggle",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "オンにすると、MCP に対応した AI ツールがエミュレータを操作・確認できます。"
-          }
-        }
-      }
-    },
     "“%@” is not a control-zone layout file." : {
       "localizations" : {
         "ja" : {
@@ -786,30 +109,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "\"%@\" は PC-8001 のメモリイメージではありません。"
-          }
-        }
-      }
-    },
-    "Cannot extract \"%1$@\": %2$@" : {
-      "comment" : "Error: an archive named in the launch arguments could not be extracted into the disk cache. %1 is the file path, %2 the reason",
-      "extractionState" : "manual",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\"%1$@\" を展開できません: %2$@"
-          }
-        }
-      }
-    },
-    "\"%@\" contains no disk images." : {
-      "comment" : "Error: an archive named in the launch arguments holds no D88 disk image. %@ is the file path",
-      "extractionState" : "manual",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\"%@\" にディスクイメージが含まれていません。"
           }
         }
       }
@@ -884,6 +183,9 @@
     },
     "#%lld" : {
 
+    },
+    "%@" : {
+      "shouldTranslate" : false
     },
     "%@ — %@" : {
       "localizations" : {
@@ -1033,6 +335,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld ms"
+          }
+        }
+      }
+    },
+    "%lld seconds" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 秒"
           }
         }
       }
@@ -1289,6 +601,50 @@
         }
       }
     },
+    "Add it to ~/.codex/config.toml, then start a new session." : {
+      "comment" : "AI tool registration for Codex CLI",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "~/.codex/config.toml に追記し、新しいセッションを始めます。"
+          }
+        }
+      }
+    },
+    "Add it to ~/.config/opencode/opencode.json, then start a new session." : {
+      "comment" : "AI tool registration for opencode",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "~/.config/opencode/opencode.json に追記し、新しいセッションを始めます。"
+          }
+        }
+      }
+    },
+    "Add it to ~/.cursor/mcp.json." : {
+      "comment" : "AI tool registration for Cursor",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "~/.cursor/mcp.json に追記します。"
+          }
+        }
+      }
+    },
+    "Add it to ~/.pi/agent/mcp.json, then run /reload in Pi." : {
+      "comment" : "AI tool registration for Pi",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "~/.pi/agent/mcp.json に追記し、Pi で /reload を実行します。"
+          }
+        }
+      }
+    },
     "Add Main CPU PC Breakpoint" : {
       "localizations" : {
         "ja" : {
@@ -1396,6 +752,28 @@
         }
       }
     },
+    "AI Control Unavailable" : {
+      "comment" : "Alert title: the AI tools server could not start (port in use, for one)",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI からの操作を開始できません"
+          }
+        }
+      }
+    },
+    "AI Tool Control (MCP)" : {
+      "comment" : "Settings section title for the AI tools server",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI ツールからの操作 (MCP)"
+          }
+        }
+      }
+    },
     "AI Upscale" : {
       "comment" : "About credit category",
       "localizations" : {
@@ -1434,6 +812,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "すべてオン"
+          }
+        }
+      }
+    },
+    "Allow control from AI tools" : {
+      "comment" : "Settings toggle: serve the MCP tools to AI agents",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI ツールからの操作を許可"
+          }
+        }
+      }
+    },
+    "Allow Control from AI Tools" : {
+      "comment" : "Develop menu toggle for the AI tools server",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI ツールからの操作を許可"
           }
         }
       }
@@ -1727,6 +1127,16 @@
         }
       }
     },
+    "Bubilator88 is not ready." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bubilator88 の準備ができていません。"
+          }
+        }
+      }
+    },
     "Bus Mouse (PC-8872)" : {
       "localizations" : {
         "ja" : {
@@ -1815,6 +1225,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "キャンセル"
+          }
+        }
+      }
+    },
+    "Cannot extract \"%1$@\": %2$@" : {
+      "comment" : "Error: an archive named in the launch arguments could not be extracted into the disk cache. %1 is the file path, %2 the reason",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%1$@\" を展開できません: %2$@"
           }
         }
       }
@@ -1998,6 +1420,17 @@
         }
       }
     },
+    "CD-ROM access lamp" : {
+      "comment" : "Status bar CD-ROM LED accessibility label",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CD-ROM アクセスランプ"
+          }
+        }
+      }
+    },
     "CDBIOS.ROM not found in %@" : {
       "comment" : "Alert message: the CD BIOS is missing",
       "localizations" : {
@@ -2141,6 +1574,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "動画ファイルの保存先フォルダを選択"
+          }
+        }
+      }
+    },
+    "Choose a port from 1024 to 65535." : {
+      "comment" : "Settings warning under the AI tools port field: the number is out of range",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1024〜65535 のポート番号を指定してください。"
           }
         }
       }
@@ -2406,6 +1850,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "コントローラ"
+          }
+        }
+      }
+    },
+    "Copied" : {
+      "comment" : "Toast after copying the Claude Code setup command",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーしました"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "comment" : "Settings button: copies the AI tool registration as shown",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピー"
           }
         }
       }
@@ -2795,6 +2261,26 @@
         }
       }
     },
+    "Disk Image" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ディスクイメージ"
+          }
+        }
+      }
+    },
+    "Disk Image Switch Failed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ディスクイメージを切り替えられませんでした"
+          }
+        }
+      }
+    },
     "disk is missing arguments." : {
       "comment" : "Bubilator88Core script error, looked up at runtime by ScriptErrorLocalization",
       "extractionState" : "manual",
@@ -2965,6 +2451,17 @@
         }
       }
     },
+    "Drive %lld access lamp" : {
+      "comment" : "Status bar drive LED accessibility label",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ドライブ %lld アクセスランプ"
+          }
+        }
+      }
+    },
     "Drive 1&2" : {
       "localizations" : {
         "ja" : {
@@ -2983,6 +2480,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ドライブは 0 か 1 です: %@"
+          }
+        }
+      }
+    },
+    "Drop one file at a time" : {
+      "comment" : "Toast when several files are dropped on the screen",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルは1つずつドロップしてください"
           }
         }
       }
@@ -3052,6 +2560,17 @@
         }
       }
     },
+    "Editors" : {
+      "comment" : "AI tool picker section: editor-based tools",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エディタ"
+          }
+        }
+      }
+    },
     "Eject" : {
       "localizations" : {
         "ja" : {
@@ -3088,6 +2607,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "エミュレーション速度"
+          }
+        }
+      }
+    },
+    "Emulation state" : {
+      "comment" : "Status bar run-state dot accessibility label",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動作状態"
           }
         }
       }
@@ -3415,18 +2945,19 @@
         }
       }
     },
-    "F:" : {
-
-    },
-    "Fast Forward While Loading" : {
+    "extended RAM: 0 none, 1 128KB, 8 1MB (default: keep current setting)" : {
+      "comment" : "CLI --help: description of the -extram/-noextram options. The numbers are 128KB cards, as in QUASI88",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ロード中は早送り"
+            "value" : "拡張RAM: 0 なし、1 128KB、8 1MB（省略時は現在の設定を維持）"
           }
         }
       }
+    },
+    "F:" : {
+
     },
     "Failed to create blank disk" : {
       "localizations" : {
@@ -3444,6 +2975,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "色を忠実に再現します。1ドット幅の線も色が薄くなりません。ファイルサイズはとても大きくなります (1分あたり約 600MB)。"
+          }
+        }
+      }
+    },
+    "Fast Forward While Loading" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロード中は早送り"
           }
         }
       }
@@ -3953,6 +3494,27 @@
         }
       }
     },
+    "Instant Replay" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インスタントリプレイ"
+          }
+        }
+      }
+    },
+    "Instant replay was turned off because recording failed" : {
+      "comment" : "Toast when the video encoder for instant replay fails to start or stops working",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画できなかったため、インスタントリプレイをオフにしました"
+          }
+        }
+      }
+    },
     "Instruction address, in hex" : {
       "localizations" : {
         "ja" : {
@@ -4124,6 +3686,16 @@
         }
       }
     },
+    "Keep recent play" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直近のプレイを残す"
+          }
+        }
+      }
+    },
     "Keep running in the background" : {
       "localizations" : {
         "ja" : {
@@ -4275,6 +3847,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "レイアウト"
+          }
+        }
+      }
+    },
+    "Length" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長さ"
+          }
+        }
+      }
+    },
+    "Lit" : {
+      "comment" : "Status bar access lamp accessibility value",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点灯"
           }
         }
       }
@@ -4645,6 +4238,16 @@
         }
       }
     },
+    "No disk is inserted." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ディスクが入っていません。"
+          }
+        }
+      }
+    },
     "No Disks Exported" : {
       "localizations" : {
         "ja" : {
@@ -4821,32 +4424,23 @@
         }
       }
     },
-    "Drop one file at a time" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ファイルは1つずつドロップしてください"
-          }
-        }
-      }
-    },
-    "Unsupported file type: %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "非対応のファイル形式です: %@"
-          }
-        }
-      }
-    },
     "Nothing to rewind" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "巻き戻せる履歴がありません"
+          }
+        }
+      }
+    },
+    "Nothing to save yet" : {
+      "comment" : "Instant replay save toast when the buffer is empty",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ保存できる映像がありません"
           }
         }
       }
@@ -4934,12 +4528,32 @@
         }
       }
     },
+    "Open ${disk}" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${disk} を開く"
+          }
+        }
+      }
+    },
     "Open BIOS ROM Folder" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "BIOS ROM フォルダを開く"
+          }
+        }
+      }
+    },
+    "Open Disk" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ディスクを開く"
           }
         }
       }
@@ -4960,6 +4574,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開く..."
+          }
+        }
+      }
+    },
+    "Opens a disk in the drive or a recently used one." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ドライブにあるディスクか、最近使ったディスクを開きます。"
           }
         }
       }
@@ -5007,12 +4631,34 @@
         }
       }
     },
+    "Other (JSON)" : {
+      "comment" : "AI tool picker: any MCP client, given the settings as JSON",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他 (JSON)"
+          }
+        }
+      }
+    },
     "Output Device" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "出力デバイス"
+          }
+        }
+      }
+    },
+    "Paste it into your AI tool's MCP settings, or ask the AI to add it." : {
+      "comment" : "AI tool registration for any other MCP client",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI ツールの MCP 設定に貼り付けるか、AI に渡して登録を頼みます。"
           }
         }
       }
@@ -5037,12 +4683,32 @@
         }
       }
     },
+    "Pause Emulation" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エミュレーションをポーズ"
+          }
+        }
+      }
+    },
     "Pause execution" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "実行を一時停止"
+          }
+        }
+      }
+    },
+    "Pauses the emulator." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エミュレータをポーズします。"
           }
         }
       }
@@ -5072,6 +4738,28 @@
     },
     "PC=%@" : {
 
+    },
+    "PCG-8800" : {
+      "comment" : "Settings: PCG-8800 toggle label. A product name; leave as is",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PCG-8800"
+          }
+        }
+      }
+    },
+    "PCG-8800 (default: keep current setting)" : {
+      "comment" : "CLI --help: description of the -pcg/-nopcg options",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PCG-8800 の有無 (省略時: 現在の設定を維持)"
+          }
+        }
+      }
     },
     "PIO" : {
 
@@ -5126,16 +4814,6 @@
         }
       }
     },
-    "Play wave animation on state load" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ステートロード時にウェーブアニメーションを再生"
-          }
-        }
-      }
-    },
     "Play Script…" : {
       "localizations" : {
         "ja" : {
@@ -5152,6 +4830,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "バックグラウンドでも音を出す"
+          }
+        }
+      }
+    },
+    "Play wave animation on state load" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ステートロード時にウェーブアニメーションを再生"
           }
         }
       }
@@ -5318,6 +5006,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "プログラムカウンタ — 次に実行する命令のアドレス"
+          }
+        }
+      }
+    },
+    "Programmable character generator with three-voice sound. Turn it off for software that misbehaves with it, or to see a game without its PCG characters. Applied on next reset." : {
+      "comment" : "Settings: description under the PCG-8800 toggle",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字を自由に定義できるキャラクタジェネレータと 3 音のサウンド。うまく動かないソフトがあるときや、PCG の文字を使わない画面で遊びたいときはオフにします。次回リセット時に反映されます。"
           }
         }
       }
@@ -5512,6 +5211,17 @@
         }
       }
     },
+    "Recording failed: %@" : {
+      "comment" : "Recording error toast with the reason",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録音に失敗しました: %@"
+          }
+        }
+      }
+    },
     "Recording started" : {
       "comment" : "Toast shown when operation recording begins",
       "localizations" : {
@@ -5667,6 +5377,17 @@
         }
       }
     },
+    "Register With" : {
+      "comment" : "Settings picker: which AI tool to show the registration for",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登録先"
+          }
+        }
+      }
+    },
     "Registers that changed since the previous instruction (old → new)" : {
       "localizations" : {
         "ja" : {
@@ -5694,6 +5415,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "削除"
+          }
+        }
+      }
+    },
+    "Replay could not be saved" : {
+      "comment" : "Instant replay save error toast",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リプレイを保存できませんでした"
           }
         }
       }
@@ -5728,6 +5460,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "すべての設定をリセットしますか？"
+          }
+        }
+      }
+    },
+    "Reset Machine" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マシンをリセット"
           }
         }
       }
@@ -5784,12 +5526,32 @@
         }
       }
     },
+    "Resets the emulated PC-8801." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PC-8801 をリセットします。"
+          }
+        }
+      }
+    },
     "Resume" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "再開"
+          }
+        }
+      }
+    },
+    "Resume Emulation" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エミュレーションを再開"
           }
         }
       }
@@ -5821,6 +5583,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "再開しました"
+          }
+        }
+      }
+    },
+    "Resumes the paused emulator." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポーズ中のエミュレータを再開します。"
           }
         }
       }
@@ -6016,6 +5788,17 @@
         }
       }
     },
+    "Run it in Terminal, then start a new session." : {
+      "comment" : "AI tool registration: how to use a command",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ターミナルで実行し、新しいセッションを始めます。"
+          }
+        }
+      }
+    },
     "Run the emulator with the debugger attached to capture cross-CPU port accesses." : {
       "localizations" : {
         "ja" : {
@@ -6032,6 +5815,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "デバッガを開いたままエミュレータを実行すると、命令履歴を取得します。"
+          }
+        }
+      }
+    },
+    "Running" : {
+      "comment" : "Status bar run-state dot accessibility value",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行中"
           }
         }
       }
@@ -6056,6 +5850,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保存に失敗しました"
+          }
+        }
+      }
+    },
+    "Save Replay" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リプレイを保存"
+          }
+        }
+      }
+    },
+    "Save Replay (⌥⌘S) saves the last moments of play as an H.264 video in the video recording folder." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「リプレイを保存」(⌥⌘S) で、直前のプレイを H.264 動画として動画録画の保存先に保存します。"
           }
         }
       }
@@ -6127,6 +5941,37 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "セーブ"
+          }
+        }
+      }
+    },
+    "Saved replay to %@" : {
+      "comment" : "Instant replay saved toast",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リプレイを「%@」に保存しました"
+          }
+        }
+      }
+    },
+    "Saves the current state to the quick save slot." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在の状態をクイックセーブスロットに保存します。"
+          }
+        }
+      }
+    },
+    "Saves the sound chip's performance for VGM players, without the beeper." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音源チップの演奏データを VGM プレイヤー向けに保存します。ビープ音は含まれません。"
           }
         }
       }
@@ -6469,16 +6314,6 @@
         }
       }
     },
-    "Show the game you're playing in Discord" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プレイ中のゲームをDiscordに表示"
-          }
-        }
-      }
-    },
     "Show or hide the attribute decode panel" : {
       "localizations" : {
         "ja" : {
@@ -6505,6 +6340,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "テキストレイヤー表示"
+          }
+        }
+      }
+    },
+    "Show the game you're playing in Discord" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレイ中のゲームをDiscordに表示"
           }
         }
       }
@@ -6695,6 +6540,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "録音を開始…"
+          }
+        }
+      }
+    },
+    "Start VGM Recording" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VGM 録音を開始"
+          }
+        }
+      }
+    },
+    "Start VGM Recording…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VGM 録音を開始…"
           }
         }
       }
@@ -6954,6 +6819,27 @@
         }
       }
     },
+    "Stop VGM recording" : {
+      "comment" : "Status bar record button tooltip while recording VGM",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VGM 録音を停止"
+          }
+        }
+      }
+    },
+    "Stop VGM Recording" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VGM 録音を停止"
+          }
+        }
+      }
+    },
     "Stop Video Recording" : {
       "localizations" : {
         "ja" : {
@@ -6982,6 +6868,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "先に録画を停止してください"
+          }
+        }
+      }
+    },
+    "Stopped" : {
+      "comment" : "Status bar run-state dot accessibility value",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止中"
           }
         }
       }
@@ -7166,6 +7063,17 @@
         }
       }
     },
+    "Terminal" : {
+      "comment" : "AI tool picker section: terminal-based tools",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ターミナル"
+          }
+        }
+      }
+    },
     "Text" : {
       "localizations" : {
         "ja" : {
@@ -7217,6 +7125,26 @@
         }
       }
     },
+    "The disk could not be opened." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ディスクを開けませんでした。"
+          }
+        }
+      }
+    },
+    "The disk image could not be read from its file." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルからディスクイメージを読み込めませんでした。"
+          }
+        }
+      }
+    },
     "The disk path is empty." : {
       "comment" : "Bubilator88Core script error, looked up at runtime by ScriptErrorLocalization",
       "extractionState" : "manual",
@@ -7225,6 +7153,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ディスクパスが空です。"
+          }
+        }
+      }
+    },
+    "The disk was not found." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ディスクが見つかりません。"
           }
         }
       }
@@ -7284,6 +7222,16 @@
         }
       }
     },
+    "The last write to the disk could not be saved, so the image was not switched." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直前のディスクへの書き込みを保存できなかったため、イメージを切り替えませんでした。"
+          }
+        }
+      }
+    },
     "The model could not be downloaded." : {
       "comment" : "Shown in the AI model download sheet when a download fails",
       "localizations" : {
@@ -7301,6 +7249,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "現在の PC にある、次に実行される命令"
+          }
+        }
+      }
+    },
+    "The screen is not available." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面を取得できません。"
           }
         }
       }
@@ -7359,6 +7317,16 @@
         }
       }
     },
+    "This can't be done right now." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在この操作はできません。"
+          }
+        }
+      }
+    },
     "Trace" : {
       "localizations" : {
         "ja" : {
@@ -7406,6 +7374,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "翻訳オーバーレイ (⌘T)"
+          }
+        }
+      }
+    },
+    "Turbo" : {
+      "comment" : "Status bar run-state dot accessibility value",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ターボ"
           }
         }
       }
@@ -7545,6 +7524,17 @@
         }
       }
     },
+    "Unlit" : {
+      "comment" : "Status bar access lamp accessibility value",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "消灯"
+          }
+        }
+      }
+    },
     "Unmute every channel" : {
       "localizations" : {
         "ja" : {
@@ -7562,6 +7552,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "セーブしていないエミュレータの状態は失われます。"
+          }
+        }
+      }
+    },
+    "Unsupported file type: %@" : {
+      "comment" : "Toast when a dropped file cannot be mounted",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非対応のファイル形式です: %@"
           }
         }
       }
@@ -7668,6 +7669,19 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "バージョン %@ (%@)"
+          }
+        }
+      }
+    },
+    "VGM" : {
+      "shouldTranslate" : false
+    },
+    "VGZ (compressed VGM)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VGZ（圧縮した VGM）"
           }
         }
       }
@@ -7835,16 +7849,6 @@
         }
       }
     },
-    "When on, Finder briefly boots each disk image to show its screen as the icon." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ONにするとFinderのアイコンにディスクイメージの起動画面が表示されます。"
-          }
-        }
-      }
-    },
     "When on, a disk or CD dropped on the screen boots from a cold start." : {
       "localizations" : {
         "ja" : {
@@ -7855,12 +7859,43 @@
         }
       }
     },
+    "When on, AI tools that support MCP can operate and inspect the emulator." : {
+      "comment" : "Settings description for the AI tools toggle",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンにすると、MCP に対応した AI ツールがエミュレータを操作・確認できます。"
+          }
+        }
+      }
+    },
+    "When on, Finder briefly boots each disk image to show its screen as the icon." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ONにするとFinderのアイコンにディスクイメージの起動画面が表示されます。"
+          }
+        }
+      }
+    },
     "When on, the next launch continues where you left off." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ONにすると次回起動時に続きから開始できます。"
+          }
+        }
+      }
+    },
+    "When on, your Discord profile shows the game on screen." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンにすると、画面のゲームをDiscordのプロフィールに表示します。"
           }
         }
       }
@@ -7979,39 +8014,6 @@
     },
     "Δ" : {
       "shouldTranslate" : false
-    },
-    "-extram needs a value: 0, 1 or 8 (none, 128KB or 1MB)." : {
-      "comment" : "Launch argument error: -extram was the last argument, with no number after it",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "-extram には値が必要です: 0、1、8（なし、128KB、1MB）。"
-          }
-        }
-      }
-    },
-    "-extram takes 0, 1 or 8 (none, 128KB or 1MB), not \"%@\"." : {
-      "comment" : "Launch argument error: -extram was given a number of 128KB cards the app does not offer. %@ is the value as written",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "-extram に指定できるのは 0、1、8（なし、128KB、1MB）です（\"%@\" は指定できません）。"
-          }
-        }
-      }
-    },
-    "extended RAM: 0 none, 1 128KB, 8 1MB (default: keep current setting)" : {
-      "comment" : "CLI --help: description of the -extram/-noextram options. The numbers are 128KB cards, as in QUASI88",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拡張RAM: 0 なし、1 128KB、8 1MB（省略時は現在の設定を維持）"
-          }
-        }
-      }
     }
   },
   "version" : "1.0"

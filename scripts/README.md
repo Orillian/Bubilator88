@@ -12,6 +12,7 @@
 | `build_macos.sh` | Swift 排他チェックの有無を指定してアプリをローカルビルド |
 | `extract_loc_keys.py` | ビルドで抽出されたローカライズキーの一覧と、カタログ未登録キーの検出 |
 | `strings_to_xcstrings.py` | 旧 `.lproj/*.strings` を String Catalog に変換 |
+| `sort_xcstrings.swift` | String Catalog のキーを Xcode と同じ順に並べる (手で追加したあとに実行し、Xcode による並べ替え差分を防ぐ) |
 
 ## 回帰・検証
 

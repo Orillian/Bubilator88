@@ -23,6 +23,11 @@ list keys the compiler extracted but the catalog lacks. It reads the
 (`Text("FM \(ch + 1): muted")` → `"FM %lld: muted"`). Guessing those by hand
 ships strings that silently never resolve.
 
+After adding keys outside Xcode, run **`swift scripts/sort_xcstrings.swift`**
+and give each key the same `comment` as its call site. Otherwise Xcode reorders
+the catalog and fills the comments in the next time it syncs, leaving a large
+uncommitted diff.
+
 Bubilator88Core itself has no localization. `Script.swift` / `ScriptPlayer.swift`
 therefore raise errors carrying an English **format string plus arguments**, and
 the app layer translates them through the catalog
