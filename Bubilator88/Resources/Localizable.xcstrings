@@ -1026,6 +1026,16 @@
         }
       }
     },
+    "Behavior" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動作"
+          }
+        }
+      }
+    },
     "boot <mode> (N88-V2 / N88-V1H / N88-V1S / N-BASIC)" : {
       "comment" : "Bubilator88Core script error, looked up at runtime by ScriptErrorLocalization",
       "extractionState" : "manual",
@@ -2176,24 +2186,24 @@
         }
       }
     },
-    "DIP SW1-6 on real hardware. Adds one wait state to main memory and text VRAM accesses, slowing the machine slightly. Off on a factory-default PC-8801. Applied on next reset." : {
+    "DIP SW1-6 on real hardware. Adds one wait state to main memory and text VRAM accesses, slowing the machine slightly. Off on a factory-default PC-8801." : {
       "comment" : "Settings: memory wait DIP explanation",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "実機の DIP SW1-6 です。メインメモリとテキスト VRAM へのアクセスにウェイトを 1 つ加え、動作をわずかに遅くします。工場出荷時の PC-8801 では OFF です。次回のリセットで反映されます。"
+            "value" : "実機の DIP SW1-6 です。メインメモリとテキスト VRAM へのアクセスにウェイトを 1 つ加え、動作をわずかに遅くします。工場出荷時の PC-8801 では OFF です。"
           }
         }
       }
     },
-    "DIP SW1-8 on real hardware. The monitor's horizontal frequency decides the VSYNC rate: 55.4 Hz at 24 kHz, 62.4 Hz at 15 kHz. Applied on next reset." : {
+    "DIP SW1-8 on real hardware. The monitor's horizontal frequency decides the VSYNC rate: 55.4 Hz at 24 kHz, 62.4 Hz at 15 kHz." : {
       "comment" : "Settings: monitor type explanation",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "実機の DIP SW1-8 です。モニタの水平周波数が VSYNC の周期を決めます: 24 kHz なら 55.4 Hz、15 kHz なら 62.4 Hz。次回のリセットで反映されます。"
+            "value" : "実機の DIP SW1-8 です。モニタの水平周波数が VSYNC の周期を決めます: 24 kHz なら 55.4 Hz、15 kHz なら 62.4 Hz。"
           }
         }
       }
@@ -3299,16 +3309,6 @@
         }
       }
     },
-    "Hardware Configuration" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ハードウェア構成"
-          }
-        }
-      }
-    },
     "HEIC" : {
 
     },
@@ -3494,6 +3494,16 @@
         }
       }
     },
+    "Input" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入力"
+          }
+        }
+      }
+    },
     "Instant Replay" : {
       "localizations" : {
         "ja" : {
@@ -3531,6 +3541,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "整数倍スケーリング"
+          }
+        }
+      }
+    },
+    "Integrations" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連携"
           }
         }
       }
@@ -3958,6 +3978,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "値を小さくするとレイテンシが減少しますが、音割れが発生する場合があります。"
+          }
+        }
+      }
+    },
+    "Machine" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本体"
           }
         }
       }
@@ -4642,6 +4672,16 @@
         }
       }
     },
+    "Output" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出力"
+          }
+        }
+      }
+    },
     "Output Device" : {
       "localizations" : {
         "ja" : {
@@ -4722,6 +4762,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "命令が実行された時点の PC。行を選ぶと逆アセンブルペインがそこに固定される。"
+          }
+        }
+      }
+    },
+    "PC-8801" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PC-8801"
           }
         }
       }
@@ -5010,13 +5060,13 @@
         }
       }
     },
-    "Programmable character generator with three-voice sound. Turn it off for software that misbehaves with it, or to see a game without its PCG characters. Applied on next reset." : {
+    "Programmable character generator with three-voice sound. Turn it off for software that misbehaves with it, or to see a game without its PCG characters." : {
       "comment" : "Settings: description under the PCG-8800 toggle",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "文字を自由に定義できるキャラクタジェネレータと 3 音のサウンド。うまく動かないソフトがあるときや、PCG の文字を使わない画面で遊びたいときはオフにします。次回リセット時に反映されます。"
+            "value" : "文字を自由に定義できるキャラクタジェネレータと 3 音のサウンド。うまく動かないソフトがあるときや、PCG の文字を使わない画面で遊びたいときはオフにします。"
           }
         }
       }
@@ -6590,6 +6640,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "録画を開始…"
+          }
+        }
+      }
+    },
+    "Startup" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "起動"
           }
         }
       }

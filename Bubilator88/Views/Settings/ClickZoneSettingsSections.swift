@@ -47,20 +47,20 @@ struct ClickZoneSettingsSections: View {
     @Bindable var settings = settings
     Group {
       Section("Control Zones") {
-        Toggle("Enable Control Zones", isOn: $settings.clickZonesEnabled)
-          .disabled(settings.mouseEnabled)
-        Group {
+        Toggle(isOn: $settings.clickZonesEnabled) {
+          Text("Enable Control Zones")
           if settings.mouseEnabled {
             Text("Turn off mouse input to use control zones.")
           } else {
             Text("Click a zone on the screen to type its keys, for games without mouse support. The layout assigned to the mounted disk is used.")
           }
         }
-        .settingsDescriptionStyle()
-        Toggle("Always Show Control Zones", isOn: $settings.clickZonesAlwaysVisible)
-          .disabled(settings.mouseEnabled || !settings.clickZonesEnabled)
-        Text("Turn off Always Show to outline only the zone under the pointer or focused by the controller.")
-          .settingsDescriptionStyle()
+        .disabled(settings.mouseEnabled)
+        Toggle(isOn: $settings.clickZonesAlwaysVisible) {
+          Text("Always Show Control Zones")
+          Text("Turn off Always Show to outline only the zone under the pointer or focused by the controller.")
+        }
+        .disabled(settings.mouseEnabled || !settings.clickZonesEnabled)
       }
 
       Section("Control Zone Layouts") {
