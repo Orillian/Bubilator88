@@ -2,7 +2,17 @@
   "sourceLanguage" : "en",
   "strings" : {
     "Open ${disk} in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
       "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Open ${disk} in ${applicationName}",
+              "Open a disk in ${applicationName}"
+            ]
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -12,6 +22,7 @@
       }
     },
     "Open a disk in ${applicationName}" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -22,7 +33,16 @@
       }
     },
     "Pause ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
       "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Pause ${applicationName}"
+            ]
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32,7 +52,16 @@
       }
     },
     "Quick save in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
       "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Quick save in ${applicationName}"
+            ]
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42,7 +71,16 @@
       }
     },
     "Reset ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
       "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Reset ${applicationName}"
+            ]
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -52,7 +90,16 @@
       }
     },
     "Resume ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
       "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Resume ${applicationName}"
+            ]
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
