@@ -1013,6 +1013,16 @@
         }
       }
     },
+    "Automation" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動化"
+          }
+        }
+      }
+    },
     "BC" : {
 
     },
@@ -1800,16 +1810,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "接続中: %@"
-          }
-        }
-      }
-    },
-    "Control" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コントロール"
           }
         }
       }

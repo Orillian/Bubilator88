@@ -35,12 +35,27 @@
     <a name="shortcuts"></a>
     <h1>Keyboard Shortcuts</h1>
 
+    <h2>File</h2>
+    <table>
+        <tr><th>Shortcut</th><th>Action</th></tr>
+        <tr><td><kbd>&#8984;S</kbd></td><td><strong>File &gt; Quick Save</strong></td></tr>
+        <tr><td><kbd>&#8984;L</kbd></td><td><strong>File &gt; Quick Load</strong></td></tr>
+        <tr><td><kbd>&#8679;&#8984;S</kbd></td><td><strong>File &gt; Save State...</strong></td></tr>
+        <tr><td><kbd>&#8679;&#8984;L</kbd></td><td><strong>File &gt; Load State...</strong></td></tr>
+        <tr><td><kbd>&#8679;&#8984;R</kbd></td><td><strong>File &gt; Start / Stop Audio Recording</strong> (VGM Recording when VGM or VGZ is the format)</td></tr>
+        <tr><td><kbd>&#8679;&#8984;V</kbd></td><td><strong>File &gt; Start / Stop Video Recording</strong></td></tr>
+        <tr><td><kbd>&#8997;&#8984;S</kbd></td><td><strong>File &gt; Save Replay</strong></td></tr>
+    </table>
+
     <h2>Emulator</h2>
     <table>
         <tr><th>Shortcut</th><th>Action</th></tr>
         <tr><td><kbd>&#8984;P</kbd></td><td><strong>Emulator &gt; Run</strong> / <strong>Stop</strong></td></tr>
         <tr><td><kbd>&#8984;R</kbd></td><td><strong>Emulator &gt; Reset</strong></td></tr>
         <tr><td><kbd>&#8997;&#8984;R</kbd></td><td><strong>Emulator &gt; Power Cycle</strong></td></tr>
+        <tr><td><kbd>&#8984;Z</kbd> (hold)</td><td><strong>Emulator &gt; Rewind</strong></td></tr>
+        <tr><td><kbd>&#8984;&#8593;</kbd></td><td><strong>Emulator &gt; Increase Volume</strong></td></tr>
+        <tr><td><kbd>&#8984;&#8595;</kbd></td><td><strong>Emulator &gt; Decrease Volume</strong></td></tr>
     </table>
 
     <h2>Edit</h2>
@@ -49,6 +64,7 @@
         <tr><td><kbd>&#8984;C</kbd></td><td><strong>Edit &gt; Copy Screen</strong> (copy the screen as an image)</td></tr>
         <tr><td><kbd>&#8679;&#8984;C</kbd></td><td><strong>Edit &gt; Copy Text</strong> (copy on-screen text to macOS)</td></tr>
         <tr><td><kbd>&#8984;V</kbd></td><td><strong>Edit &gt; Paste Text</strong> (type the clipboard into the emulator)</td></tr>
+        <tr><td><kbd>&#8997;&#8984;K</kbd></td><td><strong>Edit &gt; Romaji Kana Input</strong></td></tr>
     </table>
 
     <h2>Disk</h2>
@@ -74,22 +90,6 @@
         <tr><td><kbd>&#8963;&#8984;2</kbd></td><td><strong>View &gt; Double Size (x2)</strong></td></tr>
         <tr><td><kbd>&#8963;&#8984;4</kbd></td><td><strong>View &gt; Quad Size (x4)</strong></td></tr>
         <tr><td><kbd>&#8984;T</kbd></td><td><strong>View &gt; Translation Overlay</strong></td></tr>
-    </table>
-
-    <h2>Control</h2>
-    <table>
-        <tr><th>Shortcut</th><th>Action</th></tr>
-        <tr><td><kbd>&#8984;&#8593;</kbd></td><td><strong>Control &gt; Increase Volume</strong></td></tr>
-        <tr><td><kbd>&#8984;&#8595;</kbd></td><td><strong>Control &gt; Decrease Volume</strong></td></tr>
-        <tr><td><kbd>&#8997;&#8984;K</kbd></td><td><strong>Control &gt; Romaji Kana Input</strong></td></tr>
-        <tr><td><kbd>&#8679;&#8984;R</kbd></td><td><strong>Control &gt; Start / Stop Audio Recording</strong> (VGM Recording when VGM or VGZ is the format)</td></tr>
-        <tr><td><kbd>&#8679;&#8984;V</kbd></td><td><strong>Control &gt; Start / Stop Video Recording</strong></td></tr>
-        <tr><td><kbd>&#8997;&#8984;S</kbd></td><td><strong>Control &gt; Save Replay</strong></td></tr>
-        <tr><td><kbd>&#8984;Z</kbd> (hold)</td><td><strong>Control &gt; Rewind</strong></td></tr>
-        <tr><td><kbd>&#8984;S</kbd></td><td><strong>Control &gt; Quick Save</strong></td></tr>
-        <tr><td><kbd>&#8984;L</kbd></td><td><strong>Control &gt; Quick Load</strong></td></tr>
-        <tr><td><kbd>&#8679;&#8984;S</kbd></td><td><strong>Control &gt; Save State...</strong></td></tr>
-        <tr><td><kbd>&#8679;&#8984;L</kbd></td><td><strong>Control &gt; Load State...</strong></td></tr>
     </table>
 
     <h2>Develop</h2>
@@ -120,10 +120,10 @@
     </table>
 
     <h2>Emulation Speed (Menu)</h2>
-    <p>Use <strong>Control &gt; Emulation Speed</strong> to select a persistent speed multiplier: <strong>x1</strong>, <strong>x2</strong>, <strong>x4</strong>, <strong>x8</strong>, or <strong>x16</strong>.</p>
-    <p>Turn on <strong>Fast Forward While Loading</strong> next to it to run faster automatically while a disk loads with a still picture and no sound. It does nothing during audio or video recording (VGM recording is fine).</p>
-    <p>With <strong>Switch Mode and Clock Automatically</strong> on, a message such as “Please set V2 mode” that stays on screen for a few seconds switches to that mode or clock and resets. Your settings stay as they are.</p>
-    <p>With <strong>Swap Disks Automatically</strong> on, a message such as “Insert disk B in drive 2” that stays on screen for a few seconds puts that disk of the same file in the drive. User disks are left to you.</p>
+    <p>Use <strong>Emulator &gt; Emulation Speed</strong> to select a persistent speed multiplier: <strong>x1</strong>, <strong>x2</strong>, <strong>x4</strong>, <strong>x8</strong>, or <strong>x16</strong>.</p>
+    <p>Turn on <strong>Emulator &gt; Automation &gt; Fast Forward While Loading</strong> to run faster automatically while a disk loads with a still picture and no sound. It does nothing during audio or video recording (VGM recording is fine).</p>
+    <p>With <strong>Switch Mode and Clock Automatically</strong> on in the same menu, a message such as “Please set V2 mode” that stays on screen for a few seconds switches to that mode or clock and resets. Your settings stay as they are.</p>
+    <p>With <strong>Swap Disks Automatically</strong> on in the same menu, a message such as “Insert disk B in drive 2” that stays on screen for a few seconds puts that disk of the same file in the drive. User disks are left to you.</p>
 
     <p><a href="../index.html">Back to Bubilator88 Help</a></p>
     </div>

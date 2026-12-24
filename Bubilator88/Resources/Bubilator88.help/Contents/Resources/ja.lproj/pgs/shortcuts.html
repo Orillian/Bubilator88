@@ -35,12 +35,27 @@
     <a name="shortcuts"></a>
     <h1>ショートカット一覧</h1>
 
+    <h2>ファイル</h2>
+    <table>
+        <tr><th>ショートカット</th><th>動作</th></tr>
+        <tr><td><kbd>&#8984;S</kbd></td><td><strong>ファイル &gt; クイックセーブ</strong></td></tr>
+        <tr><td><kbd>&#8984;L</kbd></td><td><strong>ファイル &gt; クイックロード</strong></td></tr>
+        <tr><td><kbd>&#8679;&#8984;S</kbd></td><td><strong>ファイル &gt; ステートセーブ...</strong></td></tr>
+        <tr><td><kbd>&#8679;&#8984;L</kbd></td><td><strong>ファイル &gt; ステートロード...</strong></td></tr>
+        <tr><td><kbd>&#8679;&#8984;R</kbd></td><td><strong>ファイル &gt; 録音を開始 / 停止</strong>（フォーマットが VGM / VGZ のときは VGM 録音）</td></tr>
+        <tr><td><kbd>&#8679;&#8984;V</kbd></td><td><strong>ファイル &gt; 録画を開始 / 停止</strong></td></tr>
+        <tr><td><kbd>&#8997;&#8984;S</kbd></td><td><strong>ファイル &gt; リプレイを保存</strong></td></tr>
+    </table>
+
     <h2>エミュレータ</h2>
     <table>
         <tr><th>ショートカット</th><th>動作</th></tr>
         <tr><td><kbd>&#8984;P</kbd></td><td><strong>エミュレータ &gt; 実行</strong> / <strong>停止</strong></td></tr>
         <tr><td><kbd>&#8984;R</kbd></td><td><strong>エミュレータ &gt; リセット</strong></td></tr>
         <tr><td><kbd>&#8997;&#8984;R</kbd></td><td><strong>エミュレータ &gt; 電源を入れ直す</strong></td></tr>
+        <tr><td><kbd>&#8984;Z</kbd>（長押し）</td><td><strong>エミュレータ &gt; 巻き戻し</strong></td></tr>
+        <tr><td><kbd>&#8984;&#8593;</kbd></td><td><strong>エミュレータ &gt; 音量を上げる</strong></td></tr>
+        <tr><td><kbd>&#8984;&#8595;</kbd></td><td><strong>エミュレータ &gt; 音量を下げる</strong></td></tr>
     </table>
 
     <h2>編集</h2>
@@ -49,6 +64,7 @@
         <tr><td><kbd>&#8984;C</kbd></td><td><strong>編集 &gt; 画面をコピー</strong>（スクリーンショットをクリップボードへ）</td></tr>
         <tr><td><kbd>&#8679;&#8984;C</kbd></td><td><strong>編集 &gt; テキストをコピー</strong>（画面テキストを macOS へ）</td></tr>
         <tr><td><kbd>&#8984;V</kbd></td><td><strong>編集 &gt; テキストをペースト</strong>（クリップボードを擬似キー入力）</td></tr>
+        <tr><td><kbd>&#8997;&#8984;K</kbd></td><td><strong>編集 &gt; ローマ字カナ入力</strong></td></tr>
     </table>
 
     <h2>ディスク</h2>
@@ -74,22 +90,6 @@
         <tr><td><kbd>&#8963;&#8984;2</kbd></td><td><strong>表示 &gt; 2倍 (x2)</strong></td></tr>
         <tr><td><kbd>&#8963;&#8984;4</kbd></td><td><strong>表示 &gt; 4倍 (x4)</strong></td></tr>
         <tr><td><kbd>&#8984;T</kbd></td><td><strong>表示 &gt; 翻訳オーバーレイ</strong></td></tr>
-    </table>
-
-    <h2>コントロール</h2>
-    <table>
-        <tr><th>ショートカット</th><th>動作</th></tr>
-        <tr><td><kbd>&#8984;&#8593;</kbd></td><td><strong>コントロール &gt; 音量を上げる</strong></td></tr>
-        <tr><td><kbd>&#8984;&#8595;</kbd></td><td><strong>コントロール &gt; 音量を下げる</strong></td></tr>
-        <tr><td><kbd>&#8997;&#8984;K</kbd></td><td><strong>コントロール &gt; ローマ字カナ入力</strong></td></tr>
-        <tr><td><kbd>&#8679;&#8984;R</kbd></td><td><strong>コントロール &gt; 録音を開始 / 停止</strong>（フォーマットが VGM / VGZ のときは VGM 録音）</td></tr>
-        <tr><td><kbd>&#8679;&#8984;V</kbd></td><td><strong>コントロール &gt; 録画を開始 / 停止</strong></td></tr>
-        <tr><td><kbd>&#8997;&#8984;S</kbd></td><td><strong>コントロール &gt; リプレイを保存</strong></td></tr>
-        <tr><td><kbd>&#8984;Z</kbd>（長押し）</td><td><strong>コントロール &gt; 巻き戻し</strong></td></tr>
-        <tr><td><kbd>&#8984;S</kbd></td><td><strong>コントロール &gt; クイックセーブ</strong></td></tr>
-        <tr><td><kbd>&#8984;L</kbd></td><td><strong>コントロール &gt; クイックロード</strong></td></tr>
-        <tr><td><kbd>&#8679;&#8984;S</kbd></td><td><strong>コントロール &gt; ステートセーブ...</strong></td></tr>
-        <tr><td><kbd>&#8679;&#8984;L</kbd></td><td><strong>コントロール &gt; ステートロード...</strong></td></tr>
     </table>
 
     <h2>開発</h2>
@@ -120,10 +120,10 @@
     </table>
 
     <h2>エミュレーション速度（メニュー）</h2>
-    <p><strong>コントロール &gt; エミュレーション速度</strong> では持続的な速度倍率を <strong>x1</strong>、<strong>x2</strong>、<strong>x4</strong>、<strong>x8</strong>、<strong>x16</strong> から選べます。</p>
-    <p>同じ場所の <strong>ロード中は早送り</strong> をオンにすると、画面が動かず音も鳴らないディスクの読み込み中だけ、自動で高速に動作します。録音中と録画中は働きません（VGM 録音を除く）。</p>
-    <p><strong>モードとクロックを自動切替</strong> をオンにすると、「V2 モードで起動してください」などの案内が画面に数秒間出たとき、そのモードやクロックに切り替えてリセットします。設定は変わりません。</p>
-    <p><strong>ディスクを自動交換</strong> をオンにすると、「ドライブ2にディスクBを入れてください」などの案内が画面に数秒間出たとき、同じファイルの中のそのディスクに交換します。ユーザーディスクは交換しません。</p>
+    <p><strong>エミュレータ &gt; エミュレーション速度</strong> では持続的な速度倍率を <strong>x1</strong>、<strong>x2</strong>、<strong>x4</strong>、<strong>x8</strong>、<strong>x16</strong> から選べます。</p>
+    <p><strong>エミュレータ &gt; 自動化 &gt; ロード中は早送り</strong> をオンにすると、画面が動かず音も鳴らないディスクの読み込み中だけ、自動で高速に動作します。録音中と録画中は働きません（VGM 録音を除く）。</p>
+    <p>同じメニューの <strong>モードとクロックを自動切替</strong> をオンにすると、「V2 モードで起動してください」などの案内が画面に数秒間出たとき、そのモードやクロックに切り替えてリセットします。設定は変わりません。</p>
+    <p>同じメニューの <strong>ディスクを自動交換</strong> をオンにすると、「ドライブ2にディスクBを入れてください」などの案内が画面に数秒間出たとき、同じファイルの中のそのディスクに交換します。ユーザーディスクは交換しません。</p>
 
     <p><a href="../index.html">Bubilator88 ヘルプに戻る</a></p>
     </div>

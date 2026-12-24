@@ -73,7 +73,7 @@
     <p>The position pad moves each source's left/right pair together. Use <strong>Reset Positions</strong> to restore the defaults.</p>
 
     <h2>Audio Recording</h2>
-    <p>Use <strong>Control &gt; Start Audio Recording</strong> (<kbd>&#8679;&#8984;R</kbd>) to capture the emulator's audio output to a file. While recording, a red <span style="color:red;">●</span> indicator appears in the status bar — click it (or press <kbd>&#8679;&#8984;R</kbd> again) to stop. The output folder opens in Finder once recording stops.</p>
+    <p>Use <strong>File &gt; Start Audio Recording</strong> (<kbd>&#8679;&#8984;R</kbd>) to capture the emulator's audio output to a file. While recording, a red <span style="color:red;">●</span> indicator appears in the status bar — click it (or press <kbd>&#8679;&#8984;R</kbd> again) to stop. The output folder opens in Finder once recording stops.</p>
     <p>File names combine the mounted disk title and a timestamp (e.g. <code>Ys-2026-04-24-123456.wav</code>).</p>
 
     <h3>Formats</h3>
@@ -97,7 +97,7 @@
 
     <a name="vgm"></a>
     <h3>VGM Recording</h3>
-    <p>With VGM or VGZ selected as the format, the menu item becomes <strong>Control &gt; Start VGM Recording</strong> (<kbd>&#8679;&#8984;R</kbd>). Instead of sound, it saves the register writes of the YM2608 (FM, SSG, ADPCM and Rhythm), which VGM players play back. The mounted disk's name is stored as the game title in the file's tag.</p>
+    <p>With VGM or VGZ selected as the format, the menu item becomes <strong>File &gt; Start VGM Recording</strong> (<kbd>&#8679;&#8984;R</kbd>). Instead of sound, it saves the register writes of the YM2608 (FM, SSG, ADPCM and Rhythm), which VGM players play back. The mounted disk's name is stored as the game title in the file's tag.</p>
     <ul>
         <li>The beeper and CD audio are not included.</li>
         <li>It follows emulated time, so emulation speed and pauses do not affect the result. Unlike audio recording, it does not lock the speed to x1, and it can run alongside a video recording.</li>
@@ -111,7 +111,7 @@
     <h3>Notes</h3>
     <ul>
         <li>Audio and video recording are mutually exclusive — one disables the other in the menu while running. VGM recording is the exception.</li>
-        <li>While recording audio (not VGM), the emulation speed is locked to <strong>x1 (real time)</strong>. Speed changes from the Control menu and turbo (&#8679;Tab / middle mouse button) are disabled, and the Start Audio Recording menu item is itself disabled until you set the emulation speed back to x1. (Faster emulation speeds desynchronise the sampled output against wall-clock and shift its pitch.)</li>
+        <li>While recording audio (not VGM), the emulation speed is locked to <strong>x1 (real time)</strong>. Speed changes from the Emulator menu and turbo (&#8679;Tab / middle mouse button) are disabled, and the Start Audio Recording menu item is itself disabled until you set the emulation speed back to x1. (Faster emulation speeds desynchronise the sampled output against wall-clock and shift its pitch.)</li>
         <li>Quitting normally (<kbd>&#8984;Q</kbd> or via the menu) during a recording flushes the file automatically. If the app is force-quit or crashes, AAC (<code>.m4a</code>) files may be left without their trailing index atom and cannot be played back.</li>
     </ul>
 

@@ -197,7 +197,7 @@ public sealed partial class MainWindow
 
     /// <summary>Sync the Control menu item and the status-bar indicator with the
     /// recording state and format. The menu says "…" when a folder picker will
-    /// follow. Labels match the macOS Control menu.</summary>
+    /// follow. Labels match the macOS File menu.</summary>
     private void UpdateRecordingUi()
     {
         string kind = _vgmRecorder.IsRecording || (!IsRecording && RecordingFiles.IsSoundChip(_recordingFormat))

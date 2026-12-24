@@ -229,7 +229,7 @@ final class ThreadSoakUITests: XCTestCase {
   /// the end goes through the input queue.
   ///
   /// ⌘Z is deliberately not bound as a menu shortcut — `AppDelegate`'s local
-  /// `NSEvent` monitor owns it (see `ControlCommands.swift`). XCUITest
+  /// `NSEvent` monitor owns it (see `EmulatorCommands.swift`). XCUITest
   /// synthesizes real HID events, so the monitor sees these.
   func testRewindCycle() throws {
     soak(5)  // build up snapshots to rewind through

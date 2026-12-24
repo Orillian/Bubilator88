@@ -72,17 +72,21 @@ struct Bubilator88App: App {
         Button("Paste Text") { viewModel.pasteTextFromPasteboard() }
           .keyboardShortcut("v", modifiers: .command)
           .disabled(!viewModel.allows(.input))
+        Divider()
+        Toggle("Romaji Kana Input", isOn: $viewModel.romajiInputEnabled)
+          .keyboardShortcut("k", modifiers: [.command, .option])
+          .disabled(!viewModel.allows(.input))
       }
       CommandGroup(replacing: .textEditing) { }
 
       // Grouped because a commands builder takes at most ten children on
       // older toolchains.
       Group {
+        FileCommands(viewModel: viewModel)
         EmulatorCommands(viewModel: viewModel)
         ViewCommands(viewModel: viewModel)
         DiskCommands(viewModel: viewModel)
         CheatCommands(viewModel: viewModel)
-        ControlCommands(viewModel: viewModel)
       }
       if viewModel.showDebugMenu {
         DebugCommands(viewModel: viewModel)
