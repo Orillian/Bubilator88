@@ -42,10 +42,11 @@ struct ControllerSettingsTab: View {
           .pickerStyle(.menu)
         }
 
-        Toggle("Enable Haptic Feedback", isOn: $settings.controllerHapticEnabled)
-          .disabled(!settings.gameControllerEnabled)
-        Text("Vibrates the controller when SSG noise effects (explosions, impacts) are detected.")
-          .settingsDescriptionStyle()
+        Toggle(isOn: $settings.controllerHapticEnabled) {
+          Text("Enable Haptic Feedback")
+          Text("Vibrates the controller when SSG noise effects (explosions, impacts) are detected.")
+        }
+        .disabled(!settings.gameControllerEnabled)
       }
 
       Section("Control Zones") {

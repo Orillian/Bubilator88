@@ -45,18 +45,21 @@ struct AudioSettingsTab: View {
       }
 
       Section("Audio Effects") {
-        Toggle("Enable Pseudo Stereo", isOn: $viewModel.pseudoStereo)
-          .disabled(viewModel.immersiveAudio)
-        Text("Applies a chorus effect to mono FM output for stereo widening.")
-          .settingsDescriptionStyle()
+        Toggle(isOn: $viewModel.pseudoStereo) {
+          Text("Enable Pseudo Stereo")
+          Text("Applies a chorus effect to mono FM output for stereo widening.")
+        }
+        .disabled(viewModel.immersiveAudio)
 
-        Toggle("Enable CD Mix", isOn: $viewModel.cdMix)
-        Text("Recreates the mastering of classic game music CDs.")
-          .settingsDescriptionStyle()
+        Toggle(isOn: $viewModel.cdMix) {
+          Text("Enable CD Mix")
+          Text("Recreates the mastering of classic game music CDs.")
+        }
 
-        Toggle("Enable Immersive Audio", isOn: $viewModel.immersiveAudio)
-        Text("Places FM, SSG, ADPCM, and Rhythm channels in 3D space with head tracking. Requires compatible headphones.")
-          .settingsDescriptionStyle()
+        Toggle(isOn: $viewModel.immersiveAudio) {
+          Text("Enable Immersive Audio")
+          Text("Places FM, SSG, ADPCM, and Rhythm channels in 3D space with head tracking. Requires compatible headphones.")
+        }
 
         ImmersivePositionPad(
           positions: $settings.immersivePositions,

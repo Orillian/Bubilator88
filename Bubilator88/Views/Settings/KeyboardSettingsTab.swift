@@ -26,15 +26,18 @@ struct KeyboardSettingsTab: View {
       }
 
       Section("Numpad Emulation") {
-        Toggle("Arrow Keys as Numpad", isOn: $settings.arrowKeysAsNumpad)
-        Text("For keyboards without a numpad. Maps arrow keys to numpad 2/4/6/8 for game character movement.")
-          .settingsDescriptionStyle()
-        Toggle("Number Row as Numpad", isOn: $settings.numberRowAsNumpad)
-        Text("For games that only accept numpad digits (e.g. adventure game menu selections). Maps number row 0-9 to numpad 0-9.")
-          .settingsDescriptionStyle()
-        Toggle("WASD as Numpad", isOn: $settings.wasdAsNumpad)
-        Text("Maps WASD keys to numpad 8/4/2/6 for game character movement using the left hand.")
-          .settingsDescriptionStyle()
+        Toggle(isOn: $settings.arrowKeysAsNumpad) {
+          Text("Arrow Keys as Numpad")
+          Text("For keyboards without a numpad. Maps arrow keys to numpad 2/4/6/8 for game character movement.")
+        }
+        Toggle(isOn: $settings.numberRowAsNumpad) {
+          Text("Number Row as Numpad")
+          Text("For games that only accept numpad digits (e.g. adventure game menu selections). Maps number row 0-9 to numpad 0-9.")
+        }
+        Toggle(isOn: $settings.wasdAsNumpad) {
+          Text("WASD as Numpad")
+          Text("Maps WASD keys to numpad 8/4/2/6 for game character movement using the left hand.")
+        }
       }
 
       Section("Special Key Mapping") {

@@ -89,7 +89,7 @@ Apple Vision OCR + Translation フレームワークを使い、画面上の日�
 
 ### AI ツールからの操作 (MCP)
 
-[Model Context Protocol](https://modelcontextprotocol.io) に対応した AI ツールから、起動中のエミュレーターを操作・確認できます。登録のしかたは 設定 › 一般 › AI ツールからの操作 (MCP) にあります。
+[Model Context Protocol](https://modelcontextprotocol.io) に対応した AI ツールから、起動中のエミュレーターを操作・確認できます。登録のしかたは 設定 › 連携 › AI ツールからの操作 (MCP) にあります。
 
 ## System Requirements
 
