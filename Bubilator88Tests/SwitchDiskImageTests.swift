@@ -206,6 +206,127 @@ struct FlattenedArchiveWriteBackTests {
   }
 }
 
+/// Disks swapped because the program asked for them (`DiskPrompt`).
+@MainActor
+struct SwapDisksTests {
+  /// Images 0 and 1 of three, one in each drive.
+  private func mounted() throws -> (EmulatorViewModel, URL) {
+    var file: [UInt8] = []
+    for i in 0..<3 {
+      var disk = D88Disk()
+      disk.name = "Disk \(i + 1)"
+      file += try #require(disk.serialize())
+    }
+    let url = URL(filePath: NSTemporaryDirectory(), directoryHint: .isDirectory)
+      .appending(component: "SwapDisks-\(UUID().uuidString).d88")
+    try Data(file).write(to: url)
+    let vm = EmulatorViewModel()
+    vm.mountDisk(url: url, drive: -1)
+    return (vm, url)
+  }
+
+  private func images(_ vm: EmulatorViewModel) -> [Int?] {
+    [vm.drive0Info?.currentImageIndex, vm.drive1Info?.currentImageIndex]
+  }
+
+  @Test func onlyTheDriveAskedForChanges() throws {
+    let (vm, url) = try mounted()
+    defer { try? FileManager.default.removeItem(at: url) }
+    let id = vm.drive0Info?.id
+    vm.swapDisks(to: [1: 2])
+    #expect(images(vm) == [0, 2])
+    #expect(vm.drive1Name == "Disk 3")
+    #expect(vm.drive0Info?.id == id)
+  }
+
+  @Test func aDiskIsNeverInBothDrives() throws {
+    let (vm, url) = try mounted()
+    defer { try? FileManager.default.removeItem(at: url) }
+    vm.swapDisks(to: [0: 1])
+    #expect(images(vm) == [0, 1])
+  }
+
+  @Test func aDiskOfAnotherFileStays() throws {
+    let (vm, url) = try mounted()
+    let (_, other) = try mounted()
+    defer { for file in [url, other] { try? FileManager.default.removeItem(at: file) } }
+    let info = try #require(vm.drive1Info)
+    vm.drive1Info = MountedDiskInfo(
+      sourceURL: other, archiveEntryName: nil, originArchiveURL: nil, imageNames: info.imageNames,
+      currentImageIndex: 1, fileName: "Other", imageGroups: info.imageGroups)
+    vm.swapDisks(to: [1: 2])
+    #expect(images(vm) == [0, 1])
+    vm.swapDisks(to: [0: 2])
+    #expect(images(vm) == [2, 1])
+  }
+
+  /// The next disk would come without the protection.
+  @Test func aDiskTheUserProtectedStays() throws {
+    let (vm, url) = try mounted()
+    defer { try? FileManager.default.removeItem(at: url) }
+    vm.setWriteProtect(drive: 1, protected: true)
+    vm.swapDisks(to: [1: 2])
+    #expect(images(vm) == [0, 1])
+    #expect(vm.drive1WriteProtected)
+  }
+
+  /// A user who changes a disk while the message is up knows better.
+  @Test func changingADiskAnswersTheMessage() throws {
+    let (vm, url) = try mounted()
+    defer { try? FileManager.default.removeItem(at: url) }
+    let t = ContinuousClock.now
+    let screen = ScreenReading(sequence: 1, pixels: [], text: "", lines: [])
+    vm.diskTimer.update(screen, at: t) { _ in [1: 1] }
+    #expect(vm.diskTimer.due(at: t + .seconds(5)) == [1: 1])
+    vm.switchDiskImage(drive: 1, index: 2)
+    #expect(vm.diskTimer.due(at: t + .seconds(5)) == nil)
+  }
+
+  @Test func emptyDriveTakesTheDiskFromTheOtherDrivesFile() throws {
+    let (vm, url) = try mounted()
+    defer { try? FileManager.default.removeItem(at: url) }
+    vm.ejectDisk(drive: 1)
+    vm.swapDisks(to: [1: 1])
+    #expect(images(vm) == [0, 1])
+    #expect(vm.drive1Info?.id != vm.drive0Info?.id)
+    #expect(vm.drive1Info?.writeBackTarget.url == url)
+  }
+
+  /// Drive 2's writes have to be in the file before drive 1 reads that disk.
+  @Test func aDiskMovesToTheOtherDriveWithItsWrites() throws {
+    let (vm, url) = try mounted()
+    defer { try? FileManager.default.removeItem(at: url) }
+    var saved: [[Int?]] = []
+    vm.diskWriteBackScheduler.writeBack = { [weak vm] drive in
+      if let vm, drive == 1 { saved.append(images(vm)) }
+    }
+    vm.diskWriteBackScheduler.schedule(drive: 1)
+    vm.swapDisks(to: [0: 1, 1: 2])
+    #expect(saved == [[0, 1]])
+    #expect(images(vm) == [1, 2])
+  }
+
+  /// Half a swap would leave Disk 2 in both drives.
+  @Test func bothDrivesAreSwappedOrNone() throws {
+    let (vm, url) = try mounted()
+    defer { try? FileManager.default.removeItem(at: url) }
+    var disk = D88Disk()
+    disk.name = "Disk 1"
+    // Two images are left in the file.
+    try Data(try #require(disk.serialize()) + #require(disk.serialize())).write(to: url)
+    vm.swapDisks(to: [0: 1, 1: 2])
+    #expect(images(vm) == [0, 1])
+  }
+
+  @Test func nothingIsSwappedAfterAFailedWrite() throws {
+    let (vm, url) = try mounted()
+    defer { try? FileManager.default.removeItem(at: url) }
+    vm.diskWriteBackFailed[1] = true
+    vm.swapDisks(to: [0: 2])
+    #expect(images(vm) == [0, 1])
+  }
+}
+
 /// A guest write lands in the emulator's copy of the disk. Switching images
 /// must hand the drive what was written back, not the copy parsed at mount
 /// time, or the next write-back overwrites the saved bank with it.

@@ -49,6 +49,9 @@ struct ControlCommands: Commands {
       Toggle("Switch Mode and Clock Automatically", isOn: Bindable(Settings.shared).autoModeClock)
         .disabled(!viewModel.allows(.emulation))
 
+      Toggle("Swap Disks Automatically", isOn: Bindable(Settings.shared).autoDiskSwap)
+        .disabled(!viewModel.allows(.media))
+
       Divider()
 
       Button {

@@ -151,44 +151,57 @@ struct ScreenPromptTests {
   }
 
   @Test func onlyAMessageThatStaysIsDue() {
-    var timer = PromptTimer()
+    var timer = PromptTimer<ScreenPrompt>()
     let t = ContinuousClock.now
     #expect(timer.due(at: t) == nil)
-    timer.update(reading(1, "SET V2 MODE"), at: t)
+    timer.update(reading(1, "SET V2 MODE"), at: t, find: ScreenPrompt.find)
     #expect(timer.due(at: t + .seconds(3)) == nil)
     // The screen stays, so there is no new reading.
-    timer.update(reading(1, "SET V2 MODE"), at: t + .seconds(4))
+    timer.update(reading(1, "SET V2 MODE"), at: t + .seconds(4), find: ScreenPrompt.find)
     #expect(timer.due(at: t + .seconds(4)) == .v2)
-    timer.update(reading(2, "SET V1 MODE"), at: t + .seconds(4))
+    timer.update(reading(2, "SET V1 MODE"), at: t + .seconds(4), find: ScreenPrompt.find)
     #expect(timer.due(at: t + .seconds(5)) == nil)
     #expect(timer.due(at: t + .seconds(8)) == .v1)
-    timer.clear()
-    timer.update(reading(2, "SET V1 MODE"), at: t + .seconds(9))
+    timer.markAnswered()
+    timer.update(reading(2, "SET V1 MODE"), at: t + .seconds(9), find: ScreenPrompt.find)
     #expect(timer.due(at: t + .seconds(20)) == nil)
   }
 
   @Test func blinkingMessageIsDueWhileItShows() {
-    var timer = PromptTimer()
+    var timer = PromptTimer<ScreenPrompt>()
     let t = ContinuousClock.now
-    timer.update(reading(1, "SET V2 MODE"), at: t)
-    timer.update(reading(2, nil), at: t + .seconds(2))
+    timer.update(reading(1, "SET V2 MODE"), at: t, find: ScreenPrompt.find)
+    timer.update(reading(2, nil), at: t + .seconds(2), find: ScreenPrompt.find)
     #expect(timer.due(at: t + .seconds(5)) == nil)
-    timer.update(reading(3, "SET V2 MODE"), at: t + .seconds(5))
+    timer.update(reading(3, "SET V2 MODE"), at: t + .seconds(5), find: ScreenPrompt.find)
     #expect(timer.due(at: t + .seconds(5)) == .v2)
-    timer.update(reading(4, nil), at: t + .seconds(6))
+    timer.update(reading(4, nil), at: t + .seconds(6), find: ScreenPrompt.find)
     // The screen in between stays, so it is read only once.
-    timer.update(reading(5, "SET V2 MODE"), at: t + .seconds(60))
+    timer.update(reading(5, "SET V2 MODE"), at: t + .seconds(60), find: ScreenPrompt.find)
     #expect(timer.due(at: t + .seconds(60)) == nil)
     #expect(timer.due(at: t + .seconds(64)) == .v2)
   }
 
+  @Test func answeredMessageIsNotDueAgainWhileItStays() {
+    var timer = PromptTimer<ScreenPrompt>()
+    let t = ContinuousClock.now
+    timer.update(reading(1, "SET V2 MODE"), at: t, find: ScreenPrompt.find)
+    timer.markAnswered()
+    // Something else on the screen changes.
+    timer.update(reading(2, "SET V2 MODE"), at: t + .seconds(6), find: ScreenPrompt.find)
+    #expect(timer.due(at: t + .seconds(20)) == nil)
+    timer.update(reading(3, nil), at: t + .seconds(20), find: ScreenPrompt.find)
+    timer.update(reading(4, "SET V2 MODE"), at: t + .seconds(30), find: ScreenPrompt.find)
+    #expect(timer.due(at: t + .seconds(34)) == .v2)
+  }
+
   /// A reset or a loaded state makes the reader forget its screen.
   @Test func forgottenScreenStartsOver() {
-    var timer = PromptTimer()
+    var timer = PromptTimer<ScreenPrompt>()
     let t = ContinuousClock.now
-    timer.update(reading(1, "SET V2 MODE"), at: t)
-    timer.update(nil, at: t + .seconds(3))
-    timer.update(reading(2, "SET V2 MODE"), at: t + .seconds(4))
+    timer.update(reading(1, "SET V2 MODE"), at: t, find: ScreenPrompt.find)
+    timer.update(nil, at: t + .seconds(3), find: ScreenPrompt.find)
+    timer.update(reading(2, "SET V2 MODE"), at: t + .seconds(4), find: ScreenPrompt.find)
     #expect(timer.due(at: t + .seconds(5)) == nil)
     #expect(timer.due(at: t + .seconds(8)) == .v2)
   }

@@ -7048,6 +7048,16 @@
         }
       }
     },
+    "Swap Disks Automatically" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ディスクを自動交換"
+          }
+        }
+      }
+    },
     "Switch Mode and Clock Automatically" : {
       "localizations" : {
         "ja" : {

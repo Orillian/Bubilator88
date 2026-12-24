@@ -154,24 +154,26 @@ struct PromptedSetup: Codable {
 
 /// Lets a message through once it has been on screen for a while. A short gap
 /// is forgiven: the message may blink, or OCR may miss it once.
-nonisolated struct PromptTimer {
-  static let hold = Duration.seconds(4)
+nonisolated struct PromptTimer<Prompt: Equatable> {
+  static var hold: Duration { .seconds(4) }
   /// One reading (2 seconds) and its delay. It is measured in time because a
   /// screen that stays the same is not read again.
-  static let gap = Duration.seconds(3)
+  static var gap: Duration { .seconds(3) }
 
   private var sequence: UInt64?
-  private var shown: (prompt: ScreenPrompt, since: ContinuousClock.Instant)?
+  private var shown: (prompt: Prompt, since: ContinuousClock.Instant, isAnswered: Bool)?
   private var missingSince: ContinuousClock.Instant?
 
-  /// Takes the reader's latest reading, new or not. nil means that the screen
-  /// was forgotten, as at a reset, and starts over.
-  mutating func update(_ reading: ScreenReading?, at now: ContinuousClock.Instant) {
+  /// Takes the reader's latest reading, new or not, and what `find` sees in
+  /// it. nil means that the screen was forgotten, as at a reset, and starts
+  /// over.
+  mutating func update(_ reading: ScreenReading?, at now: ContinuousClock.Instant,
+                       find: (ScreenReading) -> Prompt?) {
     guard reading?.sequence != sequence else { return }
     sequence = reading?.sequence
     if let missingSince, now > missingSince + Self.gap { shown = nil }
-    if let prompt = reading.flatMap(ScreenPrompt.find) {
-      if prompt != shown?.prompt { shown = (prompt, now) }
+    if let prompt = reading.flatMap(find) {
+      if prompt != shown?.prompt { shown = (prompt, now, false) }
       missingSince = nil
     } else {
       if reading == nil { shown = nil }
@@ -179,11 +181,12 @@ nonisolated struct PromptTimer {
     }
   }
 
-  func due(at now: ContinuousClock.Instant) -> ScreenPrompt? {
-    guard missingSince == nil, let shown, now >= shown.since + Self.hold else { return nil }
+  func due(at now: ContinuousClock.Instant) -> Prompt? {
+    guard missingSince == nil, let shown, !shown.isAnswered, now >= shown.since + Self.hold else { return nil }
     return shown.prompt
   }
 
-  /// The message has been dealt with.
-  mutating func clear() { shown = nil }
+  /// The message has been dealt with. It is not due again while it stays, so
+  /// what the user does about it afterwards is left alone.
+  mutating func markAnswered() { shown?.isAnswered = true }
 }
