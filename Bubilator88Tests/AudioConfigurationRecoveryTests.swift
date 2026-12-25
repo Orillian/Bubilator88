@@ -13,7 +13,7 @@ struct AudioConfigurationRecoveryTests {
     try await Task.sleep(for: .milliseconds(50))
     #expect(starts == 0)
     NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: output)
-    try await Task.sleep(for: .milliseconds(50))
+    try await waitUntil { starts > 0 }
     #expect(starts == 1)
     recovery.stop()
   }
@@ -39,7 +39,9 @@ struct AudioConfigurationRecoveryTests {
       if attempts == 1 { throw Unavailable() }
     }
     NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: output)
-    try await Task.sleep(for: .milliseconds(500))
+    try await waitUntil { attempts == 2 }
+    // The retry worked, so no third attempt follows it 200ms later.
+    try await Task.sleep(for: .milliseconds(300))
     #expect(attempts == 2)
     recovery.stop()
   }

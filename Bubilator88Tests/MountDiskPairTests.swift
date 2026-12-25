@@ -21,21 +21,12 @@ struct MountDiskPairTests {
     return url
   }
 
-  /// Runs `body` in a folder of its own, then removes the folder and puts the
-  /// Recent Files list back: the test host shares the real app's settings, and
-  /// the entries the mounts add push the user's own off the end.
+  /// Runs `body` in a folder of its own, then removes the folder.
   private func withFolder(_ body: (URL) throws -> Void) throws {
     let folder = URL(filePath: NSTemporaryDirectory(), directoryHint: .isDirectory)
       .appending(component: "MountDiskPairTests-\(UUID().uuidString)", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let recents = Settings.shared.recentDiskFiles
-    defer {
-      let added = Settings.shared.recentDiskFiles.filter { !recents.contains($0) }
-      Settings.shared.recentDiskFiles = recents
-      // Removing is what writes the list out.
-      for entry in added { Settings.shared.removeRecentFile(entry, kind: .disk) }
-      try? FileManager.default.removeItem(at: folder)
-    }
+    defer { try? FileManager.default.removeItem(at: folder) }
     try body(folder)
   }
 
@@ -147,6 +138,18 @@ struct MountDiskPairTests {
 
       try FileManager.default.removeItem(at: two)
       #expect(pair.resolveURLs() == nil)
+    }
+  }
+
+  /// The tests run on the user's own settings.
+  @Test("Tests leave the saved Recent Files list alone")
+  func savedListIsUntouched() throws {
+    try withFolder { folder in
+      let disk = try writeD88("A.d88", images: ["A"], in: folder)
+      let saved = UserDefaults.standard.data(forKey: "recentDiskFiles")
+      EmulatorViewModel().mountDisk(url: disk, drive: 0)
+      #expect(Settings.shared.recentDiskFiles.first?.displayName == "A.d88")
+      #expect(UserDefaults.standard.data(forKey: "recentDiskFiles") == saved)
     }
   }
 

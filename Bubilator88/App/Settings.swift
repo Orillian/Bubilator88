@@ -735,6 +735,9 @@ final class Settings {
   }
 
   private func persistRecentFiles(_ kind: RecentFileKind) {
+    // The unit tests run inside the app, on the user's own settings: the disks
+    // they mount would push the user's files off the saved list.
+    guard NSClassFromString("XCTestCase") == nil else { return }
     if let data = try? JSONEncoder().encode(self[keyPath: kind.list]) {
       UserDefaults.standard.set(data, forKey: kind.defaultsKey)
     }

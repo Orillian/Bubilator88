@@ -12,47 +12,38 @@ import Foundation
 struct DiskWriteBackSchedulerTests {
 
   /// Debounce used by the timing tests.
-  ///
-  /// Long enough that the whole burst below fits comfortably inside one window.
-  /// With a 50ms debounce the burst took 50ms of `Task.sleep`, which under load
-  /// could overshoot the window and let the timer fire mid-burst — the test then
-  /// saw two write-backs instead of one and failed intermittently.
   private static let debounce: TimeInterval = 0.2
 
-  /// Polls the main run loop until `condition` holds, or the deadline passes.
-  ///
-  /// Better than sleeping for a fixed period: it returns as soon as the timer has
-  /// fired, and it tolerates a slow machine instead of failing on it.
-  private func waitUntil(
-    timeout: TimeInterval = 5.0,
-    _ condition: () -> Bool
-  ) async throws {
-    let deadline = Date().addingTimeInterval(timeout)
-    while !condition(), Date() < deadline {
-      try await Task.sleep(nanoseconds: 5_000_000)
-    }
-  }
-
   /// With a short debounce, checks that repeated schedules coalesce into one
-  /// write-back.
+  /// write-back, one full debounce after the last of them.
   @Test("schedule: バースト書込は 1 回にまとまる")
   func debounceCoalescesBurst() async throws {
     let scheduler = DiskWriteBackScheduler(debounceInterval: Self.debounce)
     var fired: [Int] = []
-    scheduler.writeBack = { drive in fired.append(drive) }
-
-    // A burst of 10 schedules, 5ms apart — 50ms total, well inside the window.
-    for _ in 0..<10 {
-      scheduler.schedule(drive: 0)
-      try await Task.sleep(nanoseconds: 5_000_000)
+    var firedAt: ContinuousClock.Instant?
+    scheduler.writeBack = { drive in
+      fired.append(drive)
+      firedAt = .now
     }
-    #expect(fired.isEmpty, "must not fire while the burst is still going")
+
+    // A burst of 10 schedules, 5ms apart. It holds the main thread throughout:
+    // awaiting between them would let the timer fire mid-burst when the machine
+    // is too busy to come back within the debounce.
+    var last = ContinuousClock.now
+    for _ in 0..<10 {
+      usleep(5_000)
+      last = .now
+      scheduler.schedule(drive: 0)
+    }
 
     try await waitUntil { !fired.isEmpty }
     #expect(fired == [0])
+    // Counted from the first schedule, it would be 45ms early.
+    let delay = last.duration(to: try #require(firedAt))
+    #expect(delay > .seconds(Self.debounce) - .milliseconds(10))
 
     // Nothing further arrives once the window has closed.
-    try await Task.sleep(nanoseconds: UInt64(Self.debounce * 2 * 1_000_000_000))
+    try await Task.sleep(for: .seconds(Self.debounce * 2))
     #expect(fired == [0])
   }
 
