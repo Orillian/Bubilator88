@@ -27,7 +27,7 @@ nonisolated struct ClickZoneLayoutDocument: FileDocument {
 
 /// The control-zone sections of Settings > Mouse: turn the feature on, and
 /// manage layouts — the bundled presets and the user's own. Editing opens the
-/// editor as a sheet, where a layout is also assigned to disks. Placed inside
+/// editor as a sheet, where a layout is also assigned to games. Placed inside
 /// the tab's Form.
 struct ClickZoneSettingsSections: View {
   let viewModel: EmulatorViewModel
@@ -52,7 +52,7 @@ struct ClickZoneSettingsSections: View {
           if settings.mouseEnabled {
             Text("Turn off mouse input to use control zones.")
           } else {
-            Text("Click a zone on the screen to type its keys, for games without mouse support. The layout assigned to the mounted disk is used.")
+            Text("Click a zone on the screen to type its keys, for games without mouse support. The layout assigned to the running game is used.")
           }
         }
         .disabled(settings.mouseEnabled)
@@ -134,7 +134,7 @@ struct ClickZoneSettingsSections: View {
       }
     } message: {
       if let pendingDelete {
-        Text("\(store.assignments(to: pendingDelete.id).count) disk(s) use this layout. They will no longer have control zones.")
+        Text("\(store.assignments(to: pendingDelete.id).count) game(s) use this layout. They will no longer have control zones.")
       }
     }
     .alert(
@@ -157,18 +157,18 @@ struct ClickZoneSettingsSections: View {
   }
 
   private func layoutRow(_ layout: ClickZoneLayout) -> some View {
-    let diskCount = store.assignments(to: layout.id).count
+    let gameCount = store.assignments(to: layout.id).count
     return HStack {
       Text(store.displayName(of: layout))
       Spacer()
-      if diskCount > 0 {
+      if gameCount > 0 {
         Label {
-          Text("\(diskCount)")
+          Text("\(gameCount)")
         } icon: {
           FloppyDiskIcon()
         }
         .foregroundStyle(.secondary)
-        .help("Disks using this layout")
+        .help("Games using this layout")
       }
       if store.isPreset(layout.id) {
         Text("Preset")
@@ -192,22 +192,22 @@ struct ClickZoneSettingsSections: View {
   // MARK: - Actions
 
   /// Open the editor on `id`, first copying it when it is a preset. A layout
-  /// made here starts out assigned to every mounted disk.
+  /// made here starts out assigned to the running game.
   private func edit(_ id: UUID) {
     var target = id
     if store.isPreset(id), let layout = store.layout(id: id),
        let copy = duplicate(layout) {
-      store.assignAvailable(viewModel.mountedClickZoneDisks, to: copy.id, replacing: id)
+      if let game = viewModel.game { store.assignAvailable(game, to: copy.id, replacing: id) }
       target = copy.id
     }
     selection = target
     viewModel.beginClickZoneEditing(layoutID: target)
   }
 
-  /// Make an empty layout, assigned to every mounted disk, and edit it.
+  /// Make an empty layout, assigned to the running game, and edit it.
   private func createLayout() {
     let layout = store.create(name: String(localized: "New Layout"))
-    store.assignAvailable(viewModel.mountedClickZoneDisks, to: layout.id)
+    if let game = viewModel.game { store.assignAvailable(game, to: layout.id) }
     edit(layout.id)
   }
 
@@ -219,7 +219,7 @@ struct ClickZoneSettingsSections: View {
     return copy
   }
 
-  /// Delete straight away when no disk uses the layout; otherwise confirm.
+  /// Delete straight away when no game uses the layout; otherwise confirm.
   private func requestDelete(_ layout: ClickZoneLayout) {
     guard !store.isPreset(layout.id) else { return }
     if store.assignments(to: layout.id).isEmpty {

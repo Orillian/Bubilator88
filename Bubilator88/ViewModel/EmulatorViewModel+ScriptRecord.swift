@@ -67,7 +67,7 @@ extension EmulatorViewModel {
     }
 
     clearCDDisplay()
-    noteBootDisk()
+    identifyGame()
 
     isRecordingScript = true
     renderScreen()

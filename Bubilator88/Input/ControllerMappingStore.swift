@@ -1,5 +1,4 @@
 import Foundation
-import Logging
 
 /// The controller buttons mapped for one game, over the shared mapping.
 ///
@@ -7,9 +6,7 @@ import Logging
 /// shared mapping (`Settings.controllerMappings`). They hold for every kind of
 /// controller: `ControllerButton` names a button by its position.
 struct GameButtonMapping: Codable, Equatable {
-  /// The file the game boots from (`EmulatorViewModel.bootDiskFile`). Not the
-  /// path, which changes when the file moves, nor a hash of the contents,
-  /// which write-back changes.
+  /// The game's `GameFile.name`.
   var diskFile: String
   /// By `ControllerButton.rawValue`. `.none` leaves the button without a key;
   /// a button that is absent follows the shared mapping.
@@ -20,23 +17,14 @@ struct GameButtonMapping: Codable, Equatable {
 /// every change.
 @Observable
 final class ControllerMappingStore {
-  static let shared = ControllerMappingStore(fileURL: defaultFileURL)
-
-  private static let log = Logger(label: "App.ControllerMappings")
-
-  /// `~/Library/Application Support/Bubilator88/ControllerMappings.json`
-  static var defaultFileURL: URL {
-    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-      .appendingPathComponent("Bubilator88", isDirectory: true)
-      .appendingPathComponent("ControllerMappings.json")
-  }
+  static let shared = ControllerMappingStore(fileURL: .appSupportFile("ControllerMappings.json"))
 
   private(set) var games: [GameButtonMapping] = []
-  private let fileURL: URL
+  private let file: JSONFile<StoredFile>
 
   init(fileURL: URL) {
-    self.fileURL = fileURL
-    load()
+    file = JSONFile(url: fileURL)
+    games = file.load()?.games ?? []
   }
 
   /// The buttons mapped for the game on `diskFile`; empty when it has none.
@@ -69,7 +57,7 @@ final class ControllerMappingStore {
   }
 
   private func index(of diskFile: String) -> Int? {
-    games.firstIndex { CheatSet.sameFile($0.diskFile, diskFile) }
+    games.firstIndex { GameFile.sameName($0.diskFile, diskFile) }
   }
 
   // MARK: - Persistence
@@ -78,24 +66,7 @@ final class ControllerMappingStore {
     var games: [GameButtonMapping]
   }
 
-  private func load() {
-    guard let data = try? Data(contentsOf: fileURL) else { return }
-    do {
-      games = try JSONDecoder().decode(StoredFile.self, from: data).games
-    } catch {
-      Self.log.error("Failed to read \(fileURL.path): \(error)")
-    }
-  }
-
   private func save() {
-    do {
-      try FileManager.default.createDirectory(
-        at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-      let encoder = JSONEncoder()
-      encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-      try encoder.encode(StoredFile(games: games)).write(to: fileURL, options: .atomic)
-    } catch {
-      Self.log.error("Failed to write \(fileURL.path): \(error)")
-    }
+    file.save(StoredFile(games: games))
   }
 }

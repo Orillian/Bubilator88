@@ -103,67 +103,10 @@ struct ClickZoneKeyRecorderTests {
 }
 
 @MainActor
-struct ClickZoneDiskKeyTests {
-
-  @Test("ファイル名は Unicode 正規化と大小文字を無視して照合")
-  func normalization() {
-    let nfd = "ｿｰｻﾘｱﾝ.d88".decomposedStringWithCanonicalMapping
-    let a = ClickZoneDiskKey(fileName: "Game.D88", imageName: "")
-    let b = ClickZoneDiskKey(fileName: "game.d88", imageName: "")
-    #expect(a == b)
-    #expect(ClickZoneDiskKey(fileName: nfd, imageName: "")
-      == ClickZoneDiskKey(fileName: "ｿｰｻﾘｱﾝ.d88".precomposedStringWithCanonicalMapping, imageName: ""))
-  }
-
-  @Test("アーカイブ由来ならアーカイブ名、D88 イメージ名は現在のもの")
-  func diskKeyFromInfo() {
-    let info = MountedDiskInfo(
-      sourceURL: URL(fileURLWithPath: "/cache/abc/game.d88"),
-      archiveEntryName: "game.d88",
-      originArchiveURL: URL(fileURLWithPath: "/games/Game.zip"),
-      imageNames: ["DISK A", "DISK B"], currentImageIndex: 1,
-      fileName: "Game.zip", imageGroups: [])
-    let key = ClickZoneDiskKey(info: info)
-    #expect(key == ClickZoneDiskKey(fileName: "Game.zip", imageName: "DISK B"))
-  }
-}
-
-@MainActor
-struct ClickZoneDiskFileTests {
-
-  private func info(_ file: String, images: [String], current: Int = 0) -> MountedDiskInfo {
-    MountedDiskInfo(sourceURL: URL(fileURLWithPath: "/games/\(file)"), archiveEntryName: nil,
-                    originArchiveURL: nil, imageNames: images,
-                    currentImageIndex: current, fileName: file, imageGroups: [])
-  }
-
-  @Test("同じファイルが両ドライブにあっても 1 行、全イメージを列挙")
-  func mountedFileListedOnce() {
-    let files = ClickZoneDiskFile.list(
-      mounted: [info("game.d88", images: ["A", "B"]), info("game.d88", images: ["A", "B"], current: 1)],
-      assigned: [])
-    #expect(files.count == 1)
-    #expect(files[0].images.map(\.imageName) == ["A", "B"])
-  }
-
-  @Test("マウントしていない割り当て済みディスクはファイルごとにまとめて後ろに並ぶ")
-  func unmountedAssignedGrouped() {
-    let files = ClickZoneDiskFile.list(
-      mounted: [info("game.d88", images: ["A"])],
-      assigned: [ClickZoneDiskKey(fileName: "old.d88", imageName: "X"),
-                 ClickZoneDiskKey(fileName: "game.d88", imageName: "A"),
-                 ClickZoneDiskKey(fileName: "old.d88", imageName: "Y")])
-    #expect(files.map(\.fileName) == ["game.d88", "old.d88"])
-    #expect(files[0].images.count == 1)
-    #expect(files[1].images.map(\.imageName) == ["X", "Y"])
-  }
-}
-
-@MainActor
 struct ClickZoneStoreTests {
 
-  private let diskA = ClickZoneDiskKey(fileName: "game.d88", imageName: "A")
-  private let diskB = ClickZoneDiskKey(fileName: "game.d88", imageName: "B")
+  private let gameA = GameFile(name: "a.d88")
+  private let gameB = GameFile(name: "b.d88")
   private let preset = ClickZoneLayout(
     id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!, name: "Zone Test Preset",
     zones: [ClickZone(rect: ClickZoneRect(x: 0, y: 0, width: 640, height: 400),
@@ -188,35 +131,61 @@ struct ClickZoneStoreTests {
     layout.zones.append(ClickZone(label: "攻撃", rect: ClickZoneRect(x: 10, y: 20, width: 30, height: 40),
                                   steps: [ClickZoneStep(keys: ["shift", "1"], holdFrames: 4, gapFrames: 5)]))
     store.update(layout)
-    store.assign(diskA, to: layout.id)
-    store.assign(diskB, to: preset.id)
+    store.assign(gameA, to: layout.id)
+    store.assign(gameB, to: preset.id)
 
     let reloaded = makeStore(url)
     #expect(reloaded.userLayouts == [layout])
-    #expect(reloaded.layoutID(assignedTo: diskA) == layout.id)
-    #expect(reloaded.layoutID(assignedTo: diskB) == preset.id)
+    #expect(reloaded.layout(for: gameA)?.id == layout.id)
+    #expect(reloaded.layout(for: gameB)?.id == preset.id)
   }
 
-  @Test("drive0 の割り当てを drive1 より優先し、無ければ drive1")
+  @Test("書庫名の割り当てを優先し、なければ書庫内のファイル名の割り当てを使う")
   func resolution() {
     let store = makeStore()
     let mine = store.create(name: "Mine")
-    store.assign(diskA, to: mine.id)
-    store.assign(diskB, to: preset.id)
-    #expect(store.layout(for: [diskB, diskA])?.id == preset.id)
-    #expect(store.layout(for: [nil, diskA])?.id == mine.id)
-    #expect(store.layout(for: [ClickZoneDiskKey(fileName: "x", imageName: "")]) == nil)
+    store.assign(GameFile(name: "DiskA.d88"), to: mine.id)
+    let game = GameFile(name: "Game.zip", copyName: "DiskA.d88")
+    #expect(store.layout(for: game)?.id == mine.id)
+    #expect(store.layout(for: GameFile(name: "Game.zip")) == nil)
+    store.assign(GameFile(name: "Game.zip"), to: preset.id)
+    #expect(store.layout(for: game)?.id == preset.id)
+    store.unassign(game)
+    #expect(store.assignments.isEmpty)
+  }
+
+  @Test("1.8.0 のイメージごとの割り当ては、ファイルごとに最初の 1 つになる")
+  func perImageAssignmentsMerge() throws {
+    let url = tempURL()
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    let mine = makeStore(url).create(name: "Mine")
+    var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    func old(_ file: String, _ image: String, _ id: UUID) -> [String: Any] {
+      ["disk": ["fileName": file, "imageName": image], "layoutID": id.uuidString]
+    }
+    json["assignments"] = [old("Game.d88", "A", mine.id), old("Game.d88", "B", preset.id),
+                           old("game.D88", "C", mine.id), old("x.d88", "", preset.id)]
+    try JSONSerialization.data(withJSONObject: json).write(to: url)
+
+    let store = makeStore(url)
+    #expect(store.assignments == [ClickZoneAssignment(file: "Game.d88", layoutID: mine.id),
+                                  ClickZoneAssignment(file: "x.d88", layoutID: preset.id)])
+    // 1.8.0 must still be able to decode what is saved, or it drops the layouts.
+    store.assign(gameA, to: mine.id)
+    let saved = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    let disks = try #require(saved["assignments"] as? [[String: Any]]).map { $0["disk"] as? [String: String] }
+    #expect(disks.last == ["fileName": "a.d88", "imageName": ""])
   }
 
   @Test("割り当ては付け替え・解除できる")
   func reassign() {
     let store = makeStore()
     let mine = store.create(name: "Mine")
-    store.assign(diskA, to: preset.id)
-    store.assign(diskA, to: mine.id)
+    store.assign(gameA, to: preset.id)
+    store.assign(gameA, to: mine.id)
     #expect(store.assignments.count == 1)
-    #expect(store.assignments(to: mine.id).map(\.disk) == [diskA])
-    store.unassign(diskA)
+    #expect(store.assignments(to: mine.id).map(\.file) == [gameA.name])
+    store.unassign(gameA)
     #expect(store.assignments.isEmpty)
   }
 
@@ -224,13 +193,13 @@ struct ClickZoneStoreTests {
   func deleteCascades() {
     let store = makeStore()
     let mine = store.create(name: "Mine")
-    store.assign(diskA, to: mine.id)
-    store.assign(diskB, to: preset.id)
+    store.assign(gameA, to: mine.id)
+    store.assign(gameB, to: preset.id)
     store.delete(mine.id)
     store.delete(preset.id)
     #expect(store.userLayouts.isEmpty)
-    #expect(store.layoutID(assignedTo: diskA) == nil)
-    #expect(store.layoutID(assignedTo: diskB) == preset.id)
+    #expect(store.layout(for: gameA)?.id == nil)
+    #expect(store.layout(for: gameB)?.id == preset.id)
     #expect(store.layout(id: preset.id) != nil)
   }
 
@@ -326,30 +295,30 @@ struct ClickZoneStoreTests {
     #expect(ClickZoneMouseButton(buttonNumber: 5) == nil)
   }
 
-  @Test("新規割り当ては未割り当てのディスクだけ。他のレイアウトを使うディスクは奪わない")
+  @Test("新規割り当ては未割り当てのゲームだけ。他のレイアウトを使うゲームは奪わない")
   func assignAvailableKeepsOthers() {
     let store = makeStore()
     let mine = store.create(name: "Mine")
     let fresh = store.create(name: "Fresh")
-    let diskC = ClickZoneDiskKey(fileName: "other.d88", imageName: "")
-    store.assign(diskA, to: mine.id)
-    store.assign(diskC, to: preset.id)
-    store.assignAvailable([diskA, diskB, diskC], to: fresh.id)
-    #expect(store.layoutID(assignedTo: diskA) == mine.id)
-    #expect(store.layoutID(assignedTo: diskB) == fresh.id)
-    #expect(store.layoutID(assignedTo: diskC) == preset.id)
+    let gameC = GameFile(name: "other.d88")
+    store.assign(gameA, to: mine.id)
+    store.assign(gameC, to: preset.id)
+    for game in [gameA, gameB, gameC] { store.assignAvailable(game, to: fresh.id) }
+    #expect(store.layout(for: gameA)?.id == mine.id)
+    #expect(store.layout(for: gameB)?.id == fresh.id)
+    #expect(store.layout(for: gameC)?.id == preset.id)
   }
 
-  @Test("replacing に指定したレイアウトのディスクは付け替わる（プリセットのコピー編集）")
+  @Test("replacing に指定したレイアウトのゲームは付け替わる（プリセットのコピー編集）")
   func assignAvailableReplacing() {
     let store = makeStore()
     let mine = store.create(name: "Mine")
     let copy = store.create(name: "Copy")
-    store.assign(diskA, to: preset.id)
-    store.assign(diskB, to: mine.id)
-    store.assignAvailable([diskA, diskB], to: copy.id, replacing: preset.id)
-    #expect(store.layoutID(assignedTo: diskA) == copy.id)
-    #expect(store.layoutID(assignedTo: diskB) == mine.id)
+    store.assign(gameA, to: preset.id)
+    store.assign(gameB, to: mine.id)
+    for game in [gameA, gameB] { store.assignAvailable(game, to: copy.id, replacing: preset.id) }
+    #expect(store.layout(for: gameA)?.id == copy.id)
+    #expect(store.layout(for: gameB)?.id == mine.id)
   }
 
   @Test("不正なファイルの読み込みは失敗し、何も追加しない")
@@ -359,18 +328,6 @@ struct ClickZoneStoreTests {
       try store.importLayout(from: Data("{\"hello\": 1}".utf8))
     }
     #expect(store.userLayouts.isEmpty)
-  }
-
-  @Test("複数ディスクをまとめて割り当て・解除できる")
-  func bulkAssign() {
-    let store = makeStore()
-    let mine = store.create(name: "Mine")
-    store.assign(diskA, to: preset.id)
-    store.assign([diskA, diskB], to: mine.id)
-    #expect(Set(store.assignments(to: mine.id).map(\.disk)) == [diskA, diskB])
-    #expect(store.assignments(to: preset.id).isEmpty)
-    store.unassign([diskA, diskB])
-    #expect(store.assignments.isEmpty)
   }
 
   @Test("存在しないレイアウトへの割り当ては読み込み時に捨てる")
@@ -388,7 +345,7 @@ struct ClickZoneStoreTests {
     """
     try Data(json.utf8).write(to: url)
     let store = makeStore(url)
-    #expect(store.assignments.map(\.disk) == [diskB])
+    #expect(store.assignments.map(\.layoutID) == [preset.id])
   }
 
   @Test("同梱プリセットはすべて読め、キー名が解決でき、画面内に収まり、ID が一意")

@@ -955,11 +955,13 @@ final class EmulatorViewModel {
   let rewindSound = RewindSound()
   let gameController = GameControllerManager()
 
-  /// The file that was in drive 1 when the machine booted: the game, as far as
-  /// controller mappings go. Swapping disks mid-game leaves it alone. See
-  /// `noteBootDisk()`.
-  var bootDiskFile: String? {
-    didSet { gameController.gameDiskFile = bootDiskFile }
+  /// The game control zones, cheats and controller mappings go by, set by
+  /// `identifyGame()`. Nil when the machine booted with no CD or disk in.
+  var game: GameFile? {
+    didSet {
+      gameController.gameDiskFile = game?.name
+      syncActiveCheats()
+    }
   }
 
   /// Runs OCR on the live screen for every feature that reads it.
@@ -1521,7 +1523,7 @@ final class EmulatorViewModel {
     clearRewindBuffer()
     renderScreen()
     noteGameBooted()
-    noteBootDisk()
+    identifyGame()
     if wasRunning { start() }
   }
 
@@ -1591,7 +1593,7 @@ final class EmulatorViewModel {
         cdName: s.pc88.isCDMounted ? self.cdName : nil,
         cdSourceURL: s.pc88.isCDMounted ? self.cdSourceURL?.path(percentEncoded: false) : nil,
         promptedSetup: promptedSetup,
-        bootDiskFile: bootDiskFile
+        bootDiskFile: game?.name
       )
       let metaJSON = try? JSONEncoder().encode(meta)
       // Thumbnail and app metadata go inside the .b88s so the file stands on
@@ -1729,7 +1731,6 @@ final class EmulatorViewModel {
     drive0Info = reconstructDiskInfo(drive: 0, disk: restored.disks[0], meta: meta, archiveOrder: archiveOrder)
     drive1Info = reconstructDiskInfo(drive: 1, disk: restored.disks[1], meta: meta, archiveOrder: archiveOrder)
     translationManager.forgetScreen()
-    syncActiveCheats()
     drive0WriteProtected = restored.writeProtected[0]
     drive1WriteProtected = restored.writeProtected[1]
     // Cassette bytes round-trip inside the state file itself; only the UI's
@@ -1751,7 +1752,9 @@ final class EmulatorViewModel {
     }
     tapeProgress = restored.tapeProgress
     restoreCD(from: meta)
-    if let saved = meta?.bootDiskFile { bootDiskFile = saved } else { noteBootDisk() }
+    identifyGame()
+    // Another disk may have been swapped in since the game booted.
+    if let saved = meta?.bootDiskFile, game?.matches(saved) != true { game = GameFile(name: saved) }
     activeClock8MHz = restored.clock8MHz
     renderScreen()
     clearRewindBuffer()
@@ -1872,13 +1875,15 @@ final class EmulatorViewModel {
 
     // Fallback: single disk from restored state
     let name = disk.name.isEmpty ? fileName : disk.name
-    return MountedDiskInfo(sourceURL: nil,
-                           archiveEntryName: nil,
-                           originArchiveURL: nil,
-                           imageNames: [name],
-                           currentImageIndex: 0, fileName: fileName,
-                           imageGroups: [DiskImageGroup(d88FileName: fileName,
-                                                        startIndex: 0, count: 1)])
+    var info = MountedDiskInfo(sourceURL: nil,
+                               archiveEntryName: nil,
+                               originArchiveURL: nil,
+                               imageNames: [name],
+                               currentImageIndex: 0, fileName: fileName,
+                               imageGroups: [DiskImageGroup(d88FileName: fileName,
+                                                            startIndex: 0, count: 1)])
+    info.missingSourceURL = savedURL
+    return info
   }
 
   // MARK: - Resume
@@ -2264,6 +2269,9 @@ nonisolated struct MountedDiskInfo: Identifiable, Equatable {
   /// just to derive `fileName`; using it as the starting point for export and
   /// state restore is planned for Phase 3 onwards.
   let originArchiveURL: URL?
+  /// Where the file was when a save state was made, if it can no longer be
+  /// read there. It only names the game; there is nowhere to write back to.
+  var missingSourceURL: URL?
   let imageNames: [String]
   var currentImageIndex: Int
   let fileName: String

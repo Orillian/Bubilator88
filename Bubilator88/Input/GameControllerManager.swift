@@ -456,7 +456,7 @@ final class GameControllerManager {
 
   /// Mappings kept for single games.
   let gameMappings: ControllerMappingStore
-  /// The running game's disk file, set by `EmulatorViewModel.bootDiskFile`.
+  /// The running game's `GameFile.name`, set by `EmulatorViewModel.game`.
   var gameDiskFile: String? {
     // Reconfiguring releases held keys, so only for another game.
     didSet { if gameDiskFile != oldValue { reconfigureHandlers() } }

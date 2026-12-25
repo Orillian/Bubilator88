@@ -1,24 +1,17 @@
 import Foundation
 import Logging
 
-/// Control-zone layouts and which disk uses which.
+/// Control-zone layouts and which game uses which.
 ///
 /// Presets are bundled and read-only; changing one means duplicating it into a
-/// user layout. User layouts and the disk assignments are persisted as one
+/// user layout. User layouts and the assignments are persisted as one
 /// JSON file, written on every change: the file is small and changes come from
 /// discrete editor actions, not a stream.
 @Observable
 final class ClickZoneStore {
-  static let shared = ClickZoneStore(fileURL: defaultFileURL, presets: bundledPresets())
+  static let shared = ClickZoneStore(fileURL: .appSupportFile("ClickZones.json"), presets: bundledPresets())
 
   private static let log = Logger(label: "App.ClickZones")
-
-  /// `~/Library/Application Support/Bubilator88/ClickZones.json`
-  static var defaultFileURL: URL {
-    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-      .appendingPathComponent("Bubilator88", isDirectory: true)
-      .appendingPathComponent("ClickZones.json")
-  }
 
   /// The presets in `ClickZonePresets.json`, in file order.
   static func bundledPresets() -> [ClickZoneLayout] {
@@ -37,12 +30,21 @@ final class ClickZoneStore {
   private(set) var presets: [ClickZoneLayout]
   private(set) var userLayouts: [ClickZoneLayout] = []
   private(set) var assignments: [ClickZoneAssignment] = []
-  private let fileURL: URL
+  private let file: JSONFile<StoredFile>
 
   init(fileURL: URL, presets: [ClickZoneLayout]) {
-    self.fileURL = fileURL
+    file = JSONFile(url: fileURL)
     self.presets = presets
-    load()
+    guard let stored = file.load() else { return }
+    userLayouts = stored.layouts
+    // An assignment can outlive its layout only if the file was edited by
+    // hand or a preset was dropped from the bundle. Of a file's images, which
+    // had assignments of their own up to 1.8.0, the first decides.
+    let known = Set(allLayouts.map(\.id))
+    for assignment in stored.assignments where known.contains(assignment.layoutID)
+      && !assignments.contains(where: { GameFile.sameName($0.file, assignment.file) }) {
+      assignments.append(assignment)
+    }
   }
 
   // MARK: - Lookup
@@ -65,55 +67,38 @@ final class ClickZoneStore {
       : layout.name
   }
 
-  func layoutID(assignedTo disk: ClickZoneDiskKey) -> UUID? {
-    assignments.first { $0.disk == disk }?.layoutID
-  }
-
   func assignments(to layoutID: UUID) -> [ClickZoneAssignment] {
     assignments.filter { $0.layoutID == layoutID }
   }
 
-  /// The layout for the first mounted disk, in drive order, that has one.
-  /// Callers pass drive 0 then drive 1, so the boot disk decides.
-  func layout(for disks: [ClickZoneDiskKey?]) -> ClickZoneLayout? {
-    for disk in disks {
-      guard let disk, let id = layoutID(assignedTo: disk) else { continue }
-      if let found = layout(id: id) { return found }
-    }
-    return nil
+  /// The layout `game` uses.
+  func layout(for game: GameFile) -> ClickZoneLayout? {
+    game.names.lazy.compactMap { name in
+      self.assignments.first { GameFile.sameName($0.file, name) }
+    }.first.flatMap { layout(id: $0.layoutID) }
   }
 
   // MARK: - Assignments
 
-  /// Make each of `disks` use `layoutID`, replacing any layout they used.
-  func assign(_ disks: [ClickZoneDiskKey], to layoutID: UUID) {
+  /// Make `game` use `layoutID`, replacing any layout it used.
+  func assign(_ game: GameFile, to layoutID: UUID) {
     guard layout(id: layoutID) != nil else { return }
-    assignments.removeAll { disks.contains($0.disk) }
-    assignments += disks.map { ClickZoneAssignment(disk: $0, layoutID: layoutID) }
+    assignments.removeAll { game.matches($0.file) }
+    assignments.append(ClickZoneAssignment(file: game.name, layoutID: layoutID))
     save()
   }
 
-  /// Make those of `disks` that have no layout yet, or use `replacing`, use
-  /// `layoutID`. A disk with another layout keeps it: a new layout must not
-  /// take over a game that already has one.
-  func assignAvailable(_ disks: [ClickZoneDiskKey], to layoutID: UUID, replacing: UUID? = nil) {
-    assign(disks.filter { disk in
-      guard let current = self.layoutID(assignedTo: disk) else { return true }
-      return current == replacing
-    }, to: layoutID)
+  /// Make `game` use `layoutID` if it has no layout yet, or uses `replacing`.
+  /// Otherwise it keeps its layout: a new one must not take over a game that
+  /// already has one.
+  func assignAvailable(_ game: GameFile, to layoutID: UUID, replacing: UUID? = nil) {
+    let current = layout(for: game)?.id
+    if current == nil || current == replacing { assign(game, to: layoutID) }
   }
 
-  func assign(_ disk: ClickZoneDiskKey, to layoutID: UUID) {
-    assign([disk], to: layoutID)
-  }
-
-  func unassign(_ disks: [ClickZoneDiskKey]) {
-    assignments.removeAll { disks.contains($0.disk) }
+  func unassign(_ game: GameFile) {
+    assignments.removeAll { game.matches($0.file) }
     save()
-  }
-
-  func unassign(_ disk: ClickZoneDiskKey) {
-    unassign([disk])
   }
 
   // MARK: - Layouts
@@ -192,30 +177,7 @@ final class ClickZoneStore {
     var assignments: [ClickZoneAssignment]
   }
 
-  private func load() {
-    guard let data = try? Data(contentsOf: fileURL) else { return }
-    do {
-      let file = try JSONDecoder().decode(StoredFile.self, from: data)
-      userLayouts = file.layouts
-      // An assignment can outlive its layout only if the file was edited by
-      // hand or a preset was dropped from the bundle.
-      let known = Set(allLayouts.map(\.id))
-      assignments = file.assignments.filter { known.contains($0.layoutID) }
-    } catch {
-      Self.log.error("Failed to read \(fileURL.path): \(error)")
-    }
-  }
-
   private func save() {
-    do {
-      try FileManager.default.createDirectory(
-        at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-      let encoder = JSONEncoder()
-      encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-      try encoder.encode(StoredFile(layouts: userLayouts, assignments: assignments))
-        .write(to: fileURL, options: .atomic)
-    } catch {
-      Self.log.error("Failed to write \(fileURL.path): \(error)")
-    }
+    file.save(StoredFile(layouts: userLayouts, assignments: assignments))
   }
 }
