@@ -162,7 +162,7 @@ nonisolated extension ScreenTextRecognizer {
   }
 
   static func regionReadings(_ region: LabelRegion, pixels: [UInt8], cache: CropCache, height: Int,
-                                 extra: Int = 0, compact: Bool = false) async -> [ScreenTextLine.Reading]? {
+                             extra: Int = 0, compact: Bool = false) async -> [ScreenTextLine.Reading]? {
     let crop = regionCrop(region, pixels: pixels, height: height, extra: extra, compact: compact)
     guard let lines = await cache.scan(crop) else { return nil }
     return joinedReadings(lines)

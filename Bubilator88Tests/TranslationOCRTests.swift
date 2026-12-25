@@ -216,7 +216,7 @@ struct TranslationOCRTests {
     let bands = ScreenTextRecognizer.labelRegions(pixels)
     #expect(bands.count == 3)
     #expect(bands.allSatisfy { $0.rect.minX <= 43 && $0.rect.maxX >= 81 &&
-      $0.rect.minX >= 39 && $0.rect.maxX <= 86 })
+        $0.rect.minX >= 39 && $0.rect.maxX <= 86 })
   }
 
   @Test func projectsInkAcrossIrregularBackgrounds() throws {
@@ -272,7 +272,7 @@ struct TranslationOCRTests {
   @Test func splitsNonSequentialHorizontalMenu() {
     func line(_ x: Int, _ w: Int, _ text: String) -> ScreenTextLine {
       ScreenTextLine(text: text, rect: CGRect(x: CGFloat(x) / 640, y: 0.6,
-        width: CGFloat(w) / 640, height: 0.05))
+                                              width: CGFloat(w) / 640, height: 0.05))
     }
     let full = [line(0, 112, "8きた6"), line(117, 299, "ひがし 2みなみ 4にし")]
     let labels = [line(32, 32, "きた"), line(144, 64, "ひがし"),
@@ -317,7 +317,7 @@ struct TranslationOCRTests {
   @Test func separatesBothChoicesOrKeepsOriginal() {
     func label(_ x: Int, _ w: Int, _ text: String) -> ScreenTextLine {
       ScreenTextLine(text: text, rect: CGRect(x: CGFloat(x) / 640, y: 0.1,
-        width: CGFloat(w) / 640, height: 0.05))
+                                              width: CGFloat(w) / 640, height: 0.05))
     }
     let joined = label(16, 272, "C 左の項目 D 右の項目")
     let left = label(32, 128, "左の項目")
@@ -412,14 +412,14 @@ struct TranslationOCRTests {
   @Test func keepsMenuKeysOutsideTranslation() {
     func row(_ text: String, _ y: Int, x: Int = 458) -> ScreenTextLine {
       ScreenTextLine(text: text, rect: CGRect(x: CGFloat(x) / 640, y: CGFloat(y) / 400,
-        width: 126.0 / 640, height: 21.0 / 400))
+                                              width: 126.0 / 640, height: 21.0 / 400))
     }
     let rows = [row("1捜査に出かける", 100), row("２ 識別する", 122),
                 row("資料室に行く", 144, x: 474), row("4. 検事に会う", 166),
                 row("5手掛りを見る", 188), row("6容疑者を調べる", 210)]
     let result = ScreenTextRecognizer.menuBodies(rows)
     #expect(result.map(\.text) == ["捜査に出かける", "識別する", "資料室に行く",
-                                  "検事に会う", "手掛りを見る", "容疑者を調べる"])
+                                   "検事に会う", "手掛りを見る", "容疑者を調べる"])
     #expect(result[2] == rows[2])
     #expect(result[0].rect.minX >= 472.0 / 640)
     #expect(abs(result[0].rect.maxX - rows[0].rect.maxX) < 0.0001)
