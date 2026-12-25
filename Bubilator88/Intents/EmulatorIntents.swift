@@ -131,13 +131,15 @@ struct OpenDiskIntent: AppIntent {
     // puts the first image. It never opens the image picker.
     let before = viewModel.drive0Info?.id
     if let entry = Settings.shared.recentFiles(.disk).first(where: {
-      DiskImageEntity.identifier(forPath: $0.filePath) == disk.id
+      // Not a pair: the entity stands for this disk alone.
+      $0.companion == nil && DiskImageEntity.identifier(forPath: $0.filePath) == disk.id
     }) {
       viewModel.mountRecentFile(entry)
     } else if FileManager.default.fileExists(atPath: disk.id) {
       // Suggested while mounted but not in the recent list: a disk from a
-      // playlist (whose recent entry is the playlist) or one that dropped off.
-      viewModel.mountDisk(url: URL(filePath: disk.id), drive: -1)
+      // playlist (whose recent entry is the playlist), one that dropped off,
+      // or one listed only as half of a pair.
+      viewModel.openDisks(urls: [URL(filePath: disk.id)])
     } else {
       throw EmulatorIntentError.diskNotFound
     }

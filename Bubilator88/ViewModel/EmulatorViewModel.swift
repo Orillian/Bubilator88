@@ -581,6 +581,9 @@ final class EmulatorViewModel {
   /// File picker state (triggered from menu)
   var showingDiskPicker: Bool = false
   var diskPickerDrive: Int = 0
+  /// Reset once the disk being chosen is mounted (Mount and Reset...). Set each
+  /// time the panel opens; see `showDiskPicker(drive:thenReset:)`.
+  var diskPickerResets: Bool = false
 
   /// Cassette-tape file picker state.
   var showingTapePicker: Bool = false

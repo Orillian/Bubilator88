@@ -24,10 +24,22 @@ extension UTType {
   static let m3u8 = UTType(filenameExtension: "m3u8")!
 }
 
+/// Collects the files of one drop, whose URLs arrive one by one.
+@MainActor
+private final class DroppedFiles {
+  var urls: [URL] = []
+}
+
 private let diskFileTypes: [UTType] = [
   .d88, .d77, .disk2d, .disk2hd,   // disk images
   .m3u, .m3u8,                     // multi-disk playlist
   .zip, .lzh, .lha, .cab, .rar, .sevenZip  // archives
+]
+
+/// Extensions of files that hold a disk, as dropped on the screen.
+private let diskExtensions: Set<String> = [
+  "d88", "d77", "2d", "2hd",
+  "zip", "lzh", "lha", "cab", "rar", "7z"
 ]
 
 private let memoryImageFileTypes: [UTType] = [.n80]
@@ -217,11 +229,16 @@ struct ContentView: View {
     .fileImporter(
       isPresented: $viewModel.showingDiskPicker,
       allowedContentTypes: diskFileTypes,
-      allowsMultipleSelection: false
+      // Drive 1&2 takes two files, one for each drive.
+      allowsMultipleSelection: viewModel.diskPickerDrive == -1
     ) { result in
       if case .success(let urls) = result, let url = urls.first {
         OpenPanelFolders.shared.remember(file: url, for: .disk)
-        viewModel.mountDisk(url: url, drive: viewModel.diskPickerDrive)
+        if viewModel.diskPickerDrive == -1 {
+          viewModel.openDisks(urls: urls)
+        } else {
+          viewModel.openDisk(url: url, drive: viewModel.diskPickerDrive)
+        }
       }
     }
     .fileDialogDefaultDirectory(viewModel.showingDiskPicker ? OpenPanelFolders.shared.folder(for: .disk) : nil)
@@ -322,16 +339,13 @@ struct ContentView: View {
 
   private func handleDiskDrop(providers: [NSItemProvider]) -> Bool {
     guard viewModel.checkAllowed(.media) else { return false }
+    if providers.count == 2 { return handleDiskPairDrop(providers: providers) }
     guard providers.count == 1, let provider = providers.first else {
       viewModel.showToast(String(localized: "Drop one file at a time",
                                  comment: "Toast when several files are dropped on the screen"))
       return false
     }
-    let acceptedExts: Set<String> = [
-      "d88", "d77", "2d", "2hd",
-      "m3u", "m3u8", "n80", "cue", "ccd", "cmt", "t88",
-      "zip", "lzh", "lha", "cab", "rar", "7z"
-    ]
+    let acceptedExts = diskExtensions.union(["m3u", "m3u8", "n80", "cue", "ccd", "cmt", "t88"])
     _ = provider.loadObject(ofClass: URL.self) { url, _ in
       guard let url else { return }
       if url.pathExtension.lowercased() == "pat" {
@@ -358,7 +372,28 @@ struct ContentView: View {
         Task { @MainActor in viewModel.mountTape(url: url) }
         return
       }
-      Task { @MainActor in viewModel.mountDroppedDisk(url: url) }
+      Task { @MainActor in viewModel.mountDroppedDisks(urls: [url]) }
+    }
+    return true
+  }
+
+  /// Two files dropped together: disks, one for each drive.
+  private func handleDiskPairDrop(providers: [NSItemProvider]) -> Bool {
+    let dropped = DroppedFiles()
+    for provider in providers {
+      _ = provider.loadObject(ofClass: URL.self) { url, _ in
+        guard let url else { return }
+        Task { @MainActor in
+          dropped.urls.append(url)
+          guard dropped.urls.count == 2 else { return }
+          guard dropped.urls.allSatisfy({ diskExtensions.contains($0.pathExtension.lowercased()) }) else {
+            viewModel.showToast(String(localized: "Drop one file at a time",
+                                       comment: "Toast when several files are dropped on the screen"))
+            return
+          }
+          viewModel.mountDroppedDisks(urls: dropped.urls)
+        }
+      }
     }
     return true
   }
@@ -690,8 +725,12 @@ struct ContentView: View {
       Text("Drive \(drive + 1)").disabled(true)
       Divider()
       Button("Mount...") {
-        viewModel.diskPickerDrive = drive
-        viewModel.showingDiskPicker = true
+        viewModel.showDiskPicker(drive: drive)
+      }
+      .modifierKeyAlternate(.option) {
+        Button("Mount and Reset...") {
+          viewModel.showDiskPicker(drive: drive, thenReset: true)
+        }
       }
       Button("Eject") {
         viewModel.ejectDisk(drive: drive)

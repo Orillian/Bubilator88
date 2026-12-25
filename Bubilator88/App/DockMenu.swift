@@ -59,8 +59,7 @@ enum DockMenu {
       submenu.addItem(actionItem(title: String(localized: "No Recent Files"), enabled: false) {})
     } else {
       for entry in entries {
-        let title = "\(entry.displayName) — \(entry.displayDir)"
-        submenu.addItem(actionItem(title: title, enabled: enabled) {
+        submenu.addItem(actionItem(title: entry.menuTitle, enabled: enabled) {
           // Bring the window forward so the mounted media is visible.
           NSApp.activate()
           open(entry)

@@ -138,6 +138,8 @@ extension EmulatorViewModel {
   /// parsed (an alert has said so). A picker that opens returns true.
   @discardableResult
   func mountDisk(url: URL, target: MountTarget) -> Bool {
+    // The file may be the one in a drive: have it current before reading.
+    diskWriteBackScheduler.flushAll()
     if M3UPlaylist.isPlaylist(url) {
       return mountM3U(url: url, target: target)
     }
@@ -156,15 +158,150 @@ extension EmulatorViewModel {
     }
   }
 
-  /// A disk image dropped on the screen: mounts it with Mount 0&1, then
-  /// power-cycles the machine when Settings say so, so it boots from it.
-  func mountDroppedDisk(url: URL) {
-    guard mountDisk(url: url, target: .both),
-          Settings.shared.coldBootOnDrop else { return }
+  /// Shows the panel that picks a disk for `drive` (-1: both). `thenReset`
+  /// resets the machine once the disk is in, whatever Auto Boot says.
+  func showDiskPicker(drive: Int, thenReset: Bool = false) {
+    diskPickerDrive = drive
+    diskPickerResets = thenReset
+    showingDiskPicker = true
+  }
+
+  /// A file chosen for a single drive. When it holds several images, the sheet
+  /// that picks one finishes the job.
+  func openDisk(url: URL, drive: Int) {
+    guard mountDisk(url: url, target: .drive(drive)) else { return }
+    resetAfterPickedMount()
+  }
+
+  /// The reset of Mount and Reset..., held back while a sheet still asks which
+  /// image to mount.
+  private func resetAfterPickedMount() {
+    guard diskPickerResets, pickerContext == nil else { return }
+    diskPickerResets = false
+    reset()
+  }
+
+  /// One or two files chosen with Drive 1&2 > Mount... or from Recent Files:
+  /// mounts them in both drives, then resets when Disk > Auto Boot is on, so
+  /// the machine boots from them.
+  ///
+  /// Not with a CD in: the reset would boot the CD again, and the disk is
+  /// most likely one the running CD title asked for. Nor while operations are
+  /// being recorded: the mount is a step of the recording, which a reset
+  /// would discard.
+  func openDisks(urls: [URL]) {
+    guard mountDisks(urls: urls), Settings.shared.diskAutoBoot,
+          !isCDMounted, !isRecordingScript else { return }
+    reset()
+  }
+
+  /// One or two disk images dropped on the screen: mounts them in both drives,
+  /// then power-cycles the machine when Settings say so, so it boots from them.
+  func mountDroppedDisks(urls: [URL]) {
+    guard mountDisks(urls: urls), Settings.shared.coldBootOnDrop else { return }
     reset(cold: true)
   }
 
+  // MARK: - Two-file mount path
+
+  /// Mounts one file with Mount 0&1, or two files with one in each drive.
+  /// Returns false when nothing was mounted; the user has been told why.
+  @discardableResult
+  func mountDisks(urls: [URL]) -> Bool {
+    switch urls.count {
+    case 0:
+      return false
+    case 1:
+      return mountDisk(url: urls[0], target: .both)
+    case 2:
+      return mountDiskPair(Self.inDriveOrder(urls))
+    default:
+      showToast(String(localized: "Up to two disks can be mounted at a time",
+                       comment: "Toast when more than two disk files are opened or dropped"))
+      return false
+    }
+  }
+
+  /// Files chosen together in the order they go into the drives: by name, as
+  /// Finder sorts them, because the panel and a drop give no useful order.
+  /// Files of the same name go by their folders.
+  nonisolated static func inDriveOrder(_ urls: [URL]) -> [URL] {
+    urls.sorted {
+      let names = ($0.deletingPathExtension().lastPathComponent,
+                   $1.deletingPathExtension().lastPathComponent)
+      let order = names.0.localizedStandardCompare(names.1)
+      return (order == .orderedSame ? $0.path.localizedStandardCompare($1.path) : order)
+        == .orderedAscending
+    }
+  }
+
+  /// Mounts the first image of each file. Both are read before either is
+  /// mounted, so a bad file leaves the drives as they were.
+  private func mountDiskPair(_ urls: [URL]) -> Bool {
+    // The files may be the ones in the drives: have them current before reading.
+    diskWriteBackScheduler.flushAll()
+    let accessed = urls.filter { $0.startAccessingSecurityScopedResource() }
+    defer { accessed.forEach { $0.stopAccessingSecurityScopedResource() } }
+    var mounts: [(Int) -> Void] = []
+    for url in urls {
+      guard let mount = prepareFirstImage(url: url) else { return false }
+      mounts.append(mount)
+    }
+    for (drive, mount) in mounts.enumerated() { mount(drive) }
+    Settings.shared.addRecentFile(url: urls[0], companion: urls[1], kind: .disk)
+    return true
+  }
+
+  /// Reads a D88 or an archive and returns what mounts its first image in a
+  /// given drive. nil, after an alert, when it holds no disk.
+  private func prepareFirstImage(url: URL) -> ((Int) -> Void)? {
+    let fileName = url.lastPathComponent
+    guard let data = try? Data(contentsOf: url) else {
+      presentDiskLoadErrorAlert(fileName: fileName, reason: .unreadable)
+      return nil
+    }
+    if let entries = ArchiveExtractor.extractDiskImages(data) {
+      guard !entries.isEmpty else {
+        presentDiskLoadErrorAlert(fileName: fileName, reason: .emptyArchive)
+        return nil
+      }
+      guard let flattened = makeFlattenedArchiveInfo(
+        archiveURL: url, entries: entries,
+        cacheDir: cacheDirectory(archiveURL: url, data: data, entries: entries),
+        cache: DiskCacheManager.shared,
+        fileName: url.deletingPathExtension().lastPathComponent, imageIndex: 0
+      ) else {
+        presentDiskLoadErrorAlert(fileName: fileName, reason: .notD88)
+        return nil
+      }
+      return { self.mountFlattened(flattened.info, disk: flattened.images[0], drive: $0) }
+    }
+    let disks = D88Disk.parseAll(data: Array(data))
+    guard !disks.isEmpty else {
+      presentDiskLoadErrorAlert(fileName: fileName,
+                                reason: classifyDiskLoadFailure(data: Array(data)))
+      return nil
+    }
+    return { self.mountDiskImage(disks[0], allImages: disks, imageIndex: 0, url: url, drive: $0) }
+  }
+
   // MARK: - Archive mount path
+
+  /// The folder an archive's disks are extracted to. If it cannot be created,
+  /// says so and returns nil: the mount carries on from memory, and write-back
+  /// falls through to the ModifiedDisks fallback.
+  private func cacheDirectory(archiveURL: URL, data: Data, entries: [ArchiveEntry]) -> URL? {
+    do {
+      return try DiskCacheManager.shared.ensureCached(archiveURL: archiveURL, archiveData: data,
+                                                      entries: entries)
+    } catch {
+      showAlert(
+        title: String(localized: "Disk Cache Unavailable", comment: ""),
+        message: error.localizedDescription
+      )
+      return nil
+    }
+  }
 
   private func mountArchive(url: URL, data: Data,
                             entries: [ArchiveEntry], target: MountTarget) -> Bool {
@@ -172,19 +309,8 @@ extension EmulatorViewModel {
       presentDiskLoadErrorAlert(fileName: url.lastPathComponent, reason: .emptyArchive)
       return false
     }
-    // If the cache cannot be created, carry on from memory; write-back then
-    // falls through to the ModifiedDisks fallback.
     let cache = DiskCacheManager.shared
-    let cacheDir: URL?
-    do {
-      cacheDir = try cache.ensureCached(archiveURL: url, archiveData: data, entries: entries)
-    } catch {
-      cacheDir = nil
-      showAlert(
-        title: String(localized: "Disk Cache Unavailable", comment: ""),
-        message: error.localizedDescription
-      )
-    }
+    let cacheDir = cacheDirectory(archiveURL: url, data: data, entries: entries)
     switch target {
     case .both:
       return mountArchiveBoth(url: url, entries: entries, cacheDir: cacheDir, cache: cache)
@@ -194,10 +320,10 @@ extension EmulatorViewModel {
         let entryURL = cacheDir.flatMap {
           cache.cachedEntryURL(in: $0, entryName: entry.path)
         }
-        mountDiskData(Array(cache.resolvedData(for: entry, in: cacheDir)),
-                      name: entry.filename, drive: drive,
-                      sourceURL: entryURL, archiveEntryName: entry.path,
-                      originArchiveURL: url)
+        return mountDiskData(Array(cache.resolvedData(for: entry, in: cacheDir)),
+                             name: entry.filename, drive: drive,
+                             sourceURL: entryURL, archiveEntryName: entry.path,
+                             originArchiveURL: url)
       } else {
         // Multiple D88 files in archive → show archive file picker
         pickerContext = .archiveEntries(entries: entries, archiveURL: url,
@@ -395,16 +521,17 @@ extension EmulatorViewModel {
 
   /// Mount a D88 from raw bytes (extracted from archive).
   /// `drive` must be 0 or 1 (not -1; Mount 0&1 is handled by the caller).
+  /// Returns as `mountDisk(url:target:)` does.
   private func mountDiskData(_ data: [UInt8], name: String, drive: Int,
                              sourceURL: URL?, archiveEntryName: String? = nil,
-                             originArchiveURL: URL? = nil) {
+                             originArchiveURL: URL? = nil) -> Bool {
     let disks = D88Disk.parseAll(data: data)
     guard !disks.isEmpty else {
       presentDiskLoadErrorAlert(
         fileName: name,
         reason: classifyDiskLoadFailure(data: data)
       )
-      return
+      return false
     }
     if disks.count == 1 {
       let disk = disks[0]
@@ -427,6 +554,7 @@ extension EmulatorViewModel {
                                      drive: drive)
       diskPickerDrive = drive
     }
+    return true
   }
 
   /// Parameters for `mountDiskImageDirect`. Collecting nine arguments into a
@@ -479,9 +607,10 @@ extension EmulatorViewModel {
     // Close the archive picker. If the D88 inside is multi-image, mountDiskData
     // raises `.multiImageD88` again, swapping in the other picker.
     pickerContext = nil
-    mountDiskData(bytes, name: entry.filename, drive: diskPickerDrive,
-                  sourceURL: entryURL, archiveEntryName: entry.path,
-                  originArchiveURL: archiveURL)
+    guard mountDiskData(bytes, name: entry.filename, drive: diskPickerDrive,
+                        sourceURL: entryURL, archiveEntryName: entry.path,
+                        originArchiveURL: archiveURL) else { return }
+    resetAfterPickedMount()
   }
 
   /// Mount the selected image from a multi-image D88 file.
@@ -494,6 +623,7 @@ extension EmulatorViewModel {
     mountDiskImage(disk, allImages: disks, imageIndex: index, url: url,
                    drive: diskPickerDrive, archiveEntryName: entryName,
                    originArchiveURL: originArchive)
+    resetAfterPickedMount()
   }
 
   /// Builds the `MountedDiskInfo` for a single `.d88` source.
@@ -661,9 +791,9 @@ extension EmulatorViewModel {
     // (eject confirmation not shown)
   }
 
-  /// Mount a disk from a recent file entry (resolves bookmark, mounts as 0&1).
-  func mountRecentFile(_ entry: RecentDiskEntry, drive: Int = -1) {
-    guard let url = entry.resolveBookmark() else {
+  /// Open a recent file entry, one disk or a pair, as Drive 1&2 > Mount... does.
+  func mountRecentFile(_ entry: RecentDiskEntry) {
+    guard let urls = entry.resolveURLs() else {
       Settings.shared.removeRecentFile(entry, kind: .disk)
       showAlert(
         title: String(localized: "File Error", comment: ""),
@@ -674,7 +804,7 @@ extension EmulatorViewModel {
       )
       return
     }
-    mountDisk(url: url, drive: drive)
+    openDisks(urls: urls)
   }
 
   // MARK: - Cache Export

@@ -14,7 +14,7 @@ struct DiskCommands: Commands {
         Text("No Recent Files")
       } else {
         ForEach(entries) { entry in
-          Button("\(entry.displayName) — \(entry.displayDir)") { open(entry) }
+          Button(entry.menuTitle) { open(entry) }
         }
         Divider()
         Button {
@@ -36,12 +36,19 @@ struct DiskCommands: Commands {
 
     Menu {
       Button {
-        viewModel.diskPickerDrive = drive
-        viewModel.showingDiskPicker = true
+        viewModel.showDiskPicker(drive: drive)
       } label: {
         Label("Mount...", systemImage: "opticaldiscdrive")
       }
       .keyboardShortcut(shortcut, modifiers: .command)
+      // Holding Option turns Mount... into Mount and Reset... (⌥⌘1, ⌥⌘2).
+      .modifierKeyAlternate(.option) {
+        Button {
+          viewModel.showDiskPicker(drive: drive, thenReset: true)
+        } label: {
+          Label("Mount and Reset...", systemImage: "opticaldiscdrive")
+        }
+      }
 
       Button {
         viewModel.ejectDisk(drive: drive)
@@ -82,8 +89,7 @@ struct DiskCommands: Commands {
 
         Menu {
           Button {
-            viewModel.diskPickerDrive = -1
-            viewModel.showingDiskPicker = true
+            viewModel.showDiskPicker(drive: -1)
           } label: {
             Label("Mount...", systemImage: "opticaldiscdrive")
           }
@@ -100,6 +106,14 @@ struct DiskCommands: Commands {
           Label("Drive 1&2", image: "FloppyDisk")
         }
 
+        recentFilesMenu(.disk) { viewModel.mountRecentFile($0) }
+
+        // In one group with the two items it applies to.
+        Toggle("Auto Boot", isOn: Binding(
+          get: { Settings.shared.diskAutoBoot },
+          set: { Settings.shared.diskAutoBoot = $0 }
+        ))
+
         Divider()
 
         Button {
@@ -114,10 +128,6 @@ struct DiskCommands: Commands {
         } label: {
           Label("Export Cached Disks...", systemImage: "square.and.arrow.up")
         }
-
-        Divider()
-
-        recentFilesMenu(.disk) { viewModel.mountRecentFile($0) }
       }
       .disabled(!viewModel.allows(.media))
     }

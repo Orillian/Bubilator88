@@ -41,6 +41,7 @@ final class Settings {
 
     // UI
     static let showDebugMenu             = "showDebugMenu"
+    static let diskAutoBoot              = "diskAutoBoot"
     static let tapeAutoBoot              = "tapeAutoBoot"
     static let resetAnimationEnabled     = "resetAnimationEnabled"
     static let coldBootOnDrop            = "coldBootOnDrop"
@@ -197,6 +198,13 @@ final class Settings {
   /// Show the Develop menu in the menu bar.
   var showDebugMenu: Bool = false {
     didSet { UserDefaults.standard.set(showDebugMenu, forKey: Keys.showDebugMenu) }
+  }
+
+  /// Reset after Drive 1&2 > Mount... or Recent Files mounts a disk, so the
+  /// machine boots from it (Disk > Auto Boot). Mounting into a single drive
+  /// is how disks are swapped mid-game and never resets.
+  var diskAutoBoot: Bool = true {
+    didSet { UserDefaults.standard.set(diskAutoBoot, forKey: Keys.diskAutoBoot) }
   }
 
   /// Boot a cassette as soon as it is opened: eject the disks, reset into
@@ -691,16 +699,24 @@ final class Settings {
   }
 
   /// Put a file at the top of its recent list (deduplicated, capped at 10).
-  func addRecentFile(url: URL, kind: RecentFileKind) {
-    guard let bookmark = try? url.bookmarkData(options: .withSecurityScope,
-                                               includingResourceValuesForKeys: nil,
-                                               relativeTo: nil) else { return }
-    let filePath = url.standardizedFileURL.path
-    let entry = RecentDiskEntry(filePath: filePath, bookmark: bookmark,
+  /// `companion` is the disk opened with it for drive 2; the two make one entry.
+  func addRecentFile(url: URL, companion: URL? = nil, kind: RecentFileKind) {
+    func bookmark(_ url: URL) -> Data? {
+      try? url.bookmarkData(options: .withSecurityScope,
+                            includingResourceValuesForKeys: nil,
+                            relativeTo: nil)
+    }
+    guard let data = bookmark(url) else { return }
+    var entry = RecentDiskEntry(filePath: url.standardizedFileURL.path, bookmark: data,
                                 displayName: url.lastPathComponent,
                                 displayDir: abbreviatedDir(url.deletingLastPathComponent().path))
+    if let companion {
+      guard let data = bookmark(companion) else { return }
+      entry.companion = .init(filePath: companion.standardizedFileURL.path, bookmark: data,
+                              displayName: companion.lastPathComponent)
+    }
     var entries = self[keyPath: kind.list]
-    entries.removeAll { $0.filePath == filePath }
+    entries.removeAll { $0 == entry }
     entries.insert(entry, at: 0)
     self[keyPath: kind.list] = Array(entries.prefix(10))
     persistRecentFiles(kind)
@@ -708,7 +724,7 @@ final class Settings {
 
   /// Remove a specific recent file entry.
   func removeRecentFile(_ entry: RecentDiskEntry, kind: RecentFileKind) {
-    self[keyPath: kind.list].removeAll { $0.filePath == entry.filePath }
+    self[keyPath: kind.list].removeAll { $0 == entry }
     persistRecentFiles(kind)
   }
 
@@ -771,6 +787,9 @@ final class Settings {
     }
     if let v = UserDefaults.standard.object(forKey: Keys.pcgEnabled) as? Bool {
       pcgEnabled = v
+    }
+    if let v = UserDefaults.standard.object(forKey: Keys.diskAutoBoot) as? Bool {
+      diskAutoBoot = v
     }
     if let v = UserDefaults.standard.object(forKey: Keys.tapeAutoBoot) as? Bool {
       tapeAutoBoot = v
@@ -1068,19 +1087,52 @@ struct RecentDiskEntry: Codable, Identifiable, Hashable {
   let bookmark: Data
   let displayName: String
   let displayDir: String
+  /// The disk opened together with this one, for drive 2. Missing from
+  /// entries saved before pairs were recorded.
+  var companion: Companion?
 
-  var id: String { filePath }
+  struct Companion: Codable {
+    let filePath: String
+    let bookmark: Data
+    let displayName: String
+  }
 
-  func hash(into hasher: inout Hasher) { hasher.combine(filePath) }
-  static func == (lhs: Self, rhs: Self) -> Bool { lhs.filePath == rhs.filePath }
+  /// The file's path; for a pair, both paths, so a pair and either of its
+  /// disks opened alone are separate entries.
+  var id: String {
+    guard let companion else { return filePath }
+    return filePath + "\n" + companion.filePath
+  }
 
-  /// Resolve the bookmark back to a URL, granting sandbox access.
+  func hash(into hasher: inout Hasher) { hasher.combine(id) }
+  static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+
+  /// The entry as the Recent Files menus show it.
+  var menuTitle: String {
+    let names = [displayName, companion?.displayName].compactMap(\.self).joined(separator: " + ")
+    return "\(names) — \(displayDir)"
+  }
+
+  /// The files to open: one, or two for a pair. nil when any is gone.
+  func resolveURLs() -> [URL]? {
+    guard let first = resolveBookmark() else { return nil }
+    guard let companion else { return [first] }
+    guard let second = Self.resolve(bookmark: companion.bookmark,
+                                    filePath: companion.filePath) else { return nil }
+    return [first, second]
+  }
+
+  func resolveBookmark() -> URL? {
+    Self.resolve(bookmark: bookmark, filePath: filePath)
+  }
+
+  /// Resolve a bookmark back to a URL, granting sandbox access.
   ///
   /// A stale bookmark is kept rather than discarded, because the URL still
   /// works: write-back's atomic writes change the inode, which makes every
   /// bookmark stale, and discarding them would make recents unopenable. If
   /// resolving the bookmark fails outright, the filePath is tried directly.
-  func resolveBookmark() -> URL? {
+  private static func resolve(bookmark: Data, filePath: String) -> URL? {
     var stale = false
     if let url = try? URL(resolvingBookmarkData: bookmark,
                           options: .withSecurityScope,
