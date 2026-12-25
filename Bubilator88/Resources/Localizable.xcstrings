@@ -187,16 +187,6 @@
     "%@" : {
       "shouldTranslate" : false
     },
-    "%@ — %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ — %2$@"
-          }
-        }
-      }
-    },
     "%@ <byte>" : {
       "comment" : "Bubilator88Core script error, looked up at runtime by ScriptErrorLocalization",
       "extractionState" : "manual",
@@ -4155,6 +4145,16 @@
         }
       }
     },
+    "Mount and Reset..." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マウントしてリセット..."
+          }
+        }
+      }
+    },
     "Mount the game's disk first. Cheat codes are kept for the mounted disks." : {
       "comment" : "Alert message: a cheat file was imported with no disk mounted",
       "localizations" : {
@@ -7623,6 +7623,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "非対応のファイル形式です: %@"
+          }
+        }
+      }
+    },
+    "Up to two disks can be mounted at a time" : {
+      "comment" : "Toast when more than two disk files are opened or dropped",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一度にマウントできるディスクは2枚までです"
           }
         }
       }
