@@ -42,13 +42,13 @@
     <p>Pressing <kbd>Esc</kbd> or resetting stops keys that are still being typed.</p>
 
     <h2>Layouts</h2>
-    <p>Zones are saved together as a layout, and each disk is assigned a layout; the layout of the mounted disk is used. When the disks in drives 1 and 2 have different layouts, drive 1's is used.</p>
+    <p>Zones are saved together as a layout, and each game is assigned a layout. A game goes by the file name of the disk (in Drive 1) or CD it booted from, so swapping disks during the game changes nothing.</p>
     <p>Layouts are managed under <strong>Settings &gt; Mouse &gt; Control Zone Layouts</strong>.</p>
     <table>
         <tr><th>Action</th><th>Description</th></tr>
-        <tr><td><strong>New Layout</strong></td><td>Creates an empty layout, assigns it to the mounted disks and starts editing it</td></tr>
+        <tr><td><strong>New Layout</strong></td><td>Creates an empty layout, assigns it to the running game and starts editing it</td></tr>
         <tr><td><strong>Edit…</strong></td><td>Edits the selected layout. Double-clicking a layout does the same</td></tr>
-        <tr><td><strong>Duplicate and Edit…</strong></td><td>Copies a preset, assigns the copy to the mounted disks and starts editing it</td></tr>
+        <tr><td><strong>Duplicate and Edit…</strong></td><td>Copies a preset, assigns the copy to the running game and starts editing it</td></tr>
         <tr><td><strong>Import…</strong></td><td>Reads a layout from a <code>.b88zones</code> file</td></tr>
     </table>
     <p>Duplicate, Export and Delete are in the menu that appears when you Control-click a layout.</p>
@@ -61,7 +61,7 @@
         <li><strong>Moving and resizing</strong> — Drag a zone to move it, or the handles of the selected zone to resize it. You can also type <strong>Position</strong> and <strong>Size</strong> in pixels of the 640 × 400 screen.</li>
         <li><strong>Registering keys</strong> — Click <strong>Record</strong>, then press the keys in order. Keys pressed together become one step. Steps are typed from the top down.</li>
         <li><strong>Detect Zones from Screen Text</strong> — Adds a zone for each line of text on the screen. A line that starts with a number also gets that key.</li>
-        <li><strong>Disks Using This Layout</strong> — Use the disk icon to assign the layout to the mounted disks.</li>
+        <li><strong>Games Using This Layout</strong> — Use the disk icon to assign the layout to the running game.</li>
     </ul>
 
     <h2>Mouse Buttons</h2>
@@ -75,7 +75,7 @@
     </table>
 
     <h2>Using a Game Controller</h2>
-    <p>With <strong>Settings &gt; Controller &gt; Enable Game Controller</strong> and <strong>Use for Control Zones</strong> on, the D-pad and left stick move to the neighbouring zone, and the <strong>Confirm Button</strong> (X by default) types that zone's keys. While the mounted disk has control zones, these buttons cannot be mapped to keys.</p>
+    <p>With <strong>Settings &gt; Controller &gt; Enable Game Controller</strong> and <strong>Use for Control Zones</strong> on, the D-pad and left stick move to the neighbouring zone, and the <strong>Confirm Button</strong> (X by default) types that zone's keys. While the game has control zones, these buttons cannot be mapped to keys.</p>
 
     <p><a href="../index.html">Back to Bubilator88 Help</a></p>
     </div>

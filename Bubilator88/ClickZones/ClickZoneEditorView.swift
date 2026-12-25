@@ -18,7 +18,7 @@ struct ClickZoneEditorView: View {
   @State private var keyMonitor: Any?
   /// Rows selected in the step list, by index.
   @State private var selectedSteps: Set<Int> = []
-  @State private var showsDisks = false
+  @State private var showsGames = false
   @State private var showsMouseButtons = false
   /// The mouse input whose keys are being recorded, while the popover records.
   @State private var recordingButton: ClickZoneMouseButton?
@@ -71,8 +71,8 @@ struct ClickZoneEditorView: View {
 
   // MARK: - Header
 
-  /// The layout's name and the disks that use it: set once and rarely
-  /// touched, so they share one row and the disks open in a popover.
+  /// The layout's name and the games that use it: set once and rarely
+  /// touched, so they share one row and the games open in a popover.
   private func header(_ layout: ClickZoneLayout) -> some View {
     HStack {
       TextField("Name", text: Binding(
@@ -92,17 +92,17 @@ struct ClickZoneEditorView: View {
         mouseButtonsPopover(layout)
       }
       Button {
-        showsDisks.toggle()
+        showsGames.toggle()
       } label: {
         Label {
-          Text("\(store.assignments(to: layout.id).count) Disk(s)")
+          Text("\(store.assignments(to: layout.id).count) Game(s)")
         } icon: {
           FloppyDiskIcon()
         }
       }
-      .help("Disks Using This Layout")
-      .popover(isPresented: $showsDisks, arrowEdge: .bottom) {
-        disksPopover(layout)
+      .help("Games Using This Layout")
+      .popover(isPresented: $showsGames, arrowEdge: .bottom) {
+        gamesPopover(layout)
       }
     }
     .padding(.horizontal, 12)
@@ -157,26 +157,26 @@ struct ClickZoneEditorView: View {
     .onDisappear { stopRecording() }
   }
 
-  // MARK: - Disks
+  // MARK: - Games
 
-  /// Which disks use this layout, file by file: every image of each mounted
-  /// file (whichever drive it is in), and the disks of other files already
-  /// assigned. The file's checkbox assigns or removes all of its images.
-  private func disksPopover(_ layout: ClickZoneLayout) -> some View {
-    let mounted = [viewModel.drive0Info, viewModel.drive1Info].compactMap { $0 }
-    let files = ClickZoneDiskFile.list(
-      mounted: mounted, assigned: store.assignments(to: layout.id).map(\.disk))
+  /// Which games use this layout: the running one, and the others already
+  /// assigned.
+  private func gamesPopover(_ layout: ClickZoneLayout) -> some View {
+    let running = viewModel.game
+    let others = store.assignments(to: layout.id).map(\.file)
+      .filter { running?.matches($0) != true }
+      .map { GameFile(name: $0) }
     return VStack(alignment: .leading, spacing: 8) {
-      Text("Disks Using This Layout")
+      Text("Games Using This Layout")
         .font(.headline)
-      if mounted.isEmpty {
-        Text("Mount a disk to assign this layout to it.")
+      if running == nil {
+        Text("Start a game to assign this layout to it.")
           .settingsDescriptionStyle()
       }
-      if !files.isEmpty {
-        // An outline List: files start collapsed, with just their checkbox.
-        List(DiskNode.nodes(for: files), children: \.children) { node in
-          diskRow(node, layout: layout)
+      let games = [running].compactMap { $0 } + others
+      if !games.isEmpty {
+        List(games, id: \.name) { game in
+          gameRow(game, layout: layout)
         }
         .listStyle(.bordered)
         .frame(minHeight: 120, idealHeight: 200)
@@ -187,41 +187,21 @@ struct ClickZoneEditorView: View {
     .frame(width: 380)
   }
 
-  /// A file row (all of its disks at once) or a disk row.
-  @ViewBuilder
-  private func diskRow(_ node: DiskNode, layout: ClickZoneLayout) -> some View {
-    if let disk = node.disk {
-      Toggle(isOn: assignedBinding(disk, layout: layout)) {
-        Text(disk.imageName.isEmpty ? node.file.fileName : disk.imageName)
-          .lineLimit(1)
-          .truncationMode(.middle)
-        if let other = otherLayoutName(for: disk, than: layout) {
-          Text("Uses “\(other)”")
-        }
-      }
-    } else {
-      Toggle(sources: node.file.images.map { assignedBinding($0, layout: layout) }, isOn: \.self) {
-        Text(node.file.fileName)
-          .lineLimit(1)
-          .truncationMode(.middle)
+  /// On when `game` uses `layout`. Turning it on moves the game to `layout`
+  /// from whatever layout it used.
+  private func gameRow(_ game: GameFile, layout: ClickZoneLayout) -> some View {
+    let current = store.layout(for: game)
+    return Toggle(isOn: Binding(
+      get: { current?.id == layout.id },
+      set: { on in on ? store.assign(game, to: layout.id) : store.unassign(game) }
+    )) {
+      Text(verbatim: game.name)
+        .lineLimit(1)
+        .truncationMode(.middle)
+      if let current, current.id != layout.id {
+        Text("Uses “\(store.displayName(of: current))”")
       }
     }
-  }
-
-  /// On when `disk` uses `layout`. Turning it on moves the disk to `layout`
-  /// from whatever layout it used.
-  private func assignedBinding(_ disk: ClickZoneDiskKey, layout: ClickZoneLayout) -> Binding<Bool> {
-    Binding(
-      get: { store.layoutID(assignedTo: disk) == layout.id },
-      set: { on in on ? store.assign(disk, to: layout.id) : store.unassign(disk) }
-    )
-  }
-
-  /// The name of the other layout `disk` currently uses, if any.
-  private func otherLayoutName(for disk: ClickZoneDiskKey, than layout: ClickZoneLayout) -> String? {
-    guard let id = store.layoutID(assignedTo: disk), id != layout.id,
-          let other = store.layout(id: id) else { return nil }
-    return store.displayName(of: other)
   }
 
   // MARK: - Zones
@@ -552,25 +532,6 @@ struct FloppyDiskIcon: View {
       .renderingMode(.template)
       .resizable()
       .frame(width: 12, height: 12)
-  }
-}
-
-/// A row of the editor's disk outline: a file, with its disks as children.
-private struct DiskNode: Identifiable {
-  let id: String
-  let file: ClickZoneDiskFile
-  /// Nil for the file's own row.
-  let disk: ClickZoneDiskKey?
-  let children: [DiskNode]?
-
-  static func nodes(for files: [ClickZoneDiskFile]) -> [DiskNode] {
-    files.map { file in
-      DiskNode(id: "file:\(file.fileName)", file: file, disk: nil,
-               children: file.images.map { disk in
-                 DiskNode(id: "disk:\(file.fileName)/\(disk.imageName)", file: file,
-                          disk: disk, children: nil)
-               })
-    }
   }
 }
 

@@ -289,32 +289,32 @@
         }
       }
     },
-    "%lld Disk(s)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 枚のディスク"
-          }
-        }
-      }
-    },
-    "%lld disk(s) use this layout. They will no longer have control zones." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 枚のディスクがこのレイアウトを使っています。削除すると、それらのディスクでは操作領域が使えなくなります。"
-          }
-        }
-      }
-    },
     "%lld entries" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 件"
+          }
+        }
+      }
+    },
+    "%lld Game(s)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 本のゲーム"
+          }
+        }
+      }
+    },
+    "%lld game(s) use this layout. They will no longer have control zones." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 本のゲームがこのレイアウトを使っています。削除すると、それらのゲームでは操作領域が使えなくなります。"
           }
         }
       }
@@ -1565,13 +1565,13 @@
         }
       }
     },
-    "Choose a cheat file (.pat) for the mounted disks" : {
+    "Choose a cheat file (.pat) for this game" : {
       "comment" : "Prompt in the open panel for importing an 88PAR .pat file",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "マウント中のディスク用のチートファイル (.pat) を選択してください"
+            "value" : "このゲーム用のチートファイル (.pat) を選択してください"
           }
         }
       }
@@ -1690,12 +1690,12 @@
         }
       }
     },
-    "Click a zone on the screen to type its keys, for games without mouse support. The layout assigned to the mounted disk is used." : {
+    "Click a zone on the screen to type its keys, for games without mouse support. The layout assigned to the running game is used." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "画面上の領域をクリックすると、登録したキーを入力します。マウス非対応のゲーム向けです。マウント中のディスクに割り当てたレイアウトが使われます。"
+            "value" : "画面上の領域をクリックすると、登録したキーを入力します。マウス非対応のゲーム向けです。起動中のゲームに割り当てたレイアウトが使われます。"
           }
         }
       }
@@ -2342,26 +2342,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ディスクの書き込みに失敗しました"
-          }
-        }
-      }
-    },
-    "Disks using this layout" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このレイアウトを使うディスクの数"
-          }
-        }
-      }
-    },
-    "Disks Using This Layout" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このレイアウトを使うディスク"
           }
         }
       }
@@ -3221,6 +3201,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ゲームコントローラ"
+          }
+        }
+      }
+    },
+    "Games using this layout" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このレイアウトを使うゲームの数"
+          }
+        }
+      }
+    },
+    "Games Using This Layout" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このレイアウトを使うゲーム"
           }
         }
       }
@@ -4155,33 +4155,12 @@
         }
       }
     },
-    "Mount a disk to assign this layout to it." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ディスクをマウントすると、このレイアウトを割り当てられます。"
-          }
-        }
-      }
-    },
     "Mount and Reset..." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "マウントしてリセット..."
-          }
-        }
-      }
-    },
-    "Mount the game's disk first. Cheat codes are kept for the mounted disks." : {
-      "comment" : "Alert message: a cheat file was imported with no disk mounted",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先にゲームのディスクをマウントしてください。チートコードはマウント中のディスクに結びつけて保存されます。"
           }
         }
       }
@@ -6584,6 +6563,16 @@
         }
       }
     },
+    "Start a game to assign this layout to it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ゲームを起動すると、このレイアウトを割り当てられます。"
+          }
+        }
+      }
+    },
     "Start Audio Recording" : {
       "localizations" : {
         "ja" : {
@@ -6610,6 +6599,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "録音を開始…"
+          }
+        }
+      }
+    },
+    "Start the game first. Cheat codes are kept for each game." : {
+      "comment" : "Alert message: a cheat file was imported with no disk mounted",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先にゲームを起動してください。チートコードはゲームごとに保存されます。"
           }
         }
       }
@@ -7195,12 +7195,12 @@
         }
       }
     },
-    "The D-pad and left stick move between the control zones on the screen, and the confirm button plays the zone's keys. These buttons cannot be mapped to keys, as long as the mounted disk has control zones." : {
+    "The D-pad and left stick move between the control zones on the screen, and the confirm button plays the zone's keys. These buttons cannot be mapped to keys, as long as the game has control zones." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "十字キーと左スティックで画面上の操作領域の間を移動し、決定ボタンでその領域のキーを入力します。マウント中のディスクに操作領域がある間、これらのボタンはキーに割り当てられません。"
+            "value" : "十字キーと左スティックで画面上の操作領域の間を移動し、決定ボタンでその領域のキーを入力します。ゲームに操作領域がある間、これらのボタンはキーに割り当てられません。"
           }
         }
       }

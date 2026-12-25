@@ -9,22 +9,9 @@ extension EmulatorViewModel {
     Settings.shared.clickZonesEnabled && !Settings.shared.mouseEnabled
   }
 
-  /// Keys of the mounted disks, drive 0 first.
-  var clickZoneDiskKeys: [ClickZoneDiskKey?] {
-    [drive0Info.map(ClickZoneDiskKey.init(info:)),
-     drive1Info.map(ClickZoneDiskKey.init(info:))]
-  }
-
-  /// Every disk of every mounted file, whichever drive holds it: what a new
-  /// layout is assigned to from the start, where they have no layout yet.
-  var mountedClickZoneDisks: [ClickZoneDiskKey] {
-    ClickZoneDiskFile.list(mounted: [drive0Info, drive1Info].compactMap { $0 }, assigned: [])
-      .flatMap(\.images)
-  }
-
-  /// The layout to play: the one assigned to the mounted disks.
+  /// The layout to play: the one assigned to the running game.
   var activeClickZoneLayout: ClickZoneLayout? {
-    ClickZoneStore.shared.layout(for: clickZoneDiskKeys)
+    game.flatMap(ClickZoneStore.shared.layout(for:))
   }
 
   var isEditingClickZones: Bool {
@@ -76,7 +63,7 @@ extension EmulatorViewModel {
   // MARK: - Controller
 
   /// Whether the controller's D-pad, stick and confirm button are dedicated
-  /// to control zones right now: the setting is on and the mounted disk has
+  /// to control zones right now: the setting is on and the game has
   /// zones to move between. Otherwise those buttons keep their mapping.
   var controlZonesUseController: Bool {
     Settings.shared.gameControllerEnabled && Settings.shared.clickZoneUsesController

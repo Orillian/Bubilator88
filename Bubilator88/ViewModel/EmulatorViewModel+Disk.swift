@@ -114,30 +114,25 @@ extension EmulatorViewModel {
       drive1Info = state.info
       drive1WriteProtected = state.writeProtected
     }
-    syncActiveCheats()
-    // A machine that booted with drive 1 empty takes its game from the first
-    // disk put in.
-    if drive == 0, bootDiskFile == nil { noteBootDisk() }
+    // A machine that booted with nothing in takes its game from the first
+    // disk put into drive 1.
+    if drive == 0, game == nil { identifyGame() }
     // Whoever changed the disk has seen to the message on the screen.
     diskTimer.markAnswered()
   }
 
-  /// Take the file in drive 1 as the game, or none with a CD in, which boots
-  /// before the disk. Call it wherever the machine is reset, after the drives
-  /// show what it boots from.
-  func noteBootDisk(cache: DiskCacheManager = .shared) {
-    guard !isCDMounted, let info = drive0Info else {
-      bootDiskFile = nil
-      return
+  /// Take what the machine boots from as the game: the CD, which boots before
+  /// a disk, or the disk in drive 1. Call it wherever the machine is reset,
+  /// after the drives show what is in them.
+  ///
+  /// A CD put in without a reset, or with no CD BIOS, did not boot: the drive
+  /// is inactive then.
+  func identifyGame() {
+    game = if isCDMounted, let cdSourceURL, emu.sync({ $0.pc88.isCDDriveActive }) {
+      GameFile(name: cdSourceURL.lastPathComponent)
+    } else {
+      drive0Info?.gameFile()
     }
-    // A disk from an archive comes back from a save state as its cached copy
-    // alone; it goes by the archive all the same. Looked up here rather than
-    // in `ClickZoneDiskKey`: control zones and cheats have entries saved
-    // under the copy's name.
-    let archivePath = info.originArchiveURL == nil
-      ? info.sourceURL.flatMap(cache.originalArchivePath(forCachedFile:)) : nil
-    bootDiskFile = archivePath.map { URL(filePath: $0).lastPathComponent }
-      ?? ClickZoneDiskKey(info: info).fileName
   }
 
   // MARK: - Disk Operations

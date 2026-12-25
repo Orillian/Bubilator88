@@ -1,7 +1,7 @@
 import Bubilator88Core
 import SwiftUI
 
-/// Cheats Menu: the 88PAR groups of the cheat set for the mounted disks, and
+/// Cheats Menu: the 88PAR groups of the cheat set for the running game, and
 /// where sets come from (bundled presets, `.pat` files).
 struct CheatCommands: Commands {
   let viewModel: EmulatorViewModel
@@ -34,7 +34,7 @@ struct CheatCommands: Commands {
           .disabled(set.enabledGroups.isEmpty)
           Divider()
         }
-        let noDisk = viewModel.drive0Info == nil && viewModel.drive1Info == nil
+        let noGame = viewModel.game == nil
         Menu("Presets") {
           ForEach(CheatStore.shared.presets, id: \.title) { preset in
             Button(preset.title) {
@@ -42,11 +42,11 @@ struct CheatCommands: Commands {
             }
           }
         }
-        .disabled(noDisk)
+        .disabled(noGame)
         Button("Import Cheat File...") {
           viewModel.openCheatFile()
         }
-        .disabled(noDisk)
+        .disabled(noGame)
       }
       .disabled(!viewModel.allows(.media))
     }

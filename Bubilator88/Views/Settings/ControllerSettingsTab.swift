@@ -61,18 +61,18 @@ struct ControllerSettingsTab: View {
           }
         }
         .disabled(!settings.gameControllerEnabled || !settings.clickZoneUsesController)
-        Text("The D-pad and left stick move between the control zones on the screen, and the confirm button plays the zone's keys. These buttons cannot be mapped to keys, as long as the mounted disk has control zones.")
+        Text("The D-pad and left stick move between the control zones on the screen, and the confirm button plays the zone's keys. These buttons cannot be mapped to keys, as long as the game has control zones.")
           .settingsDescriptionStyle()
       }
 
       if let active = gc.activeControllerInfo, settings.gameControllerEnabled {
         let category = active.productCategory
-        let game = editsGame ? viewModel.bootDiskFile : nil
+        let game = editsGame ? viewModel.game?.name : nil
         let gameButtons = gc.gameMappings.buttons(for: game)
         let currentMapping = gc.mapping(for: category).overlaid(with: gameButtons)
 
         Section("Button Mapping — \(active.displayName)") {
-          if let diskFile = viewModel.bootDiskFile {
+          if let diskFile = viewModel.game?.name {
             Picker("Applies To", selection: $editsGame) {
               Text("All Games").tag(false)
               Text(verbatim: diskFile).tag(true)
@@ -119,7 +119,7 @@ struct ControllerSettingsTab: View {
     }
     .formStyle(.grouped)
     // Open on the mapping in use, and follow the game when another one boots.
-    .onChange(of: viewModel.bootDiskFile, initial: true) { _, diskFile in
+    .onChange(of: viewModel.game?.name, initial: true) { _, diskFile in
       cancelListening()
       editsGame = !gc.gameMappings.buttons(for: diskFile).isEmpty
     }

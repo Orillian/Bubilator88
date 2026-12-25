@@ -4,62 +4,8 @@ import Foundation
 
 // Control zones let a game with no mouse support be played with the mouse: a
 // rectangle on the 640×400 screen, clicked, types a registered key sequence.
-// Zones are grouped into named layouts, and each disk is assigned a layout.
-// Disks are identified by file name and D88 image name rather than by path
-// (which breaks when the file moves) or by content hash (which write-back
-// changes).
-
-/// Identifies a disk that a layout is assigned to.
-///
-/// Equality ignores letter case and Unicode normalization of the file name:
-/// macOS hands back decomposed (NFD) names for some volumes, and the same file
-/// copied elsewhere may differ only in case.
-nonisolated struct ClickZoneDiskKey: Codable, Hashable, Sendable {
-  var fileName: String
-  var imageName: String
-
-  init(fileName: String, imageName: String) {
-    self.fileName = fileName
-    self.imageName = imageName
-  }
-
-  /// The key for a mounted disk: the original archive's name for an
-  /// archive-backed disk (not the extracted cache file), and the name of the
-  /// D88 image currently selected in the drive.
-  init(info: MountedDiskInfo) {
-    let file = info.originArchiveURL?.lastPathComponent
-      ?? info.sourceURL?.lastPathComponent
-      ?? info.fileName
-    let image = info.imageNames.indices.contains(info.currentImageIndex)
-      ? info.imageNames[info.currentImageIndex] : ""
-    self.init(fileName: file, imageName: image)
-  }
-
-  private var normalized: (String, String) {
-    (fileName.precomposedStringWithCanonicalMapping.lowercased(),
-     imageName.precomposedStringWithCanonicalMapping)
-  }
-
-  static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.normalized == rhs.normalized
-  }
-
-  /// Whether both keys name the same file, whatever the image.
-  func isSameFile(as other: Self) -> Bool {
-    normalized.0 == other.normalized.0
-  }
-
-  func hash(into hasher: inout Hasher) {
-    let (f, i) = normalized
-    hasher.combine(f)
-    hasher.combine(i)
-  }
-
-  /// "file.d88 — IMAGE", or just the file name when the image has no name.
-  var displayName: String {
-    imageName.isEmpty ? fileName : "\(fileName) — \(imageName)"
-  }
-}
+// Zones are grouped into named layouts, and each game (`GameFile`) is assigned
+// a layout.
 
 /// One step of a zone's key sequence: the keys held together, how long they
 /// are held, and the pause before the next step. Keys are stored by their
@@ -234,8 +180,6 @@ nonisolated enum ClickZoneMouseButton: String, Codable, CaseIterable, Identifiab
     default: return nil
     }
   }
-
-  var isWheel: Bool { self == .wheelUp || self == .wheelDown }
 }
 
 /// A named set of zones and mouse-button bindings. Bundled presets and the
@@ -291,47 +235,34 @@ nonisolated struct ClickZoneLayout: Codable, Equatable, Identifiable, Sendable {
   }
 }
 
-/// Which layout a disk uses. One layout can serve several disks, such as
-/// every disk of a multi-disk game.
-nonisolated struct ClickZoneAssignment: Codable, Hashable, Sendable {
-  var disk: ClickZoneDiskKey
+/// Which layout a game uses. One layout can serve several games, or several
+/// boot disks of one.
+nonisolated struct ClickZoneAssignment: Hashable, Sendable {
+  /// The game's `GameFile.name`.
+  var file: String
   var layoutID: UUID
 }
 
-/// One file in the editor's disk list: its images, each of which can be
-/// assigned on its own, or all at once from the file's row.
-nonisolated struct ClickZoneDiskFile: Equatable, Identifiable {
-  let fileName: String
-  let images: [ClickZoneDiskKey]
+/// Up to 1.8.0 each image of a D88 file had an assignment of its own. The file
+/// keeps that form, with the image left empty, because an older version that
+/// cannot decode it would drop the user's layouts too.
+extension ClickZoneAssignment: Codable {
+  private enum CodingKeys: String, CodingKey { case disk, layoutID }
+  private struct Disk: Codable {
+    var fileName: String
+    var imageName: String
+  }
 
-  var id: String { fileName }
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    self.init(file: try c.decode(Disk.self, forKey: .disk).fileName,
+              layoutID: try c.decode(UUID.self, forKey: .layoutID))
+  }
 
-  /// The files to list: every mounted file with all of its images, whichever
-  /// drive holds it, then the files of `assigned` disks that are not mounted,
-  /// with just those disks.
-  static func list(mounted: [MountedDiskInfo], assigned: [ClickZoneDiskKey]) -> [ClickZoneDiskFile] {
-    var files: [ClickZoneDiskFile] = []
-    for info in mounted {
-      let current = ClickZoneDiskKey(info: info)
-      guard !files.contains(where: { $0.images.first?.isSameFile(as: current) ?? false }) else { continue }
-      // Images may share a name; they then share a key, so list it once.
-      var images: [ClickZoneDiskKey] = []
-      for name in info.imageNames {
-        let key = ClickZoneDiskKey(fileName: current.fileName, imageName: name)
-        if !images.contains(key) { images.append(key) }
-      }
-      files.append(ClickZoneDiskFile(fileName: current.fileName, images: images))
-    }
-    for disk in assigned {
-      if let i = files.firstIndex(where: { $0.images.first?.isSameFile(as: disk) ?? false }) {
-        if !files[i].images.contains(disk) {
-          files[i] = ClickZoneDiskFile(fileName: files[i].fileName, images: files[i].images + [disk])
-        }
-      } else {
-        files.append(ClickZoneDiskFile(fileName: disk.fileName, images: [disk]))
-      }
-    }
-    return files
+  func encode(to encoder: Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(Disk(fileName: file, imageName: ""), forKey: .disk)
+    try c.encode(layoutID, forKey: .layoutID)
   }
 }
 

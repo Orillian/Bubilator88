@@ -206,6 +206,9 @@ extension EmulatorViewModel {
     clearCDDisplay()
 
     if let setupError {
+      // The machine is reset and has whatever the setup got to mount.
+      rebuildDriveInfoFromScript(mounts: mounts)
+      identifyGame()
       renderScreen()
       showAlert(title: String(localized: "Script Playback Error",
                               comment: "Alert title: playing a .b88script failed"),
@@ -221,7 +224,7 @@ extension EmulatorViewModel {
     // mount produces, so image selection stays available from the Disk menu
     // during playback.
     rebuildDriveInfoFromScript(mounts: mounts)
-    noteBootDisk()
+    identifyGame()
     // Installed last, like `cancelScriptPlayback()` takes it out. From here on
     // the emulation thread ticks the player and notes its mounts, and an AI
     // agent's `run_frames` does so even before `start()`, so everything above

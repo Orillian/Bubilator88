@@ -2,18 +2,17 @@ import Bubilator88Core
 import Foundation
 import Logging
 
-/// An imported `.pat` file and the disks it is for.
+/// An imported `.pat` file and the games it is for.
 ///
 /// The file's text is kept rather than its path, so the codes survive the file
-/// moving or being deleted. Disks are matched by file name alone, like
-/// QUASI88's `<disk>.pat` lookup: a game's codes check memory before they
-/// write, so every image of the file can share them.
+/// moving or being deleted.
 nonisolated struct CheatSet: Codable, Equatable, Identifiable, Sendable {
   var id = UUID()
   /// The imported file's name, shown as the menu's heading.
   var name: String
   var text: String
-  /// Disk file names (`ClickZoneDiskKey.fileName`) this set applies to.
+  /// The names of the games (`GameFile.name`) this set applies to. Up to 1.8.0
+  /// it got the files in both drives.
   var diskFiles: [String]
   /// Indices of the groups switched on, remembered across launches.
   var enabledGroups: Set<Int> = []
@@ -21,17 +20,6 @@ nonisolated struct CheatSet: Codable, Equatable, Identifiable, Sendable {
   /// set follows the bundle: `CheatStore` replaces its text when the preset
   /// changes.
   var preset: String?
-
-  func applies(to fileName: String) -> Bool {
-    diskFiles.contains { Self.sameFile($0, fileName) }
-  }
-
-  /// File names match ignoring case and Unicode normalization, as
-  /// `ClickZoneDiskKey` does.
-  static func sameFile(_ a: String, _ b: String) -> Bool {
-    a.precomposedStringWithCanonicalMapping.lowercased()
-      == b.precomposedStringWithCanonicalMapping.lowercased()
-  }
 }
 
 /// A game's codes bundled with the app, in `.pat` form.
@@ -50,16 +38,9 @@ nonisolated struct CheatPreset: Codable, Equatable, Sendable {
 /// bundle has changed it.
 @Observable
 final class CheatStore {
-  static let shared = CheatStore(fileURL: defaultFileURL, presets: bundledPresets())
+  static let shared = CheatStore(fileURL: .appSupportFile("Cheats.json"), presets: bundledPresets())
 
   private static let log = Logger(label: "App.Cheats")
-
-  /// `~/Library/Application Support/Bubilator88/Cheats.json`
-  static var defaultFileURL: URL {
-    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-      .appendingPathComponent("Bubilator88", isDirectory: true)
-      .appendingPathComponent("Cheats.json")
-  }
 
   /// The presets in `CheatPresets.json`, sorted by title.
   static func bundledPresets() -> [CheatPreset] {
@@ -81,22 +62,20 @@ final class CheatStore {
   private(set) var sets: [CheatSet] = []
   /// Parsed groups by set, so menus do not reparse on every redraw.
   @ObservationIgnored private var parsed: [UUID: [PATGroup]] = [:]
-  private let fileURL: URL
+  private let file: JSONFile<StoredFile>
 
   init(fileURL: URL, presets: [CheatPreset] = []) {
-    self.fileURL = fileURL
+    file = JSONFile(url: fileURL)
     self.presets = presets
-    load()
+    sets = file.load()?.sets ?? []
+    if followPresets() { save() }
   }
 
-  /// The set for the first of `diskFiles` that has one. Callers pass drive 1
-  /// then drive 2, so the boot disk decides.
-  func set(for diskFiles: [String?]) -> CheatSet? {
-    for file in diskFiles {
-      guard let file else { continue }
-      if let found = sets.first(where: { $0.applies(to: file) }) { return found }
-    }
-    return nil
+  /// The set of `game`.
+  func set(for game: GameFile) -> CheatSet? {
+    game.names.lazy.compactMap { name in
+      self.sets.first { $0.diskFiles.contains { GameFile.sameName($0, name) } }
+    }.first
   }
 
   func groups(of set: CheatSet) -> [PATGroup] {
@@ -125,15 +104,15 @@ final class CheatStore {
       .map(\.element.codes)
   }
 
-  /// Add a set for `diskFiles`, all its groups off. The disks leave whatever
-  /// set they had, and a set left with no disks is dropped.
+  /// Add a set for `game`, all its groups off. The game leaves whatever set it
+  /// had, and a set left with no games is dropped.
   @discardableResult
-  func importSet(name: String, text: String, for diskFiles: [String], preset: String? = nil) -> CheatSet {
+  func importSet(name: String, text: String, for game: GameFile, preset: String? = nil) -> CheatSet {
     for i in sets.indices {
-      sets[i].diskFiles.removeAll { file in diskFiles.contains { CheatSet.sameFile($0, file) } }
+      sets[i].diskFiles.removeAll(where: game.matches)
     }
     sets.removeAll { $0.diskFiles.isEmpty }
-    let set = CheatSet(name: name, text: text, diskFiles: diskFiles, preset: preset)
+    let set = CheatSet(name: name, text: text, diskFiles: [game.name], preset: preset)
     sets.append(set)
     prune()
     save()
@@ -167,17 +146,6 @@ final class CheatStore {
     var sets: [CheatSet]
   }
 
-  private func load() {
-    guard let data = try? Data(contentsOf: fileURL) else { return }
-    do {
-      sets = try JSONDecoder().decode(StoredFile.self, from: data).sets
-    } catch {
-      Self.log.error("Failed to read \(fileURL.path): \(error)")
-      return
-    }
-    if followPresets() { save() }
-  }
-
   /// Bring sets made from a preset up to the bundled text. Groups stay on
   /// where a group of the same name survives. Returns whether anything
   /// changed.
@@ -207,14 +175,6 @@ final class CheatStore {
   }
 
   private func save() {
-    do {
-      try FileManager.default.createDirectory(
-        at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-      let encoder = JSONEncoder()
-      encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-      try encoder.encode(StoredFile(sets: sets)).write(to: fileURL, options: .atomic)
-    } catch {
-      Self.log.error("Failed to write \(fileURL.path): \(error)")
-    }
+    file.save(StoredFile(sets: sets))
   }
 }
