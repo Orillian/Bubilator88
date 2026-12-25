@@ -786,6 +786,16 @@
         }
       }
     },
+    "All Games" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共通"
+          }
+        }
+      }
+    },
     "All Off" : {
       "localizations" : {
         "ja" : {
@@ -878,6 +888,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "モノラルFM出力にコーラスエフェクトを適用してステレオ感を拡張します。"
+          }
+        }
+      }
+    },
+    "Applies To" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対象"
           }
         }
       }
@@ -7689,6 +7709,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "操作領域に使う"
+          }
+        }
+      }
+    },
+    "Use the Mapping for All Games" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共通の割り当てに戻す"
           }
         }
       }

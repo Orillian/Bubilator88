@@ -221,6 +221,7 @@ extension EmulatorViewModel {
     // mount produces, so image selection stays available from the Disk menu
     // during playback.
     rebuildDriveInfoFromScript(mounts: mounts)
+    noteBootDisk()
     // Installed last, like `cancelScriptPlayback()` takes it out. From here on
     // the emulation thread ticks the player and notes its mounts, and an AI
     // agent's `run_frames` does so even before `start()`, so everything above

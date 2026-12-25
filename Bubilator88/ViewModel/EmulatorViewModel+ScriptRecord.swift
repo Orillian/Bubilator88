@@ -67,6 +67,7 @@ extension EmulatorViewModel {
     }
 
     clearCDDisplay()
+    noteBootDisk()
 
     isRecordingScript = true
     renderScreen()
