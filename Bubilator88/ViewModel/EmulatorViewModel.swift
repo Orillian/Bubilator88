@@ -955,6 +955,13 @@ final class EmulatorViewModel {
   let rewindSound = RewindSound()
   let gameController = GameControllerManager()
 
+  /// The file that was in drive 1 when the machine booted: the game, as far as
+  /// controller mappings go. Swapping disks mid-game leaves it alone. See
+  /// `noteBootDisk()`.
+  var bootDiskFile: String? {
+    didSet { gameController.gameDiskFile = bootDiskFile }
+  }
+
   /// Runs OCR on the live screen for every feature that reads it.
   @ObservationIgnored let screenReader: ScreenReader
 
@@ -1514,6 +1521,7 @@ final class EmulatorViewModel {
     clearRewindBuffer()
     renderScreen()
     noteGameBooted()
+    noteBootDisk()
     if wasRunning { start() }
   }
 
@@ -1582,7 +1590,8 @@ final class EmulatorViewModel {
         tapeFormatT88: s.pc88.isTapeLoaded ? (self.tapeFormat == .t88) : nil,
         cdName: s.pc88.isCDMounted ? self.cdName : nil,
         cdSourceURL: s.pc88.isCDMounted ? self.cdSourceURL?.path(percentEncoded: false) : nil,
-        promptedSetup: promptedSetup
+        promptedSetup: promptedSetup,
+        bootDiskFile: bootDiskFile
       )
       let metaJSON = try? JSONEncoder().encode(meta)
       // Thumbnail and app metadata go inside the .b88s so the file stands on
@@ -1742,6 +1751,7 @@ final class EmulatorViewModel {
     }
     tapeProgress = restored.tapeProgress
     restoreCD(from: meta)
+    if let saved = meta?.bootDiskFile { bootDiskFile = saved } else { noteBootDisk() }
     activeClock8MHz = restored.clock8MHz
     renderScreen()
     clearRewindBuffer()

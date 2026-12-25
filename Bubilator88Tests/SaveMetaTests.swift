@@ -70,6 +70,17 @@ struct SaveMetaTests {
     #expect(decoded.disk1 == nil)
   }
 
+  @Test("SaveMeta keeps the boot disk, and older JSON without it still decodes")
+  func saveMetaBootDisk() throws {
+    let meta = SaveMeta(bootMode: "N88-BASIC V2", clock8MHz: false, bootDiskFile: "Ys.d88")
+    let decoded = try JSONDecoder().decode(SaveMeta.self, from: JSONEncoder().encode(meta))
+    #expect(decoded.bootDiskFile == "Ys.d88")
+
+    let old = try JSONDecoder().decode(
+      SaveMeta.self, from: Data(#"{"bootMode":"N88-BASIC V2","clock8MHz":false}"#.utf8))
+    #expect(old.bootDiskFile == nil)
+  }
+
   // MARK: - RecentDiskEntry equality
 
   @Test("RecentDiskEntry equality is based on filePath only")

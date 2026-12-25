@@ -50,4 +50,8 @@ struct SaveMeta: Codable {
   /// Set when `bootMode` and `clock8MHz` are what a message on screen asked
   /// for, so that loading does not make them the user's settings.
   var promptedSetup: PromptedSetup?
+  /// The file in drive 1 at the last boot (`EmulatorViewModel.bootDiskFile`),
+  /// which a disk swapped in since does not change. Optional so older states
+  /// decode; they go by the disk in drive 1.
+  var bootDiskFile: String?
 }

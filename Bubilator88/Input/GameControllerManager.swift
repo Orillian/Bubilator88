@@ -277,6 +277,11 @@ struct ControllerButtonMapping: Codable, Equatable {
   func action(for button: ControllerButton) -> ButtonAction {
     buttons[button.rawValue] ?? Self.defaults[button.rawValue] ?? .none
   }
+
+  /// This mapping with a game's own buttons (`ControllerMappingStore`) on top.
+  func overlaid(with gameButtons: [String: ButtonAction]) -> ControllerButtonMapping {
+    ControllerButtonMapping(buttons: buttons.merging(gameButtons) { _, game in game })
+  }
 }
 
 // MARK: - PC-8801 Key List (for mapping UI picker)
@@ -448,6 +453,19 @@ final class GameControllerManager {
 
   private weak var viewModel: EmulatorViewModel?
   private var activeController: GCController?
+
+  /// Mappings kept for single games.
+  let gameMappings: ControllerMappingStore
+  /// The running game's disk file, set by `EmulatorViewModel.bootDiskFile`.
+  var gameDiskFile: String? {
+    // Reconfiguring releases held keys, so only for another game.
+    didSet { if gameDiskFile != oldValue { reconfigureHandlers() } }
+  }
+
+  init(gameMappings: ControllerMappingStore = .shared) {
+    self.gameMappings = gameMappings
+  }
+
   /// Assigned on the main actor when a controller connects or disconnects, and
   /// read from the emulation thread every frame. The lock guards the reference
   /// itself — an unsynchronized optional-class read/write is retain/release
@@ -585,12 +603,18 @@ final class GameControllerManager {
     configureController(controller)
   }
 
-  /// Get the mapping for a controller type (by productCategory).
+  /// Get the shared mapping for a controller type (by productCategory).
   func mapping(for productCategory: String) -> ControllerButtonMapping {
     Settings.shared.controllerMappings[productCategory] ?? ControllerButtonMapping()
   }
 
-  /// Save a mapping for a controller type.
+  /// The mapping in use for a controller type: the shared one with the running
+  /// game's buttons on top.
+  func effectiveMapping(for productCategory: String) -> ControllerButtonMapping {
+    mapping(for: productCategory).overlaid(with: gameMappings.buttons(for: gameDiskFile))
+  }
+
+  /// Save the shared mapping for a controller type.
   func setMapping(_ mapping: ControllerButtonMapping, for productCategory: String) {
     var mappings = Settings.shared.controllerMappings
     mappings[productCategory] = mapping
@@ -599,6 +623,24 @@ final class GameControllerManager {
     if activeController?.productCategory == productCategory {
       reconfigureHandlers()
     }
+  }
+
+  /// Map `button` to `action` for the game on `diskFile` alone.
+  func setGameAction(_ action: ButtonAction, for button: ControllerButton, diskFile: String) {
+    gameMappings.setAction(action, for: button, diskFile: diskFile)
+    reconfigureHandlers()
+  }
+
+  /// Let `button` follow the shared mapping again for the game on `diskFile`.
+  func removeGameAction(for button: ControllerButton, diskFile: String) {
+    gameMappings.removeAction(for: button, diskFile: diskFile)
+    reconfigureHandlers()
+  }
+
+  /// Let every button follow the shared mapping again for the game on `diskFile`.
+  func removeGameMapping(diskFile: String) {
+    gameMappings.removeGame(diskFile: diskFile)
+    reconfigureHandlers()
   }
 
   // MARK: - Connect / Disconnect
@@ -695,7 +737,7 @@ final class GameControllerManager {
     // GCController will not re-emit pressed=false for currently-held buttons after rebind.
     releaseAllKeys()
 
-    let m = mapping(for: controller.productCategory)
+    let m = effectiveMapping(for: controller.productCategory)
 
     // D-pad
     gamepad.dpad.up.pressedChangedHandler = { [weak self] _, _, pressed in
