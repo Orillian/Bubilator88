@@ -8,8 +8,9 @@ using Windows.Storage;
 namespace Bubilator88.Windows;
 
 // Drag and drop: a disk image dropped on the window is mounted as the Disk
-// menu's "Drive 1&2" does (image 0 → drive 1, image 1 → drive 2). Like that
-// menu item it only inserts; Reset boots it.
+// menu's "Drive 1&2" does (image 0 → drive 1, image 1 → drive 2), and
+// two images dropped together go one into each drive. The machine then boots
+// from a power cycle unless the settings say otherwise.
 public sealed partial class MainWindow
 {
     /// <summary>Extensions the shell can mount today (the Disk menu's pickers
@@ -47,20 +48,23 @@ public sealed partial class MainWindow
         try
         {
             var items = await e.DataView.GetStorageItemsAsync();
-            if (items.Count != 1 || items[0] is not StorageFile file)
+            var files = items.OfType<StorageFile>().ToList();
+            // Only disk images pair up; a playlist fills both drives itself.
+            if (files.Count != items.Count || files.Count is not (1 or 2) ||
+                (files.Count == 2 && files.Any(f => M3UPlaylist.IsPlaylist(f.Path))))
             {
-                ShowError("Drop one disk image or playlist at a time.");   // as on macOS
+                ShowError("Drop one disk image or playlist, or two disk images, at a time.");
                 return;
             }
-            if (!IsDroppableDisk(file.Path))
+            if (files.Find(f => !IsDroppableDisk(f.Path)) is { } unsupported)
             {
-                ShowError($"Unsupported file type: {file.Name}");
+                ShowError($"Unsupported file type: {unsupported.Name}");
                 return;
             }
-            bool mounted = MountBothFromPath(file.Path);   // routes a playlist itself
-            // A dropped disk boots from a cold start, as on macOS (a plain
-            // menu mount only inserts).
-            if (mounted && _coldBootOnDrop) ResetMachine(cold: true);
+            bool mounted = MountDisks(files.Select(f => f.Path).ToList());
+            // A dropped disk boots from a cold start, as on macOS; Auto Boot
+            // (a hot reset) covers the menu mounts only.
+            if (mounted && _coldBootOnDrop) ResetAndRun(cold: true);
         }
         catch (Exception ex)
         {

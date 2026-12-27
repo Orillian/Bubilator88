@@ -65,6 +65,38 @@ namespace Bubilator88.Windows.Tests
             finally { NativeApi.b88_destroy(handle); }
         }
 
+        /// <summary>The core holds a disk put in over another for a moment before
+        /// it is seated; a reset right after the mount must still boot from it.</summary>
+        [NativeMcpFact]
+        public void Configure_RightAfterSwappingDisks_BootsFromTheNewDisk()
+        {
+            using var host = new EmulatorHost();
+            using var resource = typeof(NativeMediaTests).Assembly
+                .GetManifestResourceStream("Bubilator88.BlankDisks.2DD-basic.d88.gz")!;
+            using var gzip = new System.IO.Compression.GZipStream(resource, System.IO.Compression.CompressionMode.Decompress);
+            using var buffer = new MemoryStream();
+            gzip.CopyTo(buffer);
+            byte[] disk = buffer.ToArray();
+            bool BootsFromRom() => (NativeApi.b88_get_dipsw2(host.HandleForTests) & NativeApi.DipSw2_RomBoot) != 0;
+            void Configure(LaunchBootStrap? strap = null) =>
+                host.Configure(true, NativeApi.DipSw1_N88, NativeApi.DipSw2_V2, preserveRam: true, bootStrap: strap);
+
+            Configure();
+            Assert.True(BootsFromRom());   // no disk
+
+            Assert.True(host.MountDisk(0, disk) > 0);
+            Configure();
+            Assert.False(BootsFromRom());
+
+            for (int i = 0; i < 3; i++) NativeApi.b88_run_frame(host.HandleForTests);
+            Assert.True(host.MountDisk(0, disk) > 0);   // over the disk that is in
+            Configure();
+            Assert.False(BootsFromRom());
+
+            Configure(LaunchBootStrap.Rom);
+            Assert.True(BootsFromRom());
+        }
+
         [NativeMcpFact]
         public void Vgm_StopReturnsAFileWithTheGameNameOnlyWhileLogging()
         {
