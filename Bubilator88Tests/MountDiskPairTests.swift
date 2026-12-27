@@ -230,4 +230,41 @@ struct MountDiskPairTests {
       #expect(vm.wantsToRun)
     }
   }
+
+  @Test("Drive 1&2 > Mount and Reset resets with Auto Boot off or a CD in, but not after a bad file")
+  func mountBothAndReset() throws {
+    let saved = Settings.shared.diskAutoBoot
+    let wasStored = UserDefaults.standard.object(forKey: "diskAutoBoot") != nil
+    defer {
+      Settings.shared.diskAutoBoot = saved
+      if !wasStored { UserDefaults.standard.removeObject(forKey: "diskAutoBoot") }
+    }
+    try withFolder { folder in
+      let disk = try writeD88("A.d88", images: ["A"], in: folder)
+      let bad = folder.appending(component: "B.d88")
+      try Data([1, 2, 3]).write(to: bad)
+      Settings.shared.diskAutoBoot = false
+
+      let vm = EmulatorViewModel()
+      defer { vm.stop() }
+      vm.openDisks(urls: [bad], thenReset: true)
+      #expect(!vm.wantsToRun)
+
+      // A panel cancelled after Mount and Reset... leaves its request behind;
+      // Recent Files must not pick it up.
+      vm.diskPickerResets = true
+      vm.openDisks(urls: [disk])
+      #expect(!vm.wantsToRun)
+
+      vm.openDisks(urls: [disk], thenReset: true)
+      #expect(vm.drive0Name == "A")
+      #expect(vm.wantsToRun)
+
+      let withCD = EmulatorViewModel()
+      defer { withCD.stop() }
+      withCD.isCDMounted = true
+      withCD.openDisks(urls: [disk], thenReset: true)
+      #expect(withCD.wantsToRun)
+    }
+  }
 }

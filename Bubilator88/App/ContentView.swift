@@ -235,7 +235,7 @@ struct ContentView: View {
       if case .success(let urls) = result, let url = urls.first {
         OpenPanelFolders.shared.remember(file: url, for: .disk)
         if viewModel.diskPickerDrive == -1 {
-          viewModel.openDisks(urls: urls)
+          viewModel.openDisks(urls: urls, thenReset: viewModel.diskPickerResets)
         } else {
           viewModel.openDisk(url: url, drive: viewModel.diskPickerDrive)
         }
