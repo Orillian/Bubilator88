@@ -859,12 +859,13 @@ public sealed partial class MainWindow : Window
     }
 
     /// Open one or two files from Drive 1&2 > Mount… or Recent Files: mount them in
-    /// both drives, then reset when Disk > Auto Boot is on, so the machine boots
-    /// from them. macOS (openDisks) also holds the reset back with a CD in or while a
-    /// script is being recorded; this shell has neither.
-    private void OpenDisks(IReadOnlyList<string> paths)
+    /// both drives, then reset when Disk > Auto Boot is on or
+    /// <paramref name="thenReset"/> (Mount and Reset…) asks for it this once, so
+    /// the machine boots from them. macOS (openDisks) also holds Auto Boot's reset
+    /// back with a CD in or while a script is being recorded; this shell has neither.
+    private void OpenDisks(IReadOnlyList<string> paths, bool thenReset = false)
     {
-        if (MountDisks(paths) && _diskAutoBoot) ResetAndRun(cold: false);
+        if (MountDisks(paths) && (thenReset || _diskAutoBoot)) ResetAndRun(cold: false);
     }
 
     /// Mount one file across both drives, or two files with one in each drive.
@@ -1155,6 +1156,14 @@ public sealed partial class MainWindow : Window
         mount.Click += async (_, _) => await MountBothAsync();
         BothSub.Items.Add(mount);
 
+        var mountAndReset = new MenuFlyoutItem
+        {
+            Text = "Mount and Reset…",
+            KeyboardAcceleratorTextOverride = "Ctrl+Alt+3",
+        };
+        mountAndReset.Click += async (_, _) => await MountBothAsync(thenReset: true);
+        BothSub.Items.Add(mountAndReset);
+
         var eject = new MenuFlyoutItem
         {
             Text = "Eject",
@@ -1185,7 +1194,7 @@ public sealed partial class MainWindow : Window
         RecentSub.Items.Add(clear);
     }
 
-    private async Task MountBothAsync()
+    private async Task MountBothAsync(bool thenReset = false)
     {
         if (_host is null) return;
         var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
@@ -1194,7 +1203,7 @@ public sealed partial class MainWindow : Window
         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
         // Two files go one into each drive.
         var files = await picker.PickMultipleFilesAsync();
-        OpenDisks(files.Select(f => f.Path).ToList());
+        OpenDisks(files.Select(f => f.Path).ToList(), thenReset);
     }
 
     private void UpdateDiskStatus()
@@ -2182,6 +2191,8 @@ public sealed partial class MainWindow : Window
         // Mount and Reset…: Mount…'s chord plus Alt, as macOS adds Option (⌥⌘1, ⌥⌘2).
         if (key is VirtualKey.Number1 or VirtualKey.Number2 && KeyHeld(VkMenu))
             return () => _ = MountDriveAsync(key == VirtualKey.Number1 ? 0 : 1, thenReset: true);
+        if (key == VirtualKey.Number3 && KeyHeld(VkMenu))
+            return () => _ = MountBothAsync(thenReset: true);
         // Checked before the plain Ctrl+R (Reset) below; macOS uses Cmd+Shift+R.
         if (key == VirtualKey.R && KeyHeld(0x10)) // VK_SHIFT
             return () => OnToggleRecording(this, EmptyArgs);
