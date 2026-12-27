@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="AppleTitle" content="Getting Started">
-    <meta name="description" content="Prepare ROM files, boot Bubilator88, show your game in Discord, and use Boot Mode and CPU Clock">
-    <meta name="keywords" content="ROM, pbios, setup, boot, Boot Mode, CPU Clock, N88-BASIC, N80.ROM, DISK.ROM, extended RAM, monitor type, 24kHz, 15kHz, memory wait, reset, Power Cycle, launch arguments, command line, URL scheme, archive, Discord, Rich Presence">
+    <meta name="description" content="Prepare ROM files, boot Bubilator88, show your game in Discord, and use Boot Mode, CPU Clock, Automation and the PCG-8800">
+    <meta name="keywords" content="ROM, pbios, setup, boot, Boot Mode, CPU Clock, N88-BASIC, N80.ROM, DISK.ROM, extended RAM, monitor type, 24kHz, 15kHz, memory wait, PCG-8800, PCG, automation, fast forward, switch mode, swap disks, reset, Power Cycle, launch arguments, command line, URL scheme, archive, Discord, Rich Presence">
     <meta name="robots" content="index">
     <title>Getting Started</title>
     <link rel="stylesheet" href="../../shrd/helpstyle.css">
@@ -108,6 +108,15 @@
     <h2>CPU Clock</h2>
     <p>Use <strong>Emulator &gt; CPU Clock</strong> to switch between <strong>8 MHz</strong> and <strong>4 MHz</strong>. The setting is independent of Boot Mode, persists across launches, and is shown in the status bar.</p>
 
+    <a name="automation"></a>
+    <h2>Automation</h2>
+    <p>Everything in <strong>Emulator &gt; Automation</strong> is off by default.</p>
+    <ul>
+        <li><strong>Fast Forward While Loading</strong> — Runs faster automatically while a disk loads with a still picture and no sound. It does nothing during audio or video recording (VGM recording is fine).</li>
+        <li><strong>Switch Mode and Clock Automatically</strong> — When a message such as “Please set V2 mode” stays on screen for a few seconds, switches to that mode or clock and resets. Your settings stay as they are.</li>
+        <li><strong>Swap Disks Automatically</strong> — When a message such as “Insert disk B in drive 2” stays on screen for a few seconds, puts that disk of the same file in the drive. User disks are left to you.</li>
+    </ul>
+
     <h2>Extended RAM</h2>
     <p>Choose a capacity from <strong>Bubilator88 &gt; Settings &gt; Machine &gt; Extended RAM</strong>. Changes take effect on the next reset.</p>
     <table>
@@ -128,6 +137,9 @@
 
     <h2>Memory Wait</h2>
     <p>Toggle this at <strong>Bubilator88 &gt; Settings &gt; Machine &gt; Memory Wait</strong>. This corresponds to DIP SW1-6 on real hardware: enabling it adds one wait state to main memory and text VRAM accesses, slowing the machine slightly. Off on a factory-default PC-8801. Changes take effect on the next reset.</p>
+
+    <h2>PCG-8800</h2>
+    <p>Turn HAL Laboratory's PCG-8800 on or off at <strong>Bubilator88 &gt; Settings &gt; Machine &gt; PCG-8800</strong> (on by default). It lets software redefine the shapes of characters and adds three-voice sound. Turn it off for software that misbehaves with it, or to see a game without its PCG characters. Changes take effect on the next reset.</p>
 
     <h2>Launch Arguments</h2>
     <p>An external launcher or a terminal can start Bubilator88 with a disk and a boot mode already selected. The argument format matches QUASI88: list options such as <code>-v2</code> / <code>-v1h</code> / <code>-v1s</code> / <code>-n</code> (boot mode), <code>-4mhz</code> / <code>-8mhz</code> (CPU clock), <code>-24k</code> / <code>-15k</code> (monitor type), and <code>-mem_wait</code> / <code>-mem_nowait</code> (memory wait), and <code>-extram 0</code> / <code>1</code> / <code>8</code> (extended RAM: none, 128KB, 1MB), and <code>-pcg</code> / <code>-nopcg</code> (PCG-8800 fitted or not) alongside the path of the disk to open.</p>

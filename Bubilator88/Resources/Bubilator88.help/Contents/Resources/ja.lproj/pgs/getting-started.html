@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="AppleTitle" content="Getting Started">
-    <meta name="description" content="ROM ファイルの準備、起動、Discord への表示、ブートモードと CPUクロックの使い方">
-    <meta name="keywords" content="ROM, pbios, セットアップ, 起動, ブートモード, CPUクロック, N88-BASIC, N80.ROM, DISK.ROM, 拡張RAM, モニタタイプ, 24kHz, 15kHz, メモリウェイト, リセット, 電源を入れ直す, 起動引数, コマンドライン, URL スキーム, アーカイブ, Discord, Rich Presence">
+    <meta name="description" content="ROM ファイルの準備、起動、Discord への表示、ブートモードと CPUクロック、自動化、PCG-8800 の使い方">
+    <meta name="keywords" content="ROM, pbios, セットアップ, 起動, ブートモード, CPUクロック, N88-BASIC, N80.ROM, DISK.ROM, 拡張RAM, モニタタイプ, 24kHz, 15kHz, メモリウェイト, PCG-8800, PCG, 自動化, 早送り, 自動切替, 自動交換, リセット, 電源を入れ直す, 起動引数, コマンドライン, URL スキーム, アーカイブ, Discord, Rich Presence">
     <meta name="robots" content="index">
     <title>はじめに</title>
     <link rel="stylesheet" href="../../shrd/helpstyle.css">
@@ -109,6 +109,15 @@
     <h2>CPUクロック</h2>
     <p><strong>エミュレータ &gt; CPUクロック</strong> で <strong>8 MHz</strong> と <strong>4 MHz</strong> を切り替えられます。設定は次回起動後も保持され、ステータスバーにも現在値が表示されます。</p>
 
+    <a name="automation"></a>
+    <h2>自動化</h2>
+    <p><strong>エミュレータ &gt; 自動化</strong> の項目は、どれも初期値はオフです。</p>
+    <ul>
+        <li><strong>ロード中は早送り</strong> — 画面が動かず音も鳴らないディスクの読み込み中だけ、自動で高速に動作します。録音中と録画中は働きません（VGM 録音を除く）。</li>
+        <li><strong>モードとクロックを自動切替</strong> — 「V2 モードで起動してください」などの案内が画面に数秒間出たとき、そのモードやクロックに切り替えてリセットします。設定は変わりません。</li>
+        <li><strong>ディスクを自動交換</strong> — 「ドライブ2にディスクBを入れてください」などの案内が画面に数秒間出たとき、同じファイルの中のそのディスクに交換します。ユーザーディスクは交換しません。</li>
+    </ul>
+
     <h2>拡張RAM</h2>
     <p><strong>Bubilator88 &gt; 設定 &gt; 本体 &gt; 拡張RAM</strong> で容量を選択できます。設定変更は次回リセット時に反映されます。</p>
     <table>
@@ -129,6 +138,9 @@
 
     <h2>メモリウェイト</h2>
     <p><strong>Bubilator88 &gt; 設定 &gt; 本体 &gt; メモリウェイト</strong> で切り替えられます。実機の DIP SW1-6 に相当し、有効にするとメインメモリとテキスト VRAM へのアクセスに 1 ウェイトが加わり、動作がわずかに遅くなります。工場出荷時の PC-8801 では無効（オフ）です。設定変更は次回リセット時に反映されます。</p>
+
+    <h2>PCG-8800</h2>
+    <p><strong>Bubilator88 &gt; 設定 &gt; 本体 &gt; PCG-8800</strong> で、HAL 研究所の PCG-8800 を付けるかどうかを切り替えられます（初期値はオン）。文字の形をソフトが自由に定義できるようになり、3 音のサウンドも加わります。うまく動かないソフトがあるときや、PCG の文字を使わない画面で遊びたいときはオフにしてください。設定変更は次回リセット時に反映されます。</p>
 
     <h2>起動引数で開く</h2>
     <p>外部のランチャーやターミナルから、ディスクとブートモードを指定して起動できます。引数の書式は QUASI88 と同じで、<code>-v2</code> / <code>-v1h</code> / <code>-v1s</code> / <code>-n</code>（ブートモード）、<code>-4mhz</code> / <code>-8mhz</code>（CPUクロック）、<code>-24k</code> / <code>-15k</code>（モニタタイプ）、<code>-mem_wait</code> / <code>-mem_nowait</code>（メモリウェイト）、<code>-extram 0</code> / <code>1</code> / <code>8</code>（拡張RAM なし / 128KB / 1MB）、<code>-pcg</code> / <code>-nopcg</code>（PCG-8800 の有無）などを、開きたいディスクのパスと並べて指定します。</p>
