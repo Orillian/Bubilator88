@@ -44,6 +44,7 @@ internal sealed class EmulationLoop : IDisposable
     // Set when the loop resumes, so the pacer does not try to make up for the
     // wall-clock time that passed while it was parked.
     private bool _pacingNeedsReset = true;
+    private bool _backlogDropped;
     private Thread? _thread;
 
     public EmulationLoop(Action<int> step) => _step = step;
@@ -72,6 +73,19 @@ internal sealed class EmulationLoop : IDisposable
     public void SetTickInterval(double seconds)
     {
         lock (_lock) _tickInterval = seconds;
+    }
+
+    /// <summary>
+    /// Forget how far the loop has fallen behind, and go on from now.
+    ///
+    /// For ticks that may take longer than their interval on purpose
+    /// (<see cref="LoadFastForward"/>): replaying the lag afterwards would rush
+    /// the game. Being ahead is kept, so calling this every tick still leaves
+    /// it paced.
+    /// </summary>
+    public void DropBacklog()
+    {
+        lock (_lock) _backlogDropped = true;
     }
 
     /// <summary>
@@ -169,6 +183,11 @@ internal sealed class EmulationLoop : IDisposable
                 {
                     _pacingNeedsReset = false;
                     nextDue = Now();
+                }
+                if (_backlogDropped)
+                {
+                    _backlogDropped = false;
+                    nextDue = Math.Max(nextDue, Now());
                 }
                 interval = _tickInterval;
                 batch = _framesPerStep;

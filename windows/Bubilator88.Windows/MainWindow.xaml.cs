@@ -71,6 +71,8 @@ public sealed partial class MainWindow : Window
     private WindowPosition? _windowPosition;
     private int _windowScale = 2;   // ×1/×2/×4, persisted
     private int _emulationSpeed = 1; // fast-forward multiplier: 1/2/4/8/16
+    private bool _autoFastForward;   // matches macOS Settings.autoFastForward default (off)
+    private volatile bool _fastForwardingLoad;   // set by the emulation thread, for RunStateLed
     private string _videoFilter = "None";   // None/Linear/Bicubic/CRT/xBRZ/Enhanced
     private bool _scanlineEnabled;           // scanline overlay (None/Linear/Bicubic only)
 
@@ -114,7 +116,9 @@ public sealed partial class MainWindow : Window
     private readonly SolidColorBrush _ledOn = new(Microsoft.UI.Colors.Red);
     private readonly SolidColorBrush _ledOff = new(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
     // Run-state LED (mirrors the macOS status-bar dot): green = running, gray = paused.
+    // Orange while a load is being skipped (LoadFastForward).
     private readonly SolidColorBrush _runLed = new(Microsoft.UI.Colors.LimeGreen);
+    private readonly SolidColorBrush _fastLed = new(Microsoft.UI.Colors.Orange);
     private readonly SolidColorBrush _pausedLed = new(Microsoft.UI.Colors.Gray);
 
     [DllImport("user32.dll")]
@@ -214,6 +218,8 @@ public sealed partial class MainWindow : Window
             _host.AudioBufferMs = _audioBufferMs;   // adaptive-rate target latency
             _host.SetPseudoStereo(_pseudoStereo);
             _host.SetCdMix(_cdMix);
+            _host.AutoFastForward = _autoFastForward;
+            AutoFastForwardItem.IsChecked = _autoFastForward;
 
             LoadRecent();
 
@@ -383,6 +389,12 @@ public sealed partial class MainWindow : Window
     {
         EmulatorHost host = _host!;
 
+        if (UpdateLoadFastForward(host, batch))
+        {
+            RunLoadFastForward(host, batch);
+            return;
+        }
+
         if (batch == 1)
         {
             // At x1 the frame runs in slices, one per tick (mirrors macOS's
@@ -398,6 +410,7 @@ public sealed partial class MainWindow : Window
                 if (ended)
                 {
                     _sliceIndex = 0;
+                    CollectDiskEvents(host, frames: 1);
                     FinishFrame(host);
                 }
                 else
@@ -432,6 +445,7 @@ public sealed partial class MainWindow : Window
                 _sliceIndex = 0;
                 if (i == batch - 1)
                 {
+                    CollectDiskEvents(host, batch);
                     FinishFrame(host);
                     _loop.SetTickInterval(1.0 / host.FrameRate);
                 }
@@ -439,13 +453,75 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// Whether to skip through a load now. The detector starts over while it may
+    /// not: a WAV recording needs every sample that is played, and from x8 up the
+    /// loop already runs at least this fast. (Emulation thread.)
+    private bool UpdateLoadFastForward(EmulatorHost host, int batch)
+    {
+        lock (host.SyncRoot)
+        {
+            if (batch >= LoadFastForward.Speed || host.AudioRecorder is not null)
+                host.ResetLoadFastForward();
+            return host.IsLoadingQuietly;
+        }
+    }
+
+    /// One tick of the load fast forward (mirrors macOS runLoadFastForward): up to
+    /// <see cref="LoadFastForward.Speed"/> machine frames, ending early on the
+    /// frame where the load ends.
+    ///
+    /// The frames are silent, so only as many as keep the queue filled go to
+    /// XAudio2; the rest would pile up as latency. That is more than what the tick
+    /// would have played when it overran: a queue left short could only be
+    /// refilled slowly by x1 play. The frame that ends the load with a sound is
+    /// that sound's first, and always goes out.
+    private void RunLoadFastForward(EmulatorHost host, int batch)
+    {
+        for (int i = 0; i < LoadFastForward.Speed; i++)
+        {
+            // The UI gets its turn between frames, also when ticks overrun and
+            // follow each other at once. What it does there (a key press, a reset,
+            // starting a recording) ends the skip.
+            EmulatorHost.LetWaitersIn();
+            lock (host.SyncRoot)
+            {
+                if (!_loop!.ShouldRun) return;
+                UpdateLoadFastForward(host, batch);
+                host.RunFrame();
+                _sliceIndex = 0;
+                int pairs = host.TakeAudio();
+                CollectDiskEvents(host, frames: 1);
+                bool ended = !host.IsLoadingQuietly;
+                if (_audio is not null
+                    && (ended || host.IsAudioShort(_audio)))
+                    host.PlayAudio(_audio, pairs);
+                if (!ended && i < LoadFastForward.Speed - 1) continue;
+
+                FinishFrame(host);
+                _loop.SetTickInterval(1.0 / host.FrameRate);
+                // Eight frames may not fit in one tick. Catching up once the load
+                // is over would rush the game through the first sound.
+                _loop.DropBacklog();
+                return;
+            }
+        }
+    }
+
     /// The frame-end half of a tick (emulation thread, host lock held): render
-    /// and publish the frame, and collect the FDD LED / sound events for the UI.
+    /// and publish the frame, and let the load detector see it.
     private void FinishFrame(EmulatorHost host)
     {
         host.Render(blinkCursor: true);
         _frames.Publish(host.Pixels, host.Is400Line);
+        host.NoteLoadPicture(host.Pixels);
+        _fastForwardingLoad = host.IsLoadingQuietly;
+    }
 
+    /// Collect the FDD LED / sound events of the last <paramref name="frames"/>
+    /// machine frames for the UI, and tell the load detector that they ended
+    /// (emulation thread, host lock held).
+    private void CollectDiskEvents(EmulatorHost host, int frames)
+    {
         host.SampleDiskAccess(out bool d0, out bool d1);
         host.SampleFddSoundEvents(out int seek0, out int seek1, out bool read0, out bool read1);
         lock (_diskEventsLock)
@@ -457,6 +533,7 @@ public sealed partial class MainWindow : Window
             _pendingRead0 |= read0;
             _pendingRead1 |= read1;
         }
+        host.NoteLoadFrames(frames, diskRead: read0 || read1);
     }
 
     /// Render the current machine state and publish it outside the loop — for
@@ -500,7 +577,14 @@ public sealed partial class MainWindow : Window
             _needsRepresent = false;
             _screen.Present(_lastFrame.Pixels, _lastFrame.Is400Line);
         }
+        UpdateRunStateLed();
         UpdateFps(dt);
+    }
+
+    private void UpdateRunStateLed()
+    {
+        Brush target = _paused ? _pausedLed : _fastForwardingLoad ? _fastLed : _runLed;
+        if (!ReferenceEquals(RunStateLed.Fill, target)) RunStateLed.Fill = target;
     }
 
     private void SampleAndDecayLeds()
@@ -602,7 +686,7 @@ public sealed partial class MainWindow : Window
         if (_paused) _loop?.Stop(() => { lock (host.SyncRoot) { } });
         else _loop?.Start();
         PauseResumeItem.Text = _paused ? "Resume" : "Pause";
-        RunStateLed.Fill = _paused ? _pausedLed : _runLed;
+        UpdateRunStateLed();
 
         // Mirrors macOS's EmulatorViewModel.stop()/start(), which tear down and
         // rebuild fddSound on every pause/resume rather than leaving it idling.
@@ -1168,6 +1252,7 @@ public sealed partial class MainWindow : Window
         public string FddSoundDeviceId { get; set; } = ""; // "" = System Default; matches macOS fddSoundDeviceUID
         public bool PseudoStereo { get; set; }   // matches macOS Settings.pseudoStereo default (off)
         public bool CdMix { get; set; }          // matches macOS Settings.cdMix default (off)
+        public bool AutoFastForward { get; set; }   // matches macOS Settings.autoFastForward default (off)
         public bool ColdBootOnDrop { get; set; } = true;   // matches macOS Settings.coldBootOnDrop default (on)
         public bool GameControllerEnabled { get; set; } = true;   // matches macOS Settings.gameControllerEnabled default
         public ControllerButtonMapping? ControllerMapping { get; set; }   // null = use defaults
@@ -1239,6 +1324,7 @@ public sealed partial class MainWindow : Window
             _fddSoundDeviceId = s.FddSoundDeviceId ?? "";
             _pseudoStereo = s.PseudoStereo;
             _cdMix = s.CdMix;
+            _autoFastForward = s.AutoFastForward;
             _coldBootOnDrop = s.ColdBootOnDrop;
             _gameControllerEnabled = s.GameControllerEnabled;
             _controllerMapping = s.ControllerMapping ?? ControllerButtonMapping.Defaults.Clone();
@@ -1298,6 +1384,7 @@ public sealed partial class MainWindow : Window
                 FddSoundDeviceId = _fddSoundDeviceId,
                 PseudoStereo = _pseudoStereo,
                 CdMix = _cdMix,
+                AutoFastForward = _autoFastForward,
                 ColdBootOnDrop = _coldBootOnDrop,
                 GameControllerEnabled = _gameControllerEnabled,
                 ControllerMapping = _controllerMapping,
@@ -1519,6 +1606,13 @@ public sealed partial class MainWindow : Window
             _audio?.SetFrequencyRatio(_emulationSpeed);
             ApplyAudioVolume();
         }
+    }
+
+    private void OnAutoFastForward(object sender, RoutedEventArgs e)
+    {
+        _autoFastForward = AutoFastForwardItem.IsChecked;
+        if (_host is not null) _host.AutoFastForward = _autoFastForward;
+        SaveSettings();
     }
 
     private const int MutedEmulationSpeed = 8;
@@ -2011,7 +2105,7 @@ public sealed partial class MainWindow : Window
 
         // Only swallow keys the emulator actually consumes, so system
         // accelerators (Alt+F4 etc.) and unmapped keys keep working.
-        if (_host?.KeyDown(e.Key) == true)
+        if (_host?.KeyDown(e.Key, e.KeyStatus.WasKeyDown) == true)
             e.Handled = true;
     }
 
