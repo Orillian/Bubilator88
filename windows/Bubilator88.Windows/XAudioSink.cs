@@ -23,7 +23,7 @@ internal sealed unsafe class XAudioSink : IDisposable
 {
     private const int SampleRate = 44100;
     private const int Channels = 2;
-    private const int PoolSize = 24;
+    private const int PoolSize = AudioPacing.BufferCount;
     private const int SlotFloats = 4096 * Channels; // matches EmulatorHost.AudioMaxPairs
     private const float MaxFreqRatio = 16.0f;        // top fast-forward multiplier (x16)
 

@@ -394,7 +394,7 @@ public sealed partial class MainWindow : Window
             {
                 if (!_loop!.ShouldRun) return;
                 bool ended = host.RunFrameSlice(_sliceIndex, AudioSlicesPerFrame);
-                if (_audio is not null) host.DrainAudio(_audio);
+                if (_audio is not null) host.DrainAudioSlice(_audio, ended, AudioSlicesPerFrame);
                 if (ended)
                 {
                     _sliceIndex = 0;
@@ -420,6 +420,7 @@ public sealed partial class MainWindow : Window
         // for at most one frame even at x16.
         for (int i = 0; i < batch; i++)
         {
+            EmulatorHost.LetWaitersIn();
             lock (host.SyncRoot)
             {
                 if (!_loop!.ShouldRun) return;

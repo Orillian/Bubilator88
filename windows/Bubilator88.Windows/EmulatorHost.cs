@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Windows.System;
 
 namespace Bubilator88.Windows;
@@ -21,6 +23,21 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
 {
     /// <summary>Serializes every access to the native context (see the class remarks).</summary>
     public readonly object SyncRoot = new();
+
+    /// <summary>
+    /// Leave <see cref="SyncRoot"/> free long enough for a waiting thread to get it.
+    /// Call without the lock, between two holds that follow each other at once.
+    ///
+    /// Releasing the lock only wakes a waiter, and a thread that takes it again
+    /// right away wins every time: the UI then waited about 100ms, when .NET steps
+    /// in against the starvation. This much spinning cut that to 1-3ms.
+    /// Thread.Yield does not help, and a sleep costs a whole timer tick.
+    /// </summary>
+    public static void LetWaitersIn()
+    {
+        long start = Stopwatch.GetTimestamp();
+        while (Stopwatch.GetElapsedTime(start).TotalMicroseconds < 150) Thread.SpinWait(20);
+    }
 
     public const int ScreenWidth = 640;
     public const int ScreenHeight = 400;
@@ -390,6 +407,18 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
     public int DrainAudio(XAudioSink sink)
     {
         lock (SyncRoot) return DrainAudioLocked(sink);
+    }
+
+    /// <summary>
+    /// Drain after one slice of a frame. With a long queue the slices stay in the
+    /// core until the frame has <paramref name="ended"/>, to go out as one buffer
+    /// (<see cref="AudioPacing.CanSubmitSlices"/>).
+    /// </summary>
+    public void DrainAudioSlice(XAudioSink sink, bool ended, int slicesPerFrame)
+    {
+        lock (SyncRoot)
+            if (ended || AudioPacing.CanSubmitSlices(sink.QueuedPairs, (int)(SampleRate / FrameRate), slicesPerFrame))
+                DrainAudio(sink);
     }
 
     private int DrainAudioLocked(XAudioSink sink)
