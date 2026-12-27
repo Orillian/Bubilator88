@@ -20,6 +20,7 @@ struct SettingsView: View {
         Section("Output") { rows([.display, .audio]) }
         Section("Input") { rows([.keyboard, .mouse, .controller]) }
       }
+      .background(SidebarCollapseLock())
       .toolbar(removing: .sidebarToggle)
       .frame(minWidth: 200)
       .navigationSplitViewColumnWidth(200)
@@ -33,8 +34,8 @@ struct SettingsView: View {
     // panes scroll.
     .frame(width: 720, height: 560)
     .background(UnifiedToolbarStyle())
-    // Dragging the divider can still close the sidebar, and with no toggle
-    // button nothing would show how to bring it back.
+    // In case the lock above finds no split view: with no toggle button,
+    // nothing would show how to bring a closed sidebar back.
     .onChange(of: columnVisibility) { columnVisibility = .all }
   }
 
@@ -70,7 +71,9 @@ private struct SettingsPaneIcon: View {
 
   var body: some View {
     Image(systemName: systemImage)
-      .font(.system(size: 11, weight: .medium))
+      .font(.system(size: 10, weight: .medium))
+      // A sidebar row enlarges its symbols, which would fill the tile.
+      .imageScale(.medium)
       .foregroundStyle(.white)
       .frame(width: 20, height: 20)
       .background(color.gradient, in: .rect(cornerRadius: 5))
@@ -84,6 +87,41 @@ private struct UnifiedToolbarStyle: NSViewRepresentable {
     override func viewDidMoveToWindow() {
       super.viewDidMoveToWindow()
       window?.toolbarStyle = .unified
+    }
+  }
+
+  func makeNSView(context: Context) -> Probe { Probe() }
+  func updateNSView(_ view: Probe, context: Context) {}
+}
+
+/// Keeps a drag of the divider from closing the sidebar. SwiftUI has no setting
+/// for this, and turns collapsing back on whenever it updates the split view
+/// (on every pane switch), so the lock watches the property.
+private struct SidebarCollapseLock: NSViewRepresentable {
+  final class Probe: NSView {
+    private var observation: NSKeyValueObservation?
+
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      observation = sidebarItem?.observe(\.canCollapse, options: .initial) { [weak self] _, _ in
+        MainActor.assumeIsolated { self?.lock() }
+      }
+    }
+
+    private func lock() {
+      guard let item = sidebarItem, item.canCollapse else { return }
+      item.canCollapse = false
+    }
+
+    private var sidebarItem: NSSplitViewItem? {
+      var ancestor = superview
+      while let view = ancestor {
+        if let controller = (view as? NSSplitView)?.delegate as? NSSplitViewController {
+          return controller.splitViewItems.first
+        }
+        ancestor = view.superview
+      }
+      return nil
     }
   }
 
@@ -121,14 +159,14 @@ private enum SettingsPane: String {
   var systemImage: String {
     switch self {
     case .general: "gear"
-    case .save: "folder"
-    case .integrations: "puzzlepiece.extension"
-    case .machine: "cpu"
+    case .save: "folder.fill"
+    case .integrations: "puzzlepiece.extension.fill"
+    case .machine: "cpu.fill"
     case .display: "display"
-    case .audio: "speaker.wave.2"
-    case .keyboard: "keyboard"
-    case .mouse: "computermouse"
-    case .controller: "gamecontroller"
+    case .audio: "speaker.wave.2.fill"
+    case .keyboard: "keyboard.fill"
+    case .mouse: "computermouse.fill"
+    case .controller: "gamecontroller.fill"
     }
   }
 }
