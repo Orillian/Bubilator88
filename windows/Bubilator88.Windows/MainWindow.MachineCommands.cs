@@ -58,7 +58,7 @@ public sealed partial class MainWindow : IEmulatorAppCommands
     }
 
     private string MountDiskExplicit(int drive, byte[] bytes, string name, EmulatorHost.ImageInfo[] images,
-        int imageIndex, string? sourcePath, bool writeProtected = false)
+        int imageIndex, string? sourcePath, bool writeProtected = false, bool addRecent = true)
     {
         if (imageIndex < 0 || imageIndex >= images.Length) throw new ArgumentOutOfRangeException(nameof(imageIndex));
         return DiskTransaction(1 << drive, () =>
@@ -75,7 +75,7 @@ public sealed partial class MainWindow : IEmulatorAppCommands
             if (_host!.MountDiskProtected(drive, bytes, imageIndex, protect) <= 0)
                 throw new InvalidDataException("Cannot mount the disk image.");
             FillSlot(_drives[drive], bytes, name, images, imageIndex, sourcePath, writeProtected: protect);
-            if (sourcePath is not null) AddRecent(sourcePath);
+            if (addRecent && sourcePath is not null) AddRecent(new(sourcePath));
             RebuildDiskMenu();
             UpdateDiskStatus();
             return images[imageIndex].Name;

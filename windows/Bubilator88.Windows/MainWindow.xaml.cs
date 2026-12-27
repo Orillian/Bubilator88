@@ -220,6 +220,7 @@ public sealed partial class MainWindow : Window
             _host.SetCdMix(_cdMix);
             _host.AutoFastForward = _autoFastForward;
             AutoFastForwardItem.IsChecked = _autoFastForward;
+            DiskAutoBootItem.IsChecked = _diskAutoBoot;
 
             LoadRecent();
 
@@ -706,11 +707,12 @@ public sealed partial class MainWindow : Window
         if (_paused && _lastFrame is not null) _translation.Offer(_lastFrame.Pixels, urgent: true);
     }
 
-    private void OnReset(object sender, RoutedEventArgs e) => ResetFromMenu(cold: false);
+    private void OnReset(object sender, RoutedEventArgs e) => ResetAndRun(cold: false);
 
-    private void OnPowerCycle(object sender, RoutedEventArgs e) => ResetFromMenu(cold: true);
+    private void OnPowerCycle(object sender, RoutedEventArgs e) => ResetAndRun(cold: true);
 
-    private void ResetFromMenu(bool cold)
+    /// The user's reset, from the menu or after mounting a disk to boot.
+    private void ResetAndRun(bool cold)
     {
         ResetMachine(cold: cold);
         // Resetting while paused would otherwise freeze the display on the
@@ -753,7 +755,11 @@ public sealed partial class MainWindow : Window
     private async void OnMountDrive0(object sender, RoutedEventArgs e) => await MountDriveAsync(0);
     private async void OnMountDrive1(object sender, RoutedEventArgs e) => await MountDriveAsync(1);
 
-    private async Task MountDriveAsync(int drive)
+    /// Pick a disk for one drive; a multi-image file then asks which image. This
+    /// is how disks are swapped mid-game, so it never resets by itself, whatever
+    /// Auto Boot says; <paramref name="thenReset"/> (Mount and Reset…) resets once
+    /// the disk is in.
+    private async Task MountDriveAsync(int drive, bool thenReset = false)
     {
         if (_host is null) return;
 
@@ -765,37 +771,19 @@ public sealed partial class MainWindow : Window
         StorageFile? file = await picker.PickSingleFileAsync();
         if (file is null) return;
 
-        byte[] bytes = await File.ReadAllBytesAsync(file.Path);
-        await MountSingleAsync(drive, file.Name, bytes, file.Path);
-    }
-
-    /// Mount a single drive from a .d88 blob. For a multi-image file the user is
-    /// first shown an image-selection dialog (matching the macOS .multiImageD88
-    /// picker sheet); single-image files mount directly. A non-null sourcePath is
-    /// recorded in the recent-files list.
-    private async Task MountSingleAsync(int drive, string name, byte[] bytes, string? sourcePath)
-    {
-        if (_host is null) return;
-
-        int images = _host.ProbeDisk(bytes, out EmulatorHost.ImageInfo[] infos);
-        if (images <= 0)
+        if (!TryReadDisk(file.Path, out var disk, out string? error))
         {
-            ShowError($"Failed to parse {name}");
+            ShowError($"Cannot load disk: {error}");
             return;
         }
+        int index = disk.Images.Length > 1 ? await PickImageAsync(file.Name, disk.Images) : 0;
+        if (index < 0) return;   // user cancelled
 
-        int index = 0;
-        if (images > 1)
+        DiskOperation(() =>
         {
-            index = await PickImageAsync(name, infos);
-            if (index < 0) return;   // user cancelled
-        }
-
-        DiskOperation(() => MountDiskExplicit(drive, bytes, name, infos, index, sourcePath));
-        // Mounting only inserts the disk — it does NOT reset the machine (matches
-        // macOS mountDiskImage). The boot strap is re-evaluated on the next Reset,
-        // so the user mounts a disk and then presses Reset to boot it.
-
+            MountDiskExplicit(drive, disk.Bytes, file.Name, disk.Images, index, file.Path);
+            if (thenReset) ResetAndRun(cold: false);
+        });
     }
 
     /// Show the disk-image selection dialog for a multi-image .d88 (mirrors the
@@ -870,9 +858,68 @@ public sealed partial class MainWindow : Window
         return grid;
     }
 
+    /// Open one or two files from Drive 1&2 > Mount… or Recent Files: mount them in
+    /// both drives, then reset when Disk > Auto Boot is on or
+    /// <paramref name="thenReset"/> (Mount and Reset…) asks for it this once, so
+    /// the machine boots from them. macOS (openDisks) also holds Auto Boot's reset
+    /// back with a CD in or while a script is being recorded; this shell has neither.
+    private void OpenDisks(IReadOnlyList<string> paths, bool thenReset = false)
+    {
+        if (MountDisks(paths) && (thenReset || _diskAutoBoot)) ResetAndRun(cold: false);
+    }
+
+    /// Mount one file across both drives, or two files with one in each drive.
+    /// Returns false when they were not mounted; the user has been told why.
+    private bool MountDisks(IReadOnlyList<string> paths)
+    {
+        switch (paths.Count)
+        {
+            case 0: return false;
+            case 1: return MountBothFromPath(paths[0]);
+            case 2: return MountPair(RecentDisk.InDriveOrder(paths));
+            default:
+                ShowToast("Up to two disks can be mounted at a time");
+                return false;
+        }
+    }
+
+    /// Mount the first image of each file. Both are read before either is
+    /// mounted, so a bad file leaves the drives as they were.
+    private bool MountPair(IReadOnlyList<string> paths)
+    {
+        if (_host is null) return false;
+        var disks = new (byte[] Bytes, EmulatorHost.ImageInfo[] Images)[2];
+        for (int drive = 0; drive < 2; drive++)
+            if (!TryReadDisk(paths[drive], out disks[drive], out string? error))
+            {
+                ShowError($"Cannot load disk: {error}");
+                return false;
+            }
+
+        bool mounted = false;
+        DiskOperation(() => DiskTransaction(3, () =>
+        {
+            for (int drive = 0; drive < 2; drive++)
+                MountDiskExplicit(drive, disks[drive].Bytes, System.IO.Path.GetFileName(paths[drive]),
+                    disks[drive].Images, 0, paths[drive], addRecent: false);
+
+            AddRecent(new(paths[0], paths[1]));
+            RebuildDiskMenu();
+            mounted = true;
+            return true;
+        }));
+        return mounted;
+    }
+
+    private void OnDiskAutoBoot(object sender, RoutedEventArgs e)
+    {
+        _diskAutoBoot = DiskAutoBootItem.IsChecked;
+        SaveSettings();
+    }
+
     /// Mount a (multi-image) file across both drives: image 0 → drive 1, image 1
     /// → drive 2 (matches the macOS "Drive 1&2" / 2-disk-game boot). Single-image
-    /// files leave drive 2 empty.
+    /// files leave drive 2 empty. Inserts only; the callers decide on the reset.
     private bool MountBothFromPath(string path)
     {
         if (_host is null) return false;
@@ -892,9 +939,8 @@ public sealed partial class MainWindow : Window
             MountDiskExplicit(0, bytes, name, infos, 0, path);
             if (images >= 2) MountDiskExplicit(1, bytes, name, infos, 1, path);
             else EjectDrive(1);
-            // Insert only — no reset (matches macOS). Press Reset to boot the set.
 
-            AddRecent(path);
+            AddRecent(new(path));
             RebuildDiskMenu();
             UpdateDiskStatus();
             mounted = true;
@@ -951,7 +997,7 @@ public sealed partial class MainWindow : Window
                 MountDiskExplicit(1, bytes1, System.IO.Path.GetFileName(entries[1]), infos1, 0, entries[1]);
             else EjectDrive(1);
 
-            AddRecent(path);
+            AddRecent(new(path));
             RebuildDiskMenu();
             UpdateDiskStatus();
             mounted = true;
@@ -1034,8 +1080,9 @@ public sealed partial class MainWindow : Window
         RebuildCheatMenu();   // the active set follows the mounted disks
     }
 
-    /// Build one drive's submenu: Mount… / Eject / Write Protect, then (when a
-    /// disk is mounted) the file name and, for multi-image .d88, the image list.
+    /// Build one drive's submenu: Mount… / Mount and Reset… / Eject / Write
+    /// Protect, then (when a disk is mounted) the file name and, for multi-image
+    /// .d88, the image list.
     private void RebuildDriveMenu(int drive)
     {
         var sub = drive == 0 ? Drive0Sub : Drive1Sub;
@@ -1050,6 +1097,16 @@ public sealed partial class MainWindow : Window
         };
         mount.Click += drive == 0 ? OnMountDrive0 : OnMountDrive1;
         sub.Items.Add(mount);
+
+        // macOS shows this in place of Mount… while Option is held; menus here
+        // have no such alternates, so it is an item of its own, like Power Cycle.
+        var mountAndReset = new MenuFlyoutItem
+        {
+            Text = "Mount and Reset…",
+            KeyboardAcceleratorTextOverride = drive == 0 ? "Ctrl+Alt+1" : "Ctrl+Alt+2",
+        };
+        mountAndReset.Click += async (_, _) => await MountDriveAsync(drive, thenReset: true);
+        sub.Items.Add(mountAndReset);
 
         var eject = new MenuFlyoutItem { Text = "Eject", IsEnabled = slot.Occupied };
         eject.Click += drive == 0 ? OnEjectDrive0 : OnEjectDrive1;
@@ -1099,6 +1156,14 @@ public sealed partial class MainWindow : Window
         mount.Click += async (_, _) => await MountBothAsync();
         BothSub.Items.Add(mount);
 
+        var mountAndReset = new MenuFlyoutItem
+        {
+            Text = "Mount and Reset…",
+            KeyboardAcceleratorTextOverride = "Ctrl+Alt+3",
+        };
+        mountAndReset.Click += async (_, _) => await MountBothAsync(thenReset: true);
+        BothSub.Items.Add(mountAndReset);
+
         var eject = new MenuFlyoutItem
         {
             Text = "Eject",
@@ -1117,14 +1182,10 @@ public sealed partial class MainWindow : Window
             RecentSub.Items.Add(new MenuFlyoutItem { Text = "No Recent Files", IsEnabled = false });
             return;
         }
-        foreach (string path in _recent)
+        foreach (RecentDisk entry in _recent)
         {
-            string p = path;
-            var item = new MenuFlyoutItem
-            {
-                Text = $"{System.IO.Path.GetFileName(p)}  —  {System.IO.Path.GetDirectoryName(p)}",
-            };
-            item.Click += (_, _) => MountBothFromPath(p);
+            var item = new MenuFlyoutItem { Text = entry.MenuTitle };
+            item.Click += (_, _) => OpenDisks(entry.Paths);
             RecentSub.Items.Add(item);
         }
         RecentSub.Items.Add(new MenuFlyoutSeparator());
@@ -1133,15 +1194,16 @@ public sealed partial class MainWindow : Window
         RecentSub.Items.Add(clear);
     }
 
-    private async Task MountBothAsync()
+    private async Task MountBothAsync(bool thenReset = false)
     {
         if (_host is null) return;
         var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
         picker.FileTypeFilter.Add(".d88");
         picker.FileTypeFilter.Add(".d77");
         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
-        StorageFile? file = await picker.PickSingleFileAsync();
-        if (file is not null) MountBothFromPath(file.Path);
+        // Two files go one into each drive.
+        var files = await picker.PickMultipleFilesAsync();
+        OpenDisks(files.Select(f => f.Path).ToList(), thenReset);
     }
 
     private void UpdateDiskStatus()
@@ -1173,7 +1235,7 @@ public sealed partial class MainWindow : Window
     // MARK: - Recent files (MRU persisted to %LOCALAPPDATA%\Bubilator88\recent.json)
 
     private const int MaxRecent = 10;
-    private readonly List<string> _recent = new();
+    private readonly List<RecentDisk> _recent = new();
 
     private static string RecentPath => System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -1186,7 +1248,7 @@ public sealed partial class MainWindow : Window
             if (!File.Exists(RecentPath)) return;
             var list = System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(RecentPath), AppJsonContext.Default.ListString);
             if (list is not null)
-                _recent.AddRange(list.Where(File.Exists).Take(MaxRecent));
+                _recent.AddRange(list.Select(RecentDisk.Parse).Where(e => e.Paths.All(File.Exists)).Take(MaxRecent));
         }
         catch { /* corrupt or unreadable — start empty */ }
     }
@@ -1197,16 +1259,15 @@ public sealed partial class MainWindow : Window
         {
             string? dir = System.IO.Path.GetDirectoryName(RecentPath);
             if (dir is not null) Directory.CreateDirectory(dir);
-            File.WriteAllText(RecentPath, System.Text.Json.JsonSerializer.Serialize(_recent, AppJsonContext.Default.ListString));
+            File.WriteAllText(RecentPath, System.Text.Json.JsonSerializer.Serialize(
+                _recent.Select(e => e.Serialized).ToList(), AppJsonContext.Default.ListString));
         }
         catch { /* best effort */ }
     }
 
-    private void AddRecent(string path)
+    private void AddRecent(RecentDisk entry)
     {
-        _recent.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
-        _recent.Insert(0, path);
-        while (_recent.Count > MaxRecent) _recent.RemoveAt(_recent.Count - 1);
+        RecentDisk.AddToTop(_recent, entry, MaxRecent);
         SaveRecent();
     }
 
@@ -1253,6 +1314,7 @@ public sealed partial class MainWindow : Window
         public bool PseudoStereo { get; set; }   // matches macOS Settings.pseudoStereo default (off)
         public bool CdMix { get; set; }          // matches macOS Settings.cdMix default (off)
         public bool AutoFastForward { get; set; }   // matches macOS Settings.autoFastForward default (off)
+        public bool DiskAutoBoot { get; set; } = true;   // matches macOS Settings.diskAutoBoot default (on)
         public bool ColdBootOnDrop { get; set; } = true;   // matches macOS Settings.coldBootOnDrop default (on)
         public bool GameControllerEnabled { get; set; } = true;   // matches macOS Settings.gameControllerEnabled default
         public ControllerButtonMapping? ControllerMapping { get; set; }   // null = use defaults
@@ -1265,6 +1327,7 @@ public sealed partial class MainWindow : Window
     private double _volume = 0.5;
     private bool _pseudoStereo;
     private bool _cdMix;
+    private bool _diskAutoBoot = true;     // matches macOS Settings.diskAutoBoot default (on)
     private bool _coldBootOnDrop = true;   // matches macOS Settings.coldBootOnDrop default (on)
 
     private static string SettingsPath => System.IO.Path.Combine(
@@ -1325,6 +1388,7 @@ public sealed partial class MainWindow : Window
             _pseudoStereo = s.PseudoStereo;
             _cdMix = s.CdMix;
             _autoFastForward = s.AutoFastForward;
+            _diskAutoBoot = s.DiskAutoBoot;
             _coldBootOnDrop = s.ColdBootOnDrop;
             _gameControllerEnabled = s.GameControllerEnabled;
             _controllerMapping = s.ControllerMapping ?? ControllerButtonMapping.Defaults.Clone();
@@ -1385,6 +1449,7 @@ public sealed partial class MainWindow : Window
                 PseudoStereo = _pseudoStereo,
                 CdMix = _cdMix,
                 AutoFastForward = _autoFastForward,
+                DiskAutoBoot = _diskAutoBoot,
                 ColdBootOnDrop = _coldBootOnDrop,
                 GameControllerEnabled = _gameControllerEnabled,
                 ControllerMapping = _controllerMapping,
@@ -2123,6 +2188,11 @@ public sealed partial class MainWindow : Window
         // Checked before the Ctrl+R chords below.
         if (key == VirtualKey.R && KeyHeld(VkMenu))
             return () => OnPowerCycle(this, EmptyArgs);
+        // Mount and Reset…: Mount…'s chord plus Alt, as macOS adds Option (⌥⌘1, ⌥⌘2).
+        if (key is VirtualKey.Number1 or VirtualKey.Number2 && KeyHeld(VkMenu))
+            return () => _ = MountDriveAsync(key == VirtualKey.Number1 ? 0 : 1, thenReset: true);
+        if (key == VirtualKey.Number3 && KeyHeld(VkMenu))
+            return () => _ = MountBothAsync(thenReset: true);
         // Checked before the plain Ctrl+R (Reset) below; macOS uses Cmd+Shift+R.
         if (key == VirtualKey.R && KeyHeld(0x10)) // VK_SHIFT
             return () => OnToggleRecording(this, EmptyArgs);

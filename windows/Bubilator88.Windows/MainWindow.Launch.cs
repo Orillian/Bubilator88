@@ -100,7 +100,8 @@ public sealed partial class MainWindow
                 SaveSettings();
 
                 var (dipSw1, dipSw2Base) = BootSelection();
-                host.ConfigureForLaunch(_clock8MHz, dipSw1, dipSw2Base, _extRamCards, _monitorType,
+                // A cold reset: a launch switches the machine on with the new disks.
+                host.Configure(_clock8MHz, dipSw1, dipSw2Base, preserveRam: false, _extRamCards, _monitorType,
                     _memoryWaitDip, _pcgEnabled, req.BootStrap);
                 UpdateTextScanlineExempt();
                 _sliceIndex = 0;
@@ -160,7 +161,7 @@ public sealed partial class MainWindow
         foreach (LaunchDiskSpec spec in req.Disks)
         {
             if (parsed.ContainsKey(spec.Path)) continue;
-            if (!TryReadLaunchDisk(spec.Path, out var disk, out error)) return false;
+            if (!TryReadDisk(spec.Path, out var disk, out error)) return false;
             parsed[spec.Path] = disk;
         }
 
@@ -205,7 +206,7 @@ public sealed partial class MainWindow
                 return false;
             }
             string entry = entries[mount.ImageIndex];
-            if (!TryReadLaunchDisk(entry, out var disk, out error)) return false;
+            if (!TryReadDisk(entry, out var disk, out error)) return false;
             resolved.Add(new ResolvedLaunchMount(mount.Drive, entry, disk.Bytes, disk.Images, 0));
         }
         error = null;
@@ -213,7 +214,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Checks that one disk can be read and parsed as D88.</summary>
-    private bool TryReadLaunchDisk(string path, out (byte[] Bytes, EmulatorHost.ImageInfo[] Images) disk, out string? error)
+    private bool TryReadDisk(string path, out (byte[] Bytes, EmulatorHost.ImageInfo[] Images) disk, out string? error)
     {
         disk = default;
         byte[] bytes;

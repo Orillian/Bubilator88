@@ -133,6 +133,8 @@ internal static unsafe partial class NativeApi
     // bit 3 follow drive 0.
     [LibraryImport(Dll)]
     public static partial void b88_set_dipsw2(IntPtr handle, int value);
+    [LibraryImport(Dll)]
+    public static partial int b88_get_dipsw2(IntPtr handle);
 
     // DIP SW2 bit 3: set = ROM boot, clear = disk boot (PC88.resolvedBootStrap).
     public const int DipSw2_RomBoot = 0x08;

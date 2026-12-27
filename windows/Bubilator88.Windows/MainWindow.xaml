@@ -60,11 +60,12 @@
                 <MenuFlyoutSubItem x:Name="Drive1Sub" Text="Drive 2" />
                 <MenuFlyoutSeparator />
                 <MenuFlyoutSubItem x:Name="BothSub" Text="Drive 1&amp;2" />
+                <MenuFlyoutSubItem x:Name="RecentSub" Text="Recent Files" />
+                <!-- In one group with the two items it applies to. -->
+                <ToggleMenuFlyoutItem x:Name="DiskAutoBootItem" Text="Auto Boot" Click="OnDiskAutoBoot" />
                 <MenuFlyoutSeparator />
                 <MenuFlyoutItem Text="Create Blank Disk…" Click="OnCreateBlankDisk"
                                 KeyboardAcceleratorTextOverride="Ctrl+Shift+N" />
-                <MenuFlyoutSeparator />
-                <MenuFlyoutSubItem x:Name="RecentSub" Text="Recent Files" />
             </muxc:MenuBarItem>
 
             <muxc:MenuBarItem x:Name="CheatsMenu" Title="Cheats">
