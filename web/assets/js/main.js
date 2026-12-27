@@ -68,7 +68,7 @@
         "For non-Japanese players who want to enjoy Japanese games — especially adventure titles. Apple Vision OCR reads the on-screen Japanese in real time, and the Translation framework overlays your language right on top.",
       "f.controller.title": "Controller + Haptics",
       "f.controller.body":
-        "Full game controller support with rumble synced to SSG sound effects. Every explosion, every footstep — you can feel it in your hands, just like the arcade.<small class=\"note\">* Requires a macOS-compatible game controller.</small>",
+        "Full game controller support with rumble synced to SSG sound effects. Every explosion, every footstep — you can feel it in your hands, just like the arcade. Buttons can be mapped per game.<small class=\"note\">* Requires a macOS-compatible game controller.</small>",
       "f.stereo.title": "Pseudo Stereo",
       "f.stereo.body":
         "Add subtle per-channel delay differences to a mono source and retro music opens up into a wider stage. Compare the before and after — the effect is unmistakable on headphones.",
@@ -93,6 +93,9 @@
       "features.ym.title": "YM2608 (OPNA)",
       "features.ym.body":
         "FM 6ch + SSG 3ch + Rhythm + ADPCM. Low-latency output via AVAudioEngine.",
+      "features.pcg.title": "PCG-8800",
+      "features.pcg.body":
+        "HAL Laboratory's programmable character generator. Games that support it show their own characters and play three extra voices.",
       "features.save.title": "Save States",
       "features.save.body":
         "30 slots plus Quick Save (Cmd+S / Cmd+L). Thumbnails and metadata per slot.",
@@ -129,6 +132,9 @@
       "features.replay.title": "Instant Replay",
       "features.replay.body":
         "Always keeps the last 30 or 60 seconds of play. Pulled off something great? Press ⌥⌘S and save it as an H.264 video, after the fact.",
+      "features.auto.title": "Automation",
+      "features.auto.body":
+        "Fast-forwards while a game loads. When a game asks on screen for V2 mode, 4 MHz or another disk, Bubilator88 can switch for you.",
       "features.mcp.title": "Control from AI Tools (MCP)",
       "features.mcp.body":
         "AI tools that support MCP can boot disks, press keys, read the screen, check the sound and save states — just ask in plain words.",
@@ -247,7 +253,7 @@
         "日本語が読めない海外のプレイヤー向けの機能です。アドベンチャーゲームみたいな「文章を読むゲーム」でも、Apple の Vision OCR が画面の日本語を読み取って、Translation フレームワークが好きな言語に翻訳してその場でオーバーレイ表示します。",
       "f.controller.title": "コントローラー & ハプティクス",
       "f.controller.body":
-        "ゲームコントローラーに対応。さらに SSG の効果音に合わせてコントローラーが振動するので、爆発や足音がちゃんと手に伝わります。アーケードっぽくなる。<small class=\"note\">※ macOS が対応するゲームコントローラーが必要です。</small>",
+        "ゲームコントローラーに対応。さらに SSG の効果音に合わせてコントローラーが振動するので、爆発や足音がちゃんと手に伝わります。アーケードっぽくなる。ボタンの割り当てはゲームごとに変えられます。<small class=\"note\">※ macOS が対応するゲームコントローラーが必要です。</small>",
       "f.stereo.title": "擬似ステレオ",
       "f.stereo.body":
         "モノラルの各チャンネルに左右で少しだけディレイをかけて、音に広がりをプラス。Before / After を聴き比べると、ヘッドフォンだと違いは一発で分かるはず。",
@@ -272,6 +278,9 @@
       "features.ym.title": "YM2608 (OPNA)",
       "features.ym.body":
         "FM 6ch + SSG 3ch + リズム + ADPCM。AVAudioEngine で低遅延出力。",
+      "features.pcg.title": "PCG-8800",
+      "features.pcg.body":
+        "HAL 研究所の PCG-8800 に対応。対応ソフトなら、専用のキャラクターと 3 音のサウンドで楽しめます。",
       "features.save.title": "セーブステート",
       "features.save.body":
         "スロット 30 個 + クイックセーブ (Cmd+S / Cmd+L)。サムネとメタ情報もちゃんと残ります。",
@@ -308,6 +317,9 @@
       "features.replay.title": "インスタントリプレイ",
       "features.replay.body":
         "直近 30 秒か 60 秒のプレイを常に記録。「今のよかった！」と思ったら ⌥⌘S で、あとから H.264 の動画として保存できます。",
+      "features.auto.title": "自動化",
+      "features.auto.body":
+        "ロード中は自動で早送り。「V2 モードで起動してください」「ドライブ 2 にディスク B を入れてください」といった画面の案内を読み取って、モードの切り替えやディスクの交換もおまかせできます。",
       "features.mcp.title": "AI ツールから操作 (MCP)",
       "features.mcp.body":
         "MCP 対応の AI ツールから、ディスクの起動、キー入力、画面の読み取り、音の確認、ステートセーブまで。ふつうの言葉で頼むだけ。",
