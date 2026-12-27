@@ -261,6 +261,11 @@ internal static unsafe partial class NativeApi
     [LibraryImport(Dll)]
     public static partial void b88_disk_access(IntPtr handle, int* out0, int* out1);
 
+    /// Read and clear the ADPCM RAM write flag: 1 if software has written samples
+    /// into the sound chip's memory since the last call.
+    [LibraryImport(Dll)]
+    public static partial int b88_adpcm_load_activity(IntPtr handle);
+
     // Distinct seek-step (COUNT, since several steps can land in one sampled
     // frame) / read-access (0/1 pulse) events per drive, for the two
     // synthesized FDD sounds (mechanical click vs. buzz) — see b88_disk_access

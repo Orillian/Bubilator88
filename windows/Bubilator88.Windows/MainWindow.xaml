@@ -115,6 +115,8 @@
                     <muxc:RadioMenuFlyoutItem x:Name="Speed8" Text="x8" GroupName="Speed" Click="OnEmulationSpeed" Tag="8" />
                     <muxc:RadioMenuFlyoutItem x:Name="Speed16" Text="x16" GroupName="Speed" Click="OnEmulationSpeed" Tag="16" />
                 </MenuFlyoutSubItem>
+                <ToggleMenuFlyoutItem x:Name="AutoFastForwardItem" Text="Fast Forward While Loading"
+                                      Click="OnAutoFastForward" />
                 <MenuFlyoutSeparator />
                 <MenuFlyoutItem Text="Save Screenshot…" Click="OnSaveScreenshot" />
                 <!-- Text follows the recording state (MainWindow.Recording.cs). -->

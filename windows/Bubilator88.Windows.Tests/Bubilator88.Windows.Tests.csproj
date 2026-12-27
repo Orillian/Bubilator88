@@ -62,6 +62,10 @@
     <Compile Include="..\Bubilator88.Windows\WinSaveState.cs" Link="Linked\WinSaveState.cs" />
     <Compile Include="..\Bubilator88.Windows\StateSections.cs" Link="Linked\StateSections.cs" />
     <Compile Include="..\Bubilator88.Windows\EmulatorHost.Media.cs" Link="Linked\EmulatorHost.Media.cs" />
+    <Compile Include="..\Bubilator88.Windows\EmulatorHost.LoadFastForward.cs" Link="Linked\EmulatorHost.LoadFastForward.cs" />
+    <Compile Include="..\Bubilator88.Windows\AudioPacing.cs" Link="Linked\AudioPacing.cs" />
+    <Compile Include="..\Bubilator88.Windows\LoadFastForward.cs" Link="Linked\LoadFastForward.cs" />
+    <Compile Include="..\Bubilator88.Windows\EmulationLoop.cs" Link="Linked\EmulationLoop.cs" />
     <Compile Include="..\Bubilator88.Windows\DriveSlot.cs" Link="Linked\DriveSlot.cs" />
     <Compile Include="..\Bubilator88.Windows\KeyMapping.cs" Link="Linked\KeyMapping.cs" />
     <Compile Include="..\Bubilator88.Windows\UpdateFeed.cs" Link="Linked\UpdateFeed.cs" />

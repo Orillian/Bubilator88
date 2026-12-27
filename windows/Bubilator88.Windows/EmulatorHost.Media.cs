@@ -54,8 +54,11 @@ internal sealed unsafe partial class EmulatorHost : IDiskWriteBackMachine
     public int MountDisk(int drive, byte[] d88, int imageIndex = 0)
     {
         lock (SyncRoot)
+        {
+            _load.Reset();
             fixed (byte* p = d88)
                 return NativeApi.b88_mount_disk(_handle, drive, p, d88.Length, imageIndex);
+        }
     }
 
     /// <summary>Publishes a mounted image and its write protection as one
@@ -64,6 +67,7 @@ internal sealed unsafe partial class EmulatorHost : IDiskWriteBackMachine
     {
         lock (SyncRoot)
         {
+            _load.Reset();
             fixed (byte* input = d88)
                 return NativeApi.b88_mount_disk_protected(_handle, drive, input, d88.Length, imageIndex, writeProtected ? 1 : 0);
         }
@@ -118,7 +122,14 @@ internal sealed unsafe partial class EmulatorHost : IDiskWriteBackMachine
         _ => "2D",
     };
 
-    public void EjectDisk(int drive) { lock (SyncRoot) NativeApi.b88_eject_disk(_handle, drive); }
+    public void EjectDisk(int drive)
+    {
+        lock (SyncRoot)
+        {
+            _load.Reset();
+            NativeApi.b88_eject_disk(_handle, drive);
+        }
+    }
 
     public void SetWriteProtect(int drive, bool protectedFlag)
     {
@@ -195,8 +206,11 @@ internal sealed unsafe partial class EmulatorHost : IDiskWriteBackMachine
     {
         if (blob is null || blob.Length == 0) return false;
         lock (SyncRoot)
+        {
+            _load.Reset();
             fixed (byte* p = blob)
                 return NativeApi.b88_load_state(_handle, p, blob.Length) != 0;
+        }
     }
 
     public bool HasDisk(int drive)

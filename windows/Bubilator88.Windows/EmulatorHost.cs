@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Windows.System;
 
 namespace Bubilator88.Windows;
@@ -21,6 +23,21 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
 {
     /// <summary>Serializes every access to the native context (see the class remarks).</summary>
     public readonly object SyncRoot = new();
+
+    /// <summary>
+    /// Leave <see cref="SyncRoot"/> free long enough for a waiting thread to get it.
+    /// Call without the lock, between two holds that follow each other at once.
+    ///
+    /// Releasing the lock only wakes a waiter, and a thread that takes it again
+    /// right away wins every time: the UI then waited about 100ms, when .NET steps
+    /// in against the starvation. This much spinning cut that to 1-3ms.
+    /// Thread.Yield does not help, and a sleep costs a whole timer tick.
+    /// </summary>
+    public static void LetWaitersIn()
+    {
+        long start = Stopwatch.GetTimestamp();
+        while (Stopwatch.GetElapsedTime(start).TotalMicroseconds < 150) Thread.SpinWait(20);
+    }
 
     public const int ScreenWidth = 640;
     public const int ScreenHeight = 400;
@@ -171,6 +188,7 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
     {
         lock (SyncRoot)
         {
+        _load.Reset();
         NativeApi.b88_set_dipsw1(_handle, dipSw1);
         NativeApi.b88_apply_bootstrap(_handle, dipSw2Base);
         // Set before the reset: the monitor decides the CRTC's reset geometry
@@ -218,6 +236,7 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
     {
         lock (SyncRoot)
         {
+            _load.Reset();
             NativeApi.b88_set_dipsw1(_handle, dipSw1);
             NativeApi.b88_set_monitor_type(_handle, monitorType);
             NativeApi.b88_set_memory_wait_dip(_handle, memoryWaitDip ? 1 : 0);
@@ -241,7 +260,14 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
         }
     }
 
-    public void Reset(bool preserveRam = false) { lock (SyncRoot) NativeApi.b88_reset(_handle, preserveRam ? 1 : 0); }
+    public void Reset(bool preserveRam = false)
+    {
+        lock (SyncRoot)
+        {
+            _load.Reset();
+            NativeApi.b88_reset(_handle, preserveRam ? 1 : 0);
+        }
+    }
 
     /// <summary>
     /// Re-sync the DIP switches to a boot mode WITHOUT resetting. Used after a
@@ -389,14 +415,55 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
     /// </summary>
     public int DrainAudio(XAudioSink sink)
     {
-        lock (SyncRoot) return DrainAudioLocked(sink);
+        lock (SyncRoot)
+        {
+            int pairs = TakeAudio();
+            PlayAudio(sink, pairs);
+            return pairs;
+        }
     }
 
-    private int DrainAudioLocked(XAudioSink sink)
+    /// <summary>Take the audio generated since the last call out of the core, and let
+    /// the load detector hear it. Returns the pairs taken; they stay available to
+    /// <see cref="PlayAudio"/> until the next call, so hold <see cref="SyncRoot"/>
+    /// across both.</summary>
+    public int TakeAudio()
     {
-        int pairs;
-        fixed (float* p = _audio)
-            pairs = NativeApi.b88_drain_audio(_handle, p, AudioMaxPairs);
+        lock (SyncRoot)
+        {
+            int pairs;
+            fixed (float* p = _audio)
+                pairs = NativeApi.b88_drain_audio(_handle, p, AudioMaxPairs);
+            if (pairs > 0) NoteLoadAudio(_audio.AsSpan(0, pairs * 2));
+            return pairs;
+        }
+    }
+
+    /// <summary>Whether <paramref name="sink"/> holds less than the configured latency.</summary>
+    public bool IsAudioShort(XAudioSink sink) => sink.QueuedPairs < AudioTargetPairs;
+
+    /// <summary>
+    /// Drain after one slice of a frame. With a long queue the slices stay in the
+    /// core until the frame has <paramref name="ended"/>, to go out as one buffer
+    /// (<see cref="AudioPacing.CanSubmitSlices"/>).
+    /// </summary>
+    public void DrainAudioSlice(XAudioSink sink, bool ended, int slicesPerFrame)
+    {
+        lock (SyncRoot)
+            if (ended || AudioPacing.CanSubmitSlices(sink.QueuedPairs, (int)(SampleRate / FrameRate), slicesPerFrame))
+                DrainAudio(sink);
+    }
+
+    private int AudioTargetPairs => (int)(SampleRate * (Math.Clamp(AudioBufferMs, 20, 500) / 1000.0));
+
+    /// <summary>Send what <see cref="TakeAudio"/> took to the output.</summary>
+    public void PlayAudio(XAudioSink sink, int pairs)
+    {
+        lock (SyncRoot) PlayAudioLocked(sink, pairs);
+    }
+
+    private void PlayAudioLocked(XAudioSink sink, int pairs)
+    {
         if (pairs > 0)
         {
             sink.Submit(_audio, pairs * 2);
@@ -422,16 +489,16 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
         // b88_audio_rate_control steers bufferedFrames toward capacityFrames / 2,
         // so pass target * 2 here (mirrors macOS's AudioOutput.finishDrain:
         // `pc88.adjustAudioRate(bufferedFrames: fill, capacityFrames: target * 2)`).
-        int targetPairs = (int)(SampleRate * (Math.Clamp(AudioBufferMs, 20, 500) / 1000.0));
-        NativeApi.b88_audio_rate_control(_handle, sink.QueuedPairs, targetPairs * 2);
-        return pairs;
+        NativeApi.b88_audio_rate_control(_handle, sink.QueuedPairs, AudioTargetPairs * 2);
     }
 
-    /// <summary>Press a key. Returns true if the key mapped to the matrix.</summary>
-    public bool KeyDown(VirtualKey key)
+    /// <summary>Press a key. Returns true if the key mapped to the matrix.
+    /// <paramref name="isRepeat"/> marks an auto-repeat of a key already held, which
+    /// is not new input to the load detector (macOS drops those events).</summary>
+    public bool KeyDown(VirtualKey key, bool isRepeat = false)
     {
         if (!KeyMapping.TryMap(key, out var m)) return false;
-        lock (SyncRoot) NativeApi.b88_press_key(_handle, m.Row, m.Bit);
+        PressMatrixKey(m.Row, m.Bit, isRepeat);
         return true;
     }
 
@@ -439,16 +506,30 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
     public bool KeyUp(VirtualKey key)
     {
         if (!KeyMapping.TryMap(key, out var m)) return false;
-        lock (SyncRoot) NativeApi.b88_release_key(_handle, m.Row, m.Bit);
+        ReleaseMatrixKey(m.Row, m.Bit);
         return true;
     }
 
     /// <summary>Press a PC-88 matrix cell directly, bypassing VirtualKey mapping.
     /// Used by the game-controller path, whose inputs aren't Windows VirtualKeys.</summary>
-    public void PressMatrixKey(int row, int bit) { lock (SyncRoot) NativeApi.b88_press_key(_handle, row, bit); }
+    public void PressMatrixKey(int row, int bit, bool isRepeat = false)
+    {
+        lock (SyncRoot)
+        {
+            if (!isRepeat) _load.NoteInput();
+            NativeApi.b88_press_key(_handle, row, bit);
+        }
+    }
 
     /// <summary>Release a PC-88 matrix cell directly. See <see cref="PressMatrixKey"/>.</summary>
-    public void ReleaseMatrixKey(int row, int bit) { lock (SyncRoot) NativeApi.b88_release_key(_handle, row, bit); }
+    public void ReleaseMatrixKey(int row, int bit)
+    {
+        lock (SyncRoot)
+        {
+            _load.NoteInput();
+            NativeApi.b88_release_key(_handle, row, bit);
+        }
+    }
 
     public void SetMouseMode(bool enabled, bool joystick)
     {
@@ -458,13 +539,31 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
             NativeApi.b88_set_mouse_enabled(_handle, enabled ? 1 : 0);
         }
     }
-    public void MoveMouse(int dx, int dy) { lock (SyncRoot) NativeApi.b88_move_mouse(_handle, dx, dy); }
+    public void MoveMouse(int dx, int dy)
+    {
+        lock (SyncRoot)
+        {
+            _load.NoteInput();
+            NativeApi.b88_move_mouse(_handle, dx, dy);
+        }
+    }
     public void SetMouseButtons(bool left, bool right)
     {
-        lock (SyncRoot) NativeApi.b88_set_mouse_buttons(_handle, left ? 1 : 0, right ? 1 : 0);
+        lock (SyncRoot)
+        {
+            _load.NoteInput();
+            NativeApi.b88_set_mouse_buttons(_handle, left ? 1 : 0, right ? 1 : 0);
+        }
     }
 
-    public void ReleaseAllKeys() { lock (SyncRoot) NativeApi.b88_release_all_keys(_handle); }
+    public void ReleaseAllKeys()
+    {
+        lock (SyncRoot)
+        {
+            _load.NoteInput();
+            NativeApi.b88_release_all_keys(_handle);
+        }
+    }
 
     public void Dispose()
     {

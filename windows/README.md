@@ -29,6 +29,7 @@ C ABI の公開や試作コードの存在だけでは対応済みとしてい�
 | 疑似ステレオ・CD Mix | 対応 | CD Mix は出力音のローパス＋リバーブ。CD-ROM 対応とは別の機能 |
 | FDD アクセス音 | 対応 | シーク・リード音、ドライブ別定位、音量・専用出力デバイス選択、アクセスランプ |
 | 早送り | 一部対応 | ×1 / ×2 / ×4 / ×8 / ×16。Windows は ×8 以上でミュート、macOS は全段で倍速音声 |
+| ロード中の自動早送り | 対応 | Control メニューの Fast Forward While Loading（既定 OFF）。無音で画面に動きのないロード中だけ ×8。判定の条件は macOS と同じ。働いている間はステータスバーの LED がオレンジになる。音声録音中は働かない（VGM / VGZ の記録中は働く） |
 | マウス入力 | 対応 | PC-8872 バスマウス、マウスによるジョイスティック代用、左右ボタン、感度調整、捕捉中のカーソル非表示。Windows の解除キーは Shift+Esc |
 | キーボード入力 | 一部対応 | US / JIS・自動判定、矢印 / 数字列 / WASD のテンキー代用。特殊キー再割当等は下表参照 |
 | ゲームコントローラー | 一部対応 | ボタン・トリガー・スティック、PC-88 キーへの割当変更と初期化。ホストコマンドは既定割当で利用。機種別設定・振動は未対応 |
@@ -50,7 +51,6 @@ C ABI の公開や試作コードの存在だけでは対応済みとしてい�
 | PC-8001 メモリイメージ | `.n80` 読込 | 読込 UI なし（C ABI は公開済み） |
 | PC-8801MC CD-ROM | `.cue` / `.ccd` の読込・取出し・履歴 | CD メニューなし（C ABI は公開済み） |
 | CPU オーバークロック | Develop メニューで ×1 / ×2 / ×4 を設定 | 設定 UI なし。`b88_set_cpu_overclock` の宣言はあるが通常実行は ×1。Emulation Speed の早送りとは別 |
-| ロード中の自動早送り | Control メニューの Fast Forward While Loading（既定 OFF）。無音で画面に動きのないロード中だけ ×8 | 設定・ロードの判定処理なし。Emulation Speed で手動切替 |
 | モード・クロックの自動切替 | Control メニューの Switch Mode and Clock Automatically（既定 OFF）。「V2 mode only」などの案内を読み、切り替えてリセット | 設定・案内の判定処理なし。手動で切替 |
 | ディスクの自動交換 | Control メニューの Swap Disks Automatically（既定 OFF）。「ドライブ2にディスクBを入れてください」などの案内を読み、同じファイル内のイメージに交換（ユーザーディスクを除く） | 設定・案内の判定処理なし。手動で切替 |
 | 巻戻し（Rewind） | 過去のスナップショットへ戻る | スナップショットの自動蓄積・巻戻し操作なし |
@@ -82,6 +82,7 @@ Windows の `MainWindow.xaml`・`MainWindow.*.cs`・`EmulatorHost*.cs`・`App.xa
 | --- | --- |
 | `Bubilator88.Windows/NativeApi*.cs` | 共通コアの C ABI に対応する P/Invoke 宣言 |
 | `EmulatorHost*.cs` / `EmulationLoop.cs` / `FramePublisher.cs` | コアの排他・メディア操作、専用実行スレッド、3 スロットのフレーム受渡し |
+| `LoadFastForward.cs` | ロード中かどうかの判定（macOS の `LoadFastForward` と同じ条件） |
 | `MainWindow.xaml` / `MainWindow.*.cs` | メニュー、設定、入力、メディア、保存、MCP、更新確認 |
 | `D3DScreen.cs` / `AiUpscaler.cs` / `AIModelStore.cs` | D3D11 描画、AI 推論、モデルのダウンロード・検証・保存 |
 | `Ocr/` / `MainWindow.Translation.cs` | 翻訳オーバーレイ。文字の行の検出、OCR（PP-OCRv6 small）、かな漢字変換、英訳（ElanMT）、表示 |
