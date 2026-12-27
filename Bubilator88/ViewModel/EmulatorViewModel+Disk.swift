@@ -198,17 +198,18 @@ extension EmulatorViewModel {
   }
 
   /// One or two files chosen with Drive 1&2 > Mount... or from Recent Files:
-  /// mounts them in both drives, then resets when Disk > Auto Boot is on, so
-  /// the machine boots from them.
+  /// mounts them in both drives, then resets when Disk > Auto Boot is on or
+  /// `thenReset` (Mount and Reset...) asks for it this once, so the machine
+  /// boots from them.
   ///
-  /// Not with a CD in: the reset would boot the CD again, and the disk is
-  /// most likely one the running CD title asked for. Nor while operations are
-  /// being recorded: the mount is a step of the recording, which a reset
-  /// would discard.
-  func openDisks(urls: [URL]) {
-    guard mountDisks(urls: urls), Settings.shared.diskAutoBoot,
-          !isCDMounted, !isRecordingScript else { return }
-    reset()
+  /// Auto Boot does not reset with a CD in: the reset would boot the CD again,
+  /// and the disk is most likely one the running CD title asked for. Nor while
+  /// operations are being recorded: the mount is a step of the recording, which
+  /// a reset would discard.
+  func openDisks(urls: [URL], thenReset: Bool = false) {
+    guard mountDisks(urls: urls) else { return }
+    let autoBoots = Settings.shared.diskAutoBoot && !isCDMounted && !isRecordingScript
+    if thenReset || autoBoots { reset() }
   }
 
   /// One or two disk images dropped on the screen: mounts them in both drives,

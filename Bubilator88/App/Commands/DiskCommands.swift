@@ -94,6 +94,14 @@ struct DiskCommands: Commands {
             Label("Mount...", systemImage: "opticaldiscdrive")
           }
           .keyboardShortcut("3", modifiers: .command)
+          // ⌥⌘3, as for the single drives.
+          .modifierKeyAlternate(.option) {
+            Button {
+              viewModel.showDiskPicker(drive: -1, thenReset: true)
+            } label: {
+              Label("Mount and Reset...", systemImage: "opticaldiscdrive")
+            }
+          }
 
           Button {
             viewModel.ejectDisk(drive: 0)
