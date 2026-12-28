@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import Logging
 import Synchronization
 
 /// Multichannel audio recorder.
@@ -21,6 +22,10 @@ import Synchronization
 ///
 /// AAC cannot encode discrete 8-channel layouts and is therefore always
 /// written as stereo regardless of the requested mode.
+///
+/// Loud scenes go past full scale, which the 16-bit formats cut off. The
+/// samples that did are kept aside, and once the session ends such a file is
+/// rewritten just quiet enough to hold them. Other files are left as written.
 ///
 /// Writes are offloaded to a serial dispatch queue so the audio drain path
 /// is not blocked by disk I/O or encoder latency.
@@ -55,6 +60,14 @@ final class AudioRecorder {
     /// Whether this format can encode the separated (8-channel) mode.
     /// AAC cannot; the encoder rejects discrete 8-channel layouts.
     var supportsSeparated: Bool {
+      switch self {
+      case .wav, .alac: return true
+      case .aac:        return false
+      }
+    }
+
+    /// Whether samples past full scale are cut off in the file. AAC keeps them.
+    var clipsAtFullScale: Bool {
       switch self {
       case .wav, .alac: return true
       case .aac:        return false
@@ -113,6 +126,10 @@ final class AudioRecorder {
   @ObservationIgnored
   nonisolated(unsafe) private(set) var mode: ChannelMode = .stereo
 
+  /// Format of the current or most recent session.
+  @ObservationIgnored
+  private var format: RecordingFormat = .wav
+
   /// Discrete 8-channel layout for separated mode.
   /// `kAudioChannelLayoutTag_DiscreteInOrder` carries the channel count in
   /// its low 16 bits.
@@ -165,10 +182,33 @@ final class AudioRecorder {
   /// Access to `file` is serialized on writeQueue.
   @ObservationIgnored nonisolated(unsafe) private var file: AVAudioFile?
 
+  /// A sample the file could not hold: its position among the interleaved
+  /// samples, and its real value.
+  nonisolated private struct Overshoot {
+    let index: Int
+    let value: Float
+  }
+
+  /// The overshoots of the current session, in file order. `nil` when the
+  /// format keeps them itself. Serialized on writeQueue.
+  @ObservationIgnored nonisolated(unsafe) private var overshoots: [Overshoot]?
+
+  /// Interleaved samples in `file` so far. Serialized on writeQueue.
+  @ObservationIgnored nonisolated(unsafe) private var samplesWritten = 0
+
   /// Serial queue for file writes; isolates audio drain path from I/O.
   @ObservationIgnored
   private let writeQueue = DispatchQueue(label: "com.bubilator88.audiorecorder",
                                          qos: .utility)
+
+  /// Rewrites finished files. Separate from `writeQueue`, which `start()`
+  /// waits on: a long file must not hold up the next recording.
+  @ObservationIgnored
+  private let rewriteQueue = DispatchQueue(label: "com.bubilator88.audiorecorder.rewrite",
+                                           qos: .userInitiated)
+
+  @ObservationIgnored
+  nonisolated private static let logger = Logger(label: "App.AudioRecorder")
 
   /// Flag readable from the audio thread to avoid actor hops.
   ///
@@ -218,20 +258,43 @@ final class AudioRecorder {
     writeQueue.sync {
       self.file = newFile
       self.inputFormat = newFormat
+      self.overshoots = format.clipsAtFullScale ? [] : nil
+      self.samplesWritten = 0
     }
     self.mode = effectiveMode
+    self.format = format
 
     lastOutputURL = url
     isRecording = true
     recordingFlag.store(true, ordering: .relaxed)
   }
 
-  /// Stop the current session and close the file.
+  /// Stop the current session and close the file, which is complete on return.
+  /// If it has clipped samples, it is replaced by a rewritten one shortly after.
   func stop() {
     guard isRecording else { return }
     recordingFlag.store(false, ordering: .relaxed)
     isRecording = false
-    writeQueue.sync { self.file = nil }
+    let clipped = writeQueue.sync {
+      self.file = nil
+      defer { self.overshoots = nil }
+      return self.overshoots ?? []
+    }
+    guard !clipped.isEmpty, let url = lastOutputURL else { return }
+    let channels: UInt32 = (mode == .separated) ? 8 : 2
+    rewriteQueue.async { [format] in
+      do {
+        try Self.rewrite(url, format: format, channels: channels, restoring: clipped)
+      } catch {
+        // The clipped file is still in place and playable.
+        Self.logger.error("Could not restore clipped samples: \(error)")
+      }
+    }
+  }
+
+  /// Wait until every stopped session's file is final. For app termination.
+  func waitForRewrites() {
+    rewriteQueue.sync {}
   }
 
   // MARK: - Audio-thread tap entry points
@@ -291,7 +354,7 @@ final class AudioRecorder {
       w += 8
     }
 
-    try? file.write(from: buffer)
+    write(buffer, to: file)
   }
 
   nonisolated private func writeStereo(_ samples: [Float]) {
@@ -306,7 +369,92 @@ final class AudioRecorder {
     samples.withUnsafeBufferPointer { src in
       dst.update(from: src.baseAddress!, count: frames * 2)
     }
-    try? file.write(from: buffer)
+    write(buffer, to: file)
+  }
+
+  /// Write one interleaved buffer, noting the samples that will be clipped.
+  nonisolated private func write(_ buffer: AVAudioPCMBuffer, to file: AVAudioFile) {
+    guard (try? file.write(from: buffer)) != nil,
+          let samples = buffer.floatChannelData?[0] else { return }
+    let count = Int(buffer.frameLength) * Int(buffer.format.channelCount)
+    if overshoots != nil {
+      for i in 0..<count where abs(samples[i]) > 1 {
+        overshoots?.append(Overshoot(index: samplesWritten + i, value: samples[i]))
+      }
+    }
+    samplesWritten += count
+  }
+
+  // MARK: - Restoring clipped samples
+
+  /// Replace the finished recording at `url` with one that holds `overshoots`
+  /// at their real values, turned down as a whole so that the loudest of them
+  /// just fits. All channels share the gain, which keeps separated stems in
+  /// balance. The original stays in place until the new file is complete.
+  nonisolated private static func rewrite(_ url: URL,
+                                          format: RecordingFormat,
+                                          channels: UInt32,
+                                          restoring overshoots: [Overshoot]) throws {
+    let peak = overshoots.reduce(Float(1)) { max($0, abs($1.value)) }
+    let gain = (Float(Int16.max) / 32_768) / peak
+
+    let directory = try FileManager.default.url(for: .itemReplacementDirectory,
+                                                in: .userDomainMask,
+                                                appropriateFor: url,
+                                                create: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let scaled = directory.appending(component: url.lastPathComponent)
+    try writeScaled(from: url, to: scaled, gain: gain,
+                    format: format, channels: channels, restoring: overshoots)
+    // Never swap in a file that came out shorter than the recording. An open
+    // file's `length` leaves out what is still buffered, so compare them closed.
+    guard try AVAudioFile(forReading: scaled).length == AVAudioFile(forReading: url).length else {
+      throw CocoaError(.fileWriteUnknown)
+    }
+    _ = try FileManager.default.replaceItemAt(url, withItemAt: scaled)
+  }
+
+  /// The copying half of `rewrite`; both files are closed when it returns.
+  nonisolated private static func writeScaled(from source: URL,
+                                              to destination: URL,
+                                              gain: Float,
+                                              format: RecordingFormat,
+                                              channels: UInt32,
+                                              restoring overshoots: [Overshoot]) throws {
+    let input = try AVAudioFile(forReading: source,
+                                commonFormat: .pcmFormatFloat32,
+                                interleaved: true)
+    let output = try AVAudioFile(forWriting: destination,
+                                 settings: format.settings(
+                                   channels: channels,
+                                   layoutData: channels == 8 ? discrete8LayoutData : nil),
+                                 commonFormat: .pcmFormatFloat32,
+                                 interleaved: true)
+    let capacity: AVAudioFrameCount = 65_536
+    guard let read = AVAudioPCMBuffer(pcmFormat: input.processingFormat, frameCapacity: capacity),
+          let write = AVAudioPCMBuffer(pcmFormat: makeInputFormat(channels: channels),
+                                       frameCapacity: capacity),
+          let src = read.floatChannelData?[0],
+          let dst = write.floatChannelData?[0] else {
+      throw CocoaError(.fileReadCorruptFile)
+    }
+
+    var position = 0
+    var next = 0
+    while input.framePosition < input.length {
+      try input.read(into: read)
+      guard read.frameLength > 0 else { break }
+      let count = Int(read.frameLength) * Int(channels)
+      for i in 0..<count { dst[i] = src[i] * gain }
+      while next < overshoots.count, overshoots[next].index < position + count {
+        dst[overshoots[next].index - position] = overshoots[next].value * gain
+        next += 1
+      }
+      write.frameLength = read.frameLength
+      try output.write(from: write)
+      position += count
+    }
+    guard next == overshoots.count else { throw CocoaError(.fileReadCorruptFile) }
   }
 
   /// Sanitize a string for use as a file-name component.

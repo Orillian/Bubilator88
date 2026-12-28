@@ -149,6 +149,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       // After the flush, so the disk files and the state's embedded images
       // agree.
       viewModel?.saveResumeState()
+      // A loud recording is rewritten after it stops; let that finish.
+      viewModel?.audioRecorder.waitForRewrites()
       // Discord also drops the activity when the socket closes; clearing it
       // first just makes it disappear at once.
       viewModel?.discordPresence.stopAndWait()
