@@ -153,41 +153,36 @@ nonisolated enum ScreenTextRecognizer {
   /// Runs Vision text recognition and returns plain `Sendable` values.
   ///
   /// `VNRecognizedTextObservation` is a non-Sendable class, so the observations
-  /// are flattened to `ScreenTextLine` inside the completion handler instead of
-  /// being resumed through the continuation.
+  /// are flattened to `ScreenTextLine` here.
+  ///
+  /// `perform` is synchronous. The request takes no completion handler because
+  /// Vision reports a failure to the handler and then throws it as well;
+  /// resuming a continuation from both crashed the app whenever the system
+  /// could not prepare its text recognition model.
   static func recognizeText(in image: CGImage, limit: Int = 1) async throws -> [ScreenTextLine] {
-    try await withCheckedThrowingContinuation { continuation in
-      let request = VNRecognizeTextRequest { request, error in
-        if let error {
-          continuation.resume(throwing: error)
-          return
-        }
-        let observations = request.results as? [VNRecognizedTextObservation] ?? []
-        let lines = observations.map { observation in
-          let box = observation.boundingBox
-          let candidates = observation.topCandidates(limit)
-          var line = ScreenTextLine(
-            text: candidates.first?.string ?? "",
-            rect: CGRect(x: box.origin.x, y: 1.0 - box.maxY, width: box.width, height: box.height))
-          if limit > 1 {
-            line.readings = candidates.map { .init(text: $0.string, confidence: $0.confidence) }
-          }
-          return line
-        }
-        continuation.resume(returning: lines)
+    let request = VNRecognizeTextRequest()
+    request.recognitionLanguages = ["ja"]
+    request.recognitionLevel = .accurate
+    request.usesLanguageCorrection = true
+    request.revision = VNRecognizeTextRequestRevision3
+    request.automaticallyDetectsLanguage = false
+    request.minimumTextHeight = 1.0 / (400.0 / 8.0)
+    do {
+      try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+    } catch {
+      ocrLog.warning("Text recognition failed: \(error)")
+      throw error
+    }
+    return (request.results ?? []).map { observation in
+      let box = observation.boundingBox
+      let candidates = observation.topCandidates(limit)
+      var line = ScreenTextLine(
+        text: candidates.first?.string ?? "",
+        rect: CGRect(x: box.origin.x, y: 1.0 - box.maxY, width: box.width, height: box.height))
+      if limit > 1 {
+        line.readings = candidates.map { .init(text: $0.string, confidence: $0.confidence) }
       }
-      request.recognitionLanguages = ["ja"]
-      request.recognitionLevel = .accurate
-      request.usesLanguageCorrection = true
-      request.revision = VNRecognizeTextRequestRevision3
-      request.automaticallyDetectsLanguage = false
-      request.minimumTextHeight = 1.0 / (400.0 / 8.0)
-      let handler = VNImageRequestHandler(cgImage: image, options: [:])
-      do {
-        try handler.perform([request])
-      } catch {
-        continuation.resume(throwing: error)
-      }
+      return line
     }
   }
 }
