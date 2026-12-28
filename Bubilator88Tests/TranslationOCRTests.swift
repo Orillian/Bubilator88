@@ -442,4 +442,14 @@ struct TranslationOCRTests {
     pixels[(27 * 640 + 89) * 4] = 0
     #expect(ScreenTextRecognizer.missedLabels(pixels, known: []).isEmpty)
   }
+
+  /// Vision reports a failure to the completion handler and throws it too.
+  /// Handling both used to resume a continuation twice and crash the app.
+  @Test func visionFailureThrowsInsteadOfCrashing() async throws {
+    // Vision rejects images this small.
+    let image = try #require(ScreenTextRecognizer.createCGImage(from: [0, 0, 0, 255], width: 1, height: 1))
+    await #expect(throws: (any Error).self) {
+      try await ScreenTextRecognizer.recognizeText(in: image)
+    }
+  }
 }
