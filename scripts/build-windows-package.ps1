@@ -198,6 +198,19 @@ if (-not $SkipModelCheck) {
 $publishDir = Join-Path $OutputDir "publish-win-x64"
 if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
 
+# Shown in About: a tag or commit when the core clone is not exactly the pinned
+# revision. Empty means the pin, whose version the app reads from the manifest
+# (CI checks the core out without tags, so git could not name it there).
+$pinnedRevision = (Get-Content -Raw (Join-Path $RepoRoot 'Shared\BlankDisks\manifest.json') | ConvertFrom-Json).core_revision
+$coreRevision = & git -C $CoreDir rev-parse HEAD 2>$null
+$coreChanges = & git -C $CoreDir status --porcelain -- Sources 2>$null
+$coreVersion = ''
+if ($coreRevision -ne $pinnedRevision -or $coreChanges) {
+    $coreVersion = & git -C $CoreDir describe --tags --always 2>$null
+    if (-not $coreVersion) { $coreVersion = 'local' }
+    if ($coreChanges) { $coreVersion += '-dirty' }
+}
+
 Step "dotnet publish (win-x64, NativeAOT, Version=$Version)"
 $csproj = Join-Path $ShellDir 'Bubilator88.Windows.csproj'
 # ILC (NativeAOT) links with the MSVC linker, which it finds through vswhere.exe;
@@ -209,6 +222,7 @@ if ((Test-Path $vsInstaller) -and ($env:PATH -notlike "*$vsInstaller*")) { $env:
     -p:WindowsAppSDKSelfContained=true `
     -p:PublishAot=true `
     -p:Version=$Version `
+    -p:B88CoreVersion=$coreVersion `
     -o $publishDir
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish が失敗しました (exit $LASTEXITCODE)。" }
 

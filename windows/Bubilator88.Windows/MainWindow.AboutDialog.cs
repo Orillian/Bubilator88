@@ -11,7 +11,7 @@ namespace Bubilator88.Windows;
 
 /// <summary>
 /// The About dialog — a content-level port of the macOS About window
-/// (Bubilator88/Views/AboutView.swift). Same title, subtitle, version line,
+/// (Bubilator88/Views/AboutView.swift). Same title, subtitle, version lines,
 /// credits list (with clickable links) and copyright line; laid out with
 /// WinUI controls instead of SwiftUI ones.
 /// </summary>
@@ -63,6 +63,16 @@ public sealed partial class MainWindow
             Opacity = 0.5,
             HorizontalAlignment = HorizontalAlignment.Center,
         });
+        if (CoreVersion.Current is { } coreVersion)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = $"Core {coreVersion}",
+                FontSize = 12,
+                Opacity = 0.5,
+                HorizontalAlignment = HorizontalAlignment.Center,
+            });
+        }
 
         panel.Children.Add(Divider());
 
