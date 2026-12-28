@@ -33,6 +33,38 @@ struct RecordingFormatTests {
   }
 }
 
+// MARK: - Samples past full scale
+
+/// The core hands over loud scenes past -1...1. The lossless files hold 16-bit
+/// integers, where a value that wrapped round would be a loud click.
+@MainActor
+struct RecordingOvershootTests {
+  @Test("Samples past full scale are limited, not wrapped",
+        arguments: [AudioRecorder.RecordingFormat.wav, .alac])
+  func overshootIsLimited(format: AudioRecorder.RecordingFormat) throws {
+    let directory = FileManager.default.temporaryDirectory
+      .appending(component: "overshoot-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: directory) }
+
+    let recorder = AudioRecorder()
+    try recorder.start(baseDirectory: directory, format: format, separation: .stereo, baseName: "loud")
+    let frames = 4096
+    recorder.appendStereo((0..<frames).flatMap { _ -> [Float] in [1.5, -2.5] })
+    recorder.stop()
+
+    let file = try AVAudioFile(forReading: #require(recorder.lastOutputURL))
+    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat,
+                                               frameCapacity: AVAudioFrameCount(frames)))
+    try file.read(into: buffer)
+    let channels = try #require(buffer.floatChannelData)
+    #expect(buffer.frameLength == AVAudioFrameCount(frames))
+    for i in 0..<Int(buffer.frameLength) {
+      try #require(channels[0][i] > 0.99)
+      try #require(channels[1][i] < -0.99)
+    }
+  }
+}
+
 // MARK: - VideoRecorder.RecordingFormat invariants
 
 struct VideoRecordingFormatTests {

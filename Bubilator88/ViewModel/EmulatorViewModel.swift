@@ -1052,6 +1052,8 @@ final class EmulatorViewModel {
       s.pc88.immersiveOutputEnabled = immersive
       s.pc88.pseudoStereoEnabled = chorus
       s.pc88.cdMixEnabled = cdMix
+      // The volume is applied after the samples are taken, as floats.
+      s.pc88.unclampedAudioEnabled = true
     }
     audio.recorder = audioRecorder
     audio.videoRecorder = videoRecorder
