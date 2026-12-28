@@ -25,6 +25,7 @@ struct AboutView: View {
     Credit(category: String(localized: "Reference", comment: "About credit category"), title: "QUASI88", author: "S.Fukunaga", url: "https://www.eonet.ne.jp/~showtime/quasi88/"),
     Credit(category: String(localized: "Reference", comment: "About credit category"), title: "common source code project", author: "Takeda Toshiya", url: "https://takeda-toshiya.my.coocan.jp/common/index.html"),
     Credit(category: String(localized: "Reference", comment: "About credit category"), title: "X88000", author: "Manuke", url: "https://quagma.sakura.ne.jp/manuke/x88000.html"),
+    Credit(category: String(localized: "Reference", comment: "About credit category"), title: "YM2608-LLE", author: "nukeykt", url: "https://github.com/nukeykt/YM2608-LLE"),
     Credit(category: String(localized: "Technical Docs", comment: "About credit category"), title: "PC-8801についてのページ", author: "youkan", url: "http://www.maroon.dti.ne.jp/youkan/pc88/"),
     Credit(category: String(localized: "Technical Docs", comment: "About credit category"), title: "PC-8801 VRAM情報", author: nil, url: "http://mydocuments.g2.xrea.com/html/p8/vraminfo.html"),
     Credit(category: String(localized: "Kanji Font", comment: "About credit category"), title: "東雲フォント", author: "/efont/", url: "http://openlab.ring.gr.jp/efont/shinonome/"),

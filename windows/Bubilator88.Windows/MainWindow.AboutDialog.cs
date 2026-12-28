@@ -25,6 +25,7 @@ public sealed partial class MainWindow
         new("Reference", "QUASI88", "S.Fukunaga", "https://www.eonet.ne.jp/~showtime/quasi88/"),
         new("Reference", "common source code project", "Takeda Toshiya", "https://takeda-toshiya.my.coocan.jp/common/index.html"),
         new("Reference", "X88000", "Manuke", "https://quagma.sakura.ne.jp/manuke/x88000.html"),
+        new("Reference", "YM2608-LLE", "nukeykt", "https://github.com/nukeykt/YM2608-LLE"),
         new("Technical Docs", "PC-8801についてのページ", "youkan", "http://www.maroon.dti.ne.jp/youkan/pc88/"),
         new("Technical Docs", "PC-8801 VRAM情報", null, "http://mydocuments.g2.xrea.com/html/p8/vraminfo.html"),
         new("Kanji Font", "東雲フォント", "/efont/", "http://openlab.ring.gr.jp/efont/shinonome/"),

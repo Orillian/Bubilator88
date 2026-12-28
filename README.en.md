@@ -190,6 +190,7 @@ git submodule update --init docs/develop
 - **Reference emulator**: [QUASI88](https://www.eonet.ne.jp/~showtime/quasi88/) by S.Fukunaga — consulted as the behavioural reference
 - **Reference emulator**: [common source code project](https://takeda-toshiya.my.coocan.jp/common/index.html) by Takeda Toshiya — consulted as BubiC-8801MA
 - **Reference emulator**: [X88000](https://quagma.sakura.ne.jp/manuke/x88000.html) by Manuke — reference for undocumented Z80 instructions and implementation details
+- **Reference emulator**: [YM2608-LLE](https://github.com/nukeykt/YM2608-LLE) by nukeykt — reference for SSG-EG, CSM and the sound mix
 - **Technical documentation**: [PC-8801についてのページ](http://www.maroon.dti.ne.jp/youkan/pc88/) by youkan — hardware specification reference
 - **Technical documentation**: [PC-8801 VRAM情報](http://mydocuments.g2.xrea.com/html/p8/vraminfo.html) — VRAM access specification reference
 - **Scaling algorithm**: [xBRZ](https://sourceforge.net/projects/xbrz/) by Zenju — basis of the Enhanced filter
