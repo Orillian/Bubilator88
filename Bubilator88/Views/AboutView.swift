@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AboutView: View {
   @Environment(\.openURL) private var openURL
+  @Environment(\.dismiss) private var dismiss
 
   private let appVersion: String = {
     Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
@@ -49,63 +50,71 @@ struct AboutView: View {
           Text("Version \(appVersion) (\(buildNumber))", comment: "About dialog version")
             .font(.callout)
             .foregroundStyle(.tertiary)
+
+          if let coreVersion = CoreVersion.current {
+            Text("Core \(coreVersion)", comment: "About dialog version of the emulation core")
+              .font(.callout)
+              .foregroundStyle(.tertiary)
+          }
         }
       }
 
       Divider()
 
-      ScrollView {
-        Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 8) {
-          ForEach(credits) { credit in
-            GridRow {
-              Text(credit.category)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .gridColumnAlignment(.trailing)
+      Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 8) {
+        ForEach(credits) { credit in
+          GridRow {
+            Text(credit.category)
+              .font(.callout)
+              .foregroundStyle(.secondary)
+              .gridColumnAlignment(.trailing)
 
-              VStack(alignment: .leading, spacing: 2) {
-                if let urlString = credit.url {
-                  Button {
-                    if let linkURL = URL(string: urlString) {
-                      openURL(linkURL)
-                    }
-                  } label: {
-                    Text(credit.title)
-                      .font(.callout)
-                      .underline()
+            VStack(alignment: .leading, spacing: 2) {
+              if let urlString = credit.url {
+                Button {
+                  if let linkURL = URL(string: urlString) {
+                    openURL(linkURL)
                   }
-                  .buttonStyle(.plain)
-                  .onHover { hovering in
-                    if hovering {
-                      NSCursor.pointingHand.push()
-                    } else {
-                      NSCursor.pop()
-                    }
-                  }
-                } else {
+                } label: {
                   Text(credit.title)
                     .font(.callout)
+                    .underline()
                 }
+                .buttonStyle(.plain)
+                .onHover { hovering in
+                  if hovering {
+                    NSCursor.pointingHand.push()
+                  } else {
+                    NSCursor.pop()
+                  }
+                }
+              } else {
+                Text(credit.title)
+                  .font(.callout)
+              }
 
-                if let author = credit.author {
-                  Text("by \(author)")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-                }
+              if let author = credit.author {
+                Text("by \(author)")
+                  .font(.caption)
+                  .foregroundStyle(.tertiary)
               }
             }
           }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 4)
       }
-      .frame(minHeight: 200, idealHeight: 340, maxHeight: .infinity)
+      .padding(.horizontal, 20)
+      .padding(.vertical, 4)
 
       Divider()
 
-      Text("© 2026 bubio. Licensed under GPL v2.0", comment: "About dialog copyright")
-        .font(.caption)
-        .foregroundStyle(.tertiary)
+      HStack {
+        Text("© 2026 bubio. Licensed under GPL v2.0", comment: "About dialog copyright")
+          .font(.caption)
+          .foregroundStyle(.tertiary)
+        Spacer()
+        Button("OK") { dismiss() }
+          .keyboardShortcut(.defaultAction)
+      }
     }
     .padding(16)
     .frame(width: 460)

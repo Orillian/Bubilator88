@@ -1916,6 +1916,17 @@
         }
       }
     },
+    "Core %@" : {
+      "comment" : "About dialog version of the emulation core",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コア %@"
+          }
+        }
+      }
+    },
     "Correct Aspect Ratio (4:3)" : {
       "localizations" : {
         "ja" : {

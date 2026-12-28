@@ -40,12 +40,6 @@ struct Bubilator88App: App {
         .windowFullScreenBehavior(.enabled)
         .sheet(isPresented: $showAbout) {
           AboutView()
-            .toolbar {
-              ToolbarItem(placement: .confirmationAction) {
-                Button("OK") { showAbout = false }
-                  .keyboardShortcut(.defaultAction)
-              }
-            }
         }
     }
     .windowResizability(.contentSize)

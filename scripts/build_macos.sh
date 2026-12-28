@@ -47,8 +47,12 @@ case "$core" in local|pinned) ;; *) fail "Invalid core source: $core" ;; esac
 if [[ "$core" == local ]]; then
   [[ -f "$PROJECT/../Bubilator88Core/Package.swift" ]] || fail 'Clone ../Bubilator88Core or use --core pinned'
   source_args=(-workspace "$PROJECT/Bubilator88Dev.xcworkspace")
+  # Shown in the About window: a tag or commit, since the pin does not apply.
+  core_version=$(git -C "$PROJECT/../Bubilator88Core" describe --tags --always 2>/dev/null) || core_version=local
+  [[ -z $(git -C "$PROJECT/../Bubilator88Core" status --porcelain -- Sources 2>/dev/null) ]] || core_version+=-dirty
 else
   source_args=(-project "$PROJECT/Bubilator88.xcodeproj" -onlyUsePackageVersionsFromResolvedFile)
+  core_version=
 fi
 [[ "$build_root" == /* ]] || build_root="$PWD/$build_root"
 output="$build_root/$core/$configuration_dir-$exclusivity"
@@ -57,7 +61,7 @@ settings=(xcodebuild "${source_args[@]}" -scheme Bubilator88
   -configuration "$configuration" -derivedDataPath "$derived"
   -destination 'generic/platform=macOS'
   "SWIFT_ENFORCE_EXCLUSIVE_ACCESS=$exclusivity" "ARCHS=$(uname -m)"
-  ONLY_ACTIVE_ARCH=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+  "B88_CORE_VERSION=$core_version" ONLY_ACTIVE_ARCH=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
   CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES)
 command=("${settings[@]}" build)
 
