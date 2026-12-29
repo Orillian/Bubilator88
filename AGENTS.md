@@ -66,6 +66,18 @@ the DMG as an artifact without attaching it to a release) and pass that DMG.
 To ask Quick Look for a thumbnail, use `scripts/ql_thumbnail_check.swift`:
 `qlmanage -t` hangs on app thumbnail extensions on macOS 27.
 
+## Branches
+
+- **Develop on `dev`** and push to it directly, without a topic branch or a
+  pull request.
+- **`main` is the release branch.** It takes `dev` through a pull request when a
+  release is made, and nothing else.
+- **CI does not run on `dev`**, neither for pushes nor for pull requests into
+  it. Run the tests locally before pushing. Keep `branches: [main]` on both
+  `push` and `pull_request` in every workflow.
+- This covers this repository only. The core still takes pull requests into its
+  own `main`.
+
 ## The Core Is a Separate Repository
 
 The emulation core is the public Swift package
