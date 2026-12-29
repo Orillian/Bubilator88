@@ -69,18 +69,6 @@
           }
         ]
       }
-    ],
-    "PostCompact": [
-      {
-        "matcher": "auto",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "cat \"$CLAUDE_PROJECT_DIR/.claude/post-compact-rules.md\"",
-            "timeout": 5
-          }
-        ]
-      }
     ]
   }
 }

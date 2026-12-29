@@ -26,6 +26,11 @@ xcodebuild -scheme Bubilator88 -configuration Debug build
 # Run Bubilator88Core unit tests (primary test suite; runs in the core clone)
 cd ../Bubilator88Core && swift test
 
+# Run the app's unit tests and the TSan tests from CI. Use this rather than
+# xcodebuild test: the test host writes to the user's save states and settings,
+# and this puts them back.
+scripts/app_tests.sh
+
 # Run app-level tests (UI tests, template test)
 xcodebuild test -scheme Bubilator88 -configuration Debug
 

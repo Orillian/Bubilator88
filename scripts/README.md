@@ -47,6 +47,7 @@
 | `benchmark_release.py` | ビルド済み BootTester を同一入力で計測 |
 | `parse_exclusivity_profile.py` | `sample` 出力から動的排他チェックの呼び出し元を集計 |
 | `bench_accelerate.swift` | AIUpscaler 変換ループの Accelerate 化マイクロベンチ (評価済み、再現用) |
+| `app_tests.sh` | アプリのユニットテストと、CI と同じ TSan テストを実行。セーブデータと設定は退避して元に戻す |
 | `tsan_ui_soak.sh` | TSan ビルドで `ThreadSoakUITests` を実行 |
 | `tsan_manual_soak.sh` | 手動ソーク用に TSan ビルドを準備・起動し、終了後に検出有無を報告 |
 
