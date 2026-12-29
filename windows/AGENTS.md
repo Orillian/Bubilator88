@@ -27,7 +27,7 @@ Rules:
 - **A red `ci-windows.yml` does not block macOS work.** It records that Windows
   broke and which commit did it; fixing it can wait for the next Windows release.
 
-`ci-windows.yml` runs on `main` pushes and PRs that change the core pin
+`ci-windows.yml` runs on pushes and PRs to `main` that change the core pin
 (`Package.resolved`), `windows/**`, `models/onnx/**`, the shared core checkout
 action, the packaging script or the CI workflow itself. See the workflow for
 the exact path filters. `release-windows.yml` builds the distributable on

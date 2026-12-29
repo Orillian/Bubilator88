@@ -103,7 +103,7 @@ core work too.
   anything that runs the machine.
 - **Changing both sides**: merge the core change, tag a release with the core's
   Release Tag workflow (patch for fixes, minor for new API), then update the
-  pin here in the same PR as the app change that needs it — raise
+  pin here in the same commit as the app change that needs it — raise
   `minimumVersion` in `project.pbxproj` when the app needs the new version, and
   run `xcodebuild -resolvePackageDependencies` so `Package.resolved` follows.
   Then run `python3 scripts/make_blank_disk_templates.py`: its manifest
