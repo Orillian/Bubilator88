@@ -75,8 +75,8 @@ To ask Quick Look for a thumbnail, use `scripts/ql_thumbnail_check.swift`:
 - **CI does not run on `dev`**, neither for pushes nor for pull requests into
   it. Run the tests locally before pushing. Keep `branches: [main]` on both
   `push` and `pull_request` in every workflow.
-- This covers this repository only. The core still takes pull requests into its
-  own `main`.
+- The core follows the same rules on its own `dev` and `main`. Merge its `dev`
+  into `main` before tagging a release.
 
 ## The Core Is a Separate Repository
 
@@ -101,8 +101,8 @@ core work too.
   app-only work. A Debug build of a tagged core is about ten times slower (tags
   drop the core's Debug `-O`; see the core's README), so use the workspace for
   anything that runs the machine.
-- **Changing both sides**: merge the core change, tag a release with the core's
-  Release Tag workflow (patch for fixes, minor for new API), then update the
+- **Changing both sides**: merge the core's `dev` into `main`, tag a release
+  with the core's Release Tag workflow (patch for fixes, minor for new API), then update the
   pin here in the same commit as the app change that needs it — raise
   `minimumVersion` in `project.pbxproj` when the app needs the new version, and
   run `xcodebuild -resolvePackageDependencies` so `Package.resolved` follows.
