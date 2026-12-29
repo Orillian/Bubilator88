@@ -45,7 +45,7 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
     private const int AudioMaxPairs = 4096;
     private const int SampleRate = 44100;
 
-    /// <summary>Peak |sample| of the most recent audio drain (0..1), for a UI level meter.</summary>
+    /// <summary>Peak |sample| of the most recent audio drain (past 1 in loud scenes), for a UI level meter.</summary>
     public float LastPeak { get; private set; }
 
     /// <summary>
@@ -140,6 +140,14 @@ internal sealed unsafe partial class EmulatorHost : IDisposable
     public void SetCdMix(bool enabled)
     {
         lock (SyncRoot) NativeApi.b88_set_cd_mix(_handle, enabled ? 1 : 0);
+    }
+
+    /// <summary>Let loud scenes pass ±1 instead of clipping them in the core. The
+    /// sink takes float samples and scales them by the volume, so at the default 50%
+    /// they are back in range.</summary>
+    public void SetUnclampedAudio(bool enabled)
+    {
+        lock (SyncRoot) NativeApi.b88_set_unclamped_audio(_handle, enabled ? 1 : 0);
     }
 
     /// <summary>
