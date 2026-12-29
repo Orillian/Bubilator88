@@ -121,6 +121,9 @@ internal static unsafe partial class NativeApi
     public static partial void b88_set_cd_mix(IntPtr handle, int enabled);
 
     [LibraryImport(Dll)]
+    public static partial void b88_set_unclamped_audio(IntPtr handle, int enabled);
+
+    [LibraryImport(Dll)]
     public static partial int b88_d88_probe(byte* ptr, int len, byte* outUtf8, int outCap);
 
     [LibraryImport(Dll)]

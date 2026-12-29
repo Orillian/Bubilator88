@@ -218,6 +218,7 @@ public sealed partial class MainWindow : Window
             _host.AudioBufferMs = _audioBufferMs;   // adaptive-rate target latency
             _host.SetPseudoStereo(_pseudoStereo);
             _host.SetCdMix(_cdMix);
+            _host.SetUnclampedAudio(true);
             _host.AutoFastForward = _autoFastForward;
             AutoFastForwardItem.IsChecked = _autoFastForward;
             DiskAutoBootItem.IsChecked = _diskAutoBoot;
