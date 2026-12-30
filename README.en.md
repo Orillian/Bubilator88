@@ -138,7 +138,7 @@ Download the latest version from the [Releases](https://github.com/bubio/Bubilat
 
 ### Build from Source
 
-See [the build guide](docs/BUILDING.md) (in Japanese).
+See [the build guide](docs/BUILDING.en.md).
 
 ## ROM Files
 

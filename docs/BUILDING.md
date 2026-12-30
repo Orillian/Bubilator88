@@ -1,5 +1,7 @@
 # 自分でビルドして開発する
 
+日本語 | [English](BUILDING.en.md)
+
 ソースからビルドするだけなら、このリポジトリを clone してスクリプトを 1 つ実行します。Apple Developer への登録は要りません。
 エミュレーションの中身も変えるなら、コア（[Bubilator88Core](https://github.com/bubio/Bubilator88Core)）を隣に clone します。
 自分のアプリとして配布するときは、[配布する前に変えるところ](#配布する前に変えるところ)と[ライセンス](#ライセンス)を確かめてください。
