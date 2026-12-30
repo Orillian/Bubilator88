@@ -1,6 +1,6 @@
 #!/bin/bash
-# Run the app's unit tests, and the thread tests CI runs under Thread Sanitizer,
-# without leaving a trace in the user's own data.
+# Run the app's unit tests, and under Thread Sanitizer the thread tests CI runs
+# plus those of the AI upscaler, without leaving a trace in the user's own data.
 #
 # The test host is the real app, so it reads and writes the real save states and
 # settings (resume.b88s, dipSw2Base). Both are copied first and put back after.
@@ -87,7 +87,8 @@ unit_args=(-only-testing:Bubilator88Tests)
 tsan_args=(-derivedDataPath "$PWD/build/tsan" SYMROOT="$PWD/build/tsan/Products"
            OBJROOT="$PWD/build/tsan/Intermediates" -enableThreadSanitizer YES
            -only-testing:Bubilator88Tests/EmulationLoopTests
-           -only-testing:Bubilator88Tests/FramePublisherTests)
+           -only-testing:Bubilator88Tests/FramePublisherTests
+           -only-testing:Bubilator88Tests/AIUpscalerSkipTests)
 TSAN_EXPECTED=$(sed -n 's/^ *EXPECTED=\([0-9]*\)$/\1/p' .github/workflows/host-thread-tests.yml)
 
 build() { # name, args...
@@ -102,7 +103,9 @@ build() { # name, args...
 # xcodebuild -only-testing succeeds even when nothing matched, so count the tests.
 run() { # name, minimum number of tests, args...
   local name=$1 minimum=$2 log="$LOGS/$1.log" status passed; shift 2
-  TEST_RUNNER_TSAN_OPTIONS=halt_on_error=1 \
+  rm -f "$LOGS/$name-race".*
+  # Exit rather than abort on a race: an abort puts up macOS's crash dialog.
+  TEST_RUNNER_TSAN_OPTIONS="halt_on_error=1:abort_on_error=0:exitcode=66:log_path=$LOGS/$name-race" \
     xcodebuild test-without-building "${common[@]}" "$@" > "$log" 2>&1
   status=$?
   passed=$(grep -E "^Test case '.*' passed" "$log" | sed "s/ on '.*//" | sort -u | wc -l | tr -d ' ')
@@ -112,6 +115,7 @@ run() { # name, minimum number of tests, args...
   fi
   echo "$name: FAIL (exit $status, $passed passed, at least $minimum expected; $log)"
   grep -E "^Test case '.*' failed" "$log" | sort -u | head -20
+  cat "$LOGS/$name-race".* 2>/dev/null | grep -E "^SUMMARY" | sort -u
   grep -qE "failed on .*\(0\.000 seconds\)" "$log" &&
     echo "  Many failures at 0.000 seconds mean the app crashed: see ~/Library/Logs/DiagnosticReports."
   return 1

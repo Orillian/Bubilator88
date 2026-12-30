@@ -15,9 +15,10 @@ import QuartzCore
 /// handed to `inferenceQueue.async`: the state shared between the draw thread
 /// and the inference queue (`isInferring`, the double-buffered
 /// `outputTextures`, `readIndex`/`writeIndex`, `generation`) is guarded by
-/// `lock`. **New shared state must go inside the locked region.** `cachedFrame`
-/// is the exception: it is only ever touched by `submitFrame`, which runs on the
-/// draw thread alone.
+/// `lock`. **New shared state must go inside the locked region.** The rest
+/// belongs to the draw thread, `cachedFrame`, `model` and `inputBuffer`
+/// included: the queue gets the model and the buffer of a frame handed to it in
+/// an `Inference`, because switching filters replaces both while it works.
 nonisolated final class AIUpscaler: @unchecked Sendable {
 
   enum State {
@@ -59,7 +60,15 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
   private var isInferring: Bool = false
   private var generation: Int = 0  // incremented on releaseResources to discard stale inference
 
-  // Input CVPixelBuffer (reused each frame)
+  /// One frame on its way through the model. Holding the model and the buffer
+  /// here keeps both alive until the queue is done with them.
+  private struct Inference: @unchecked Sendable {
+    let model: MLModel
+    let input: CVPixelBuffer
+    let generation: Int
+  }
+
+  // Input CVPixelBuffer (reused each frame). Draw thread only.
   private var inputBuffer: CVPixelBuffer?
   private var inputWidth: Int = 0
   private var inputHeight: Int = 0
@@ -114,7 +123,12 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
 
   // MARK: - Model Loading
 
+  /// Empty while a model is loading.
   private(set) var loadedModelName: String = ""
+  /// The model last asked for, and how many times loading has begun, so that a
+  /// load overtaken by a later one can tell.
+  private var requestedModelName = ""
+  private var loadRequest = 0
 
   /// Load a named ML model, as resolved by `AIModelStore`.
   ///
@@ -126,27 +140,40 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
   /// model was a mis-export — nothing surfaced which file was actually running.
   /// Never add a lookup that is not pinned by the manifest.
   func loadModel(named modelName: String) async {
-    // Skip if already loaded
-    if case .ready = state, loadedModelName == modelName { return }
+    // Skip if already loaded, or on its way: the view asks again whenever a
+    // display setting changes, and starting over each time might never end.
+    if requestedModelName == modelName {
+      switch state {
+      case .ready, .loading: return
+      case .unavailable, .error: break
+      }
+    }
 
+    requestedModelName = modelName
+    loadRequest += 1
+    let request = loadRequest
     state = .loading
     releaseResources()
     model = nil
+    loadedModelName = ""
 
     if let url = AIModelStore.shared.modelURL(named: modelName),
-       await tryLoadModel(from: url, name: modelName) {
+       await tryLoadModel(from: url, name: modelName, request: request) {
       return
     }
 
+    // Another model was asked for meanwhile; the state is now its own.
+    guard request == loadRequest else { return }
     state = .unavailable
     NSLog("[AIUpscaler] Model '%@' not found.", modelName)
   }
 
-  private func tryLoadModel(from url: URL, name: String = "") async -> Bool {
+  private func tryLoadModel(from url: URL, name: String, request: Int) async -> Bool {
     do {
       let config = MLModelConfiguration()
       config.computeUnits = .all  // Prefer Neural Engine
       let loadedModel = try await MLModel.load(contentsOf: url, configuration: config)
+      guard request == loadRequest else { return false }
       self.model = loadedModel
       self.loadedModelName = name
       self.state = .ready
@@ -154,7 +181,7 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
       return true
     } catch {
       NSLog("[AIUpscaler] Failed to load model from \(url.path): \(error)")
-      state = .error(error.localizedDescription)
+      if request == loadRequest { state = .error(error.localizedDescription) }
       return false
     }
   }
@@ -172,7 +199,7 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
   /// only burns Neural Engine time and power. PC-8801 screens sit still often
   /// (menus, text, static artwork), and at Quality one inference is ~150 ms.
   func submitFrame(rgbaData: UnsafeBufferPointer<UInt8>, width: Int, height: Int) {
-    guard case .ready = state, model != nil else { return }
+    guard case .ready = state, let model else { return }
     submissionCount += 1
 
     lock.lock()
@@ -235,12 +262,12 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
     }
     CVPixelBufferUnlockBaseAddress(inputBuf, [])
 
-    // Capture current generation to detect stale inference
-    let currentGeneration = generation
+    // The generation tells a stale inference from a current one.
+    let inference = Inference(model: model, input: inputBuf, generation: lock.withLock { generation })
 
     // Run inference on dedicated queue (non-blocking)
     inferenceQueue.async { [weak self] in
-      self?.runInference(generation: currentGeneration)
+      self?.runInference(inference)
     }
   }
 
@@ -277,71 +304,62 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
     return cachedFrame.withUnsafeBytes { memcmp($0.baseAddress!, src, byteCount) == 0 }
   }
 
-  private func runInference(generation: Int) {
-    guard let model = model, let inputBuf = inputBuffer else {
-      lock.lock()
-      isInferring = false
-      lock.unlock()
-      return
+  /// End an inference that produced no output. A stale one changes nothing:
+  /// `releaseResources` has already ended it, and `isInferring` may by now
+  /// stand for a newer one, whose input must not be overwritten.
+  private func abandon(_ inference: Inference) {
+    lock.withLock {
+      if inference.generation == generation { isInferring = false }
     }
+  }
 
+  private func runInference(_ inference: Inference) {
     let startTime = CACurrentMediaTime()
 
     do {
       let featureProvider = try MLDictionaryFeatureProvider(
-        dictionary: ["input": MLFeatureValue(pixelBuffer: inputBuf)]
+        dictionary: ["input": MLFeatureValue(pixelBuffer: inference.input)]
       )
-      let result = try model.prediction(from: featureProvider)
+      let result = try inference.model.prediction(from: featureProvider)
 
-      // Discard result if resources were released during inference
-      lock.lock()
-      let stale = self.generation != generation
-      lock.unlock()
-      if stale {
-        lock.lock()
-        isInferring = false
-        lock.unlock()
-        return
-      }
+      // Skip the conversion if resources were released during inference.
+      // `publishOutput` checks again, since they can be until then.
+      guard lock.withLock({ inference.generation == generation }) else { return }
 
       // Extract output — try MultiArray first (float tensor), then image
       if let outputFeature = result.featureValue(for: "output"),
          let multiArray = outputFeature.multiArrayValue {
-        processMultiArrayOutput(multiArray, startTime: startTime)
+        processMultiArrayOutput(multiArray, of: inference, startTime: startTime)
       } else if let outputFeature = result.featureValue(for: "output"),
                 let outputBuffer = outputFeature.imageBufferValue {
-        processImageOutput(outputBuffer, startTime: startTime)
+        processImageOutput(outputBuffer, of: inference, startTime: startTime)
       } else {
         NSLog("[AIUpscaler] Could not extract output")
-        lock.lock()
-        isInferring = false
-        lock.unlock()
+        abandon(inference)
       }
     } catch {
       NSLog("[AIUpscaler] Inference failed: \(error)")
-      lock.lock()
-      isInferring = false
-      lock.unlock()
+      abandon(inference)
     }
   }
 
   /// Process MultiArray output: shape (1, 3, H, W) float32 in [0,1] range
-  private func processMultiArrayOutput(_ multiArray: MLMultiArray, startTime: CFTimeInterval) {
+  private func processMultiArrayOutput(_ multiArray: MLMultiArray, of inference: Inference, startTime: CFTimeInterval) {
     let elapsed = (CACurrentMediaTime() - startTime) * 1000.0
 
     // Expected shape: [1, 3, height, width]
     guard multiArray.shape.count == 4 else {
       NSLog("[AIUpscaler] Unexpected shape: %@", multiArray.shape)
-      lock.lock(); isInferring = false; lock.unlock()
+      abandon(inference)
       return
     }
 
     let outHeight = multiArray.shape[2].intValue
     let outWidth = multiArray.shape[3].intValue
 
-    let tex = ensureOutputTexture(at: writeIndex, width: outWidth, height: outHeight)
+    let tex = ensureOutputTexture(width: outWidth, height: outHeight)
     guard let texture = tex else {
-      lock.lock(); isInferring = false; lock.unlock()
+      abandon(inference)
       return
     }
 
@@ -362,7 +380,7 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
     // the bundled models never produce but a `Models/` override might.
     if let converted = bgraConverter.convert(multiArray, width: outWidth, height: outHeight) {
       texture.replace(region: region, mipmapLevel: 0, withBytes: converted, bytesPerRow: dstBytesPerRow)
-      publishOutput(texture, elapsed: elapsed)
+      publishOutput(texture, of: inference, elapsed: elapsed)
       return
     }
 
@@ -408,12 +426,17 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
       texture.replace(region: region, mipmapLevel: 0, withBytes: bufPtr.baseAddress!, bytesPerRow: dstBytesPerRow)
     }
 
-    publishOutput(texture, elapsed: elapsed)
+    publishOutput(texture, of: inference, elapsed: elapsed)
   }
 
-  /// Hand a finished texture to the draw thread and end the inference.
-  private func publishOutput(_ texture: MTLTexture, elapsed: Double) {
+  /// Hand a finished texture to the draw thread and end the inference, unless
+  /// resources were released since it was submitted.
+  private func publishOutput(_ texture: MTLTexture, of inference: Inference, elapsed: Double) {
     lock.lock()
+    guard inference.generation == generation else {
+      lock.unlock()
+      return
+    }
     outputTextures[writeIndex] = texture
     readIndex = writeIndex
     writeIndex = 1 - writeIndex
@@ -427,7 +450,7 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
   }
 
   /// Fallback: process CVPixelBuffer output (image type model)
-  private func processImageOutput(_ outputBuffer: CVPixelBuffer, startTime: CFTimeInterval) {
+  private func processImageOutput(_ outputBuffer: CVPixelBuffer, of inference: Inference, startTime: CFTimeInterval) {
     let elapsed = (CACurrentMediaTime() - startTime) * 1000.0
 
     let outWidth = CVPixelBufferGetWidth(outputBuffer)
@@ -435,12 +458,10 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
     let pixelFormat = CVPixelBufferGetPixelFormatType(outputBuffer)
 
     // Ensure MTLTexture exists for this writeIndex
-    let tex = ensureOutputTexture(at: writeIndex, width: outWidth, height: outHeight)
+    let tex = ensureOutputTexture(width: outWidth, height: outHeight)
     guard let texture = tex else {
       NSLog("[AIUpscaler] Failed to create output texture %dx%d", outWidth, outHeight)
-      lock.lock()
-      isInferring = false
-      lock.unlock()
+      abandon(inference)
       return
     }
 
@@ -449,9 +470,7 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
     defer { CVPixelBufferUnlockBaseAddress(outputBuffer, .readOnly) }
 
     guard let baseAddress = CVPixelBufferGetBaseAddress(outputBuffer) else {
-      lock.lock()
-      isInferring = false
-      lock.unlock()
+      abandon(inference)
       return
     }
 
@@ -479,13 +498,13 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
       texture.replace(region: region, mipmapLevel: 0, withBytes: ptr.baseAddress!, bytesPerRow: dstBytesPerRow)
     }
 
-    publishOutput(texture, elapsed: elapsed)
+    publishOutput(texture, of: inference, elapsed: elapsed)
 
     NSLog("[AIUpscaler] Inference completed: %.1fms (%dx%d, fmt=0x%X)", elapsed, outWidth, outHeight, Int(pixelFormat))
   }
 
-  private func ensureOutputTexture(at index: Int, width: Int, height: Int) -> MTLTexture? {
-    if let existing = outputTextures[index],
+  private func ensureOutputTexture(width: Int, height: Int) -> MTLTexture? {
+    if let existing = lock.withLock({ outputTextures[writeIndex] }),
        existing.width == width, existing.height == height {
       return existing
     }

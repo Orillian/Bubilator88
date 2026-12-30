@@ -174,4 +174,68 @@ struct AIUpscalerSkipTests {
     for _ in 0..<5 { Self.submit(upscaler, a) }
     #expect(upscaler.presentedCount == before + 5)
   }
+
+  /// What switching filters does while the inference queue is at work. Run
+  /// under Thread Sanitizer, this is also the check that the two threads share
+  /// nothing unguarded.
+  @Test("switching while a frame is being upscaled leaves nothing of it behind")
+  @MainActor func releaseDuringInference() async throws {
+    guard let upscaler = await Self.makeReadyUpscaler() else {
+      Issue.record("Fast model unavailable — cannot exercise the skip path")
+      return
+    }
+    for round in 0..<20 {
+      Self.submit(upscaler, Self.frame(seed: UInt8(round)))
+      try? await Task.sleep(for: .milliseconds(round % 5))
+      upscaler.releaseResources()
+      #expect(upscaler.latestOutputTexture() == nil)
+    }
+    // Only a submission made after the last switch may appear.
+    try? await Task.sleep(for: .milliseconds(200))
+    #expect(upscaler.latestOutputTexture() == nil)
+
+    let before = upscaler.completedCount
+    Self.submit(upscaler, Self.frame(seed: 99))
+    #expect(await Self.waitForCompletion(upscaler, target: before + 1))
+    #expect(upscaler.latestOutputTexture() != nil)
+  }
+
+  /// The user picks another filter and comes back before its model is loaded.
+  @Test("the model asked for last is the one in use")
+  @MainActor func lastRequestedModelWins() async throws {
+    guard let upscaler = await Self.makeReadyUpscaler() else {
+      Issue.record("Fast model unavailable — cannot exercise the skip path")
+      return
+    }
+    let other = Task { await upscaler.loadModel(named: "SRVGGNet_x2") }
+    for _ in 0..<1000 {
+      guard case .ready = upscaler.state else { break }
+      await Task.yield()
+    }
+    await upscaler.loadModel(named: "SRVGGNet_x2_lite")
+    await other.value
+    #expect(upscaler.loadedModelName == "SRVGGNet_x2_lite")
+    guard case .ready = upscaler.state else {
+      Issue.record("not ready: \(upscaler.state)")
+      return
+    }
+  }
+
+  @Test("asking again for a model that is loading does not start over")
+  @MainActor func repeatedRequestIsIgnored() async throws {
+    let device = try #require(MTLCreateSystemDefaultDevice())
+    let upscaler = AIUpscaler(device: device)
+    let load = Task { await upscaler.loadModel(named: "SRVGGNet_x2_lite") }
+    for _ in 0..<1000 {
+      if case .loading = upscaler.state { break }
+      await Task.yield()
+    }
+    await upscaler.loadModel(named: "SRVGGNet_x2_lite")
+    guard case .loading = upscaler.state else {
+      Issue.record("the second request waited or loaded: \(upscaler.state)")
+      return
+    }
+    await load.value
+    #expect(upscaler.loadedModelName == "SRVGGNet_x2_lite")
+  }
 }
