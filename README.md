@@ -169,39 +169,6 @@ cisc 氏が公開している起動専用の代替 BIOS
 [pbios](http://retropc.net/cisc/m88/download.html) の `n88.rom` と `disk.rom` を
 `N88.ROM` と `DISK.ROM` として置くと、BASIC を使わないソフトの一部が起動します。
 
-## Development
-
-エミュレーションコアは別リポジトリの Swift パッケージ
-[Bubilator88Core](https://github.com/bubio/Bubilator88Core) です。
-`Bubilator88.xcodeproj` を開けば、固定されたバージョンのコアを取得してビルドできます。
-
-コアも一緒に編集するときは、このリポジトリと同じ階層にコアを clone し、
-`Bubilator88Dev.xcworkspace` を開きます。手元のコアがリモートより優先されます。
-
-```bash
-git clone https://github.com/bubio/Bubilator88.git
-git clone https://github.com/bubio/Bubilator88Core.git
-open Bubilator88/Bubilator88Dev.xcworkspace
-```
-
-コマンドラインからはCMakeでもビルドできます（CMake 3.21以降）。
-リポジトリ直下で実行すると、手元のコアを使うDebug・排他チェック有効のビルドになります。
-
-```sh
-cmake --preset dev
-cmake --build --preset dev
-```
-
-Releaseのchecked／unchecked切替や、CMake不要のシェルスクリプトは
-[ローカルビルド手順](docs/LOCAL_BUILD.md)を参照してください。
-
-内部設計資料は private submodule (`docs/develop`) にあります。ビルドや実行には不要で、
-アクセス権があるコントリビューター向けです。
-
-```bash
-git submodule update --init docs/develop
-```
-
 ## Credits
 
 - **FM 合成エンジン**: [fmgen](http://retropc.net/cisc/sound/) by cisc — Swift への移植

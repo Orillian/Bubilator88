@@ -169,39 +169,6 @@ Place `n88.rom` and `disk.rom` from cisc's boot-only substitute BIOS
 [pbios](http://retropc.net/cisc/m88/download.html) as `N88.ROM` and `DISK.ROM`,
 and some software that does not use BASIC boots.
 
-## Development
-
-The emulation core is a Swift package in a separate repository,
-[Bubilator88Core](https://github.com/bubio/Bubilator88Core).
-Opening `Bubilator88.xcodeproj` fetches the pinned version of the core and builds.
-
-To edit the core as well, clone it next to this repository and open
-`Bubilator88Dev.xcworkspace`. The local core then takes precedence over the remote one.
-
-```bash
-git clone https://github.com/bubio/Bubilator88.git
-git clone https://github.com/bubio/Bubilator88Core.git
-open Bubilator88/Bubilator88Dev.xcworkspace
-```
-
-It also builds from the command line with CMake (3.21 or later).
-Run from the repository root, this is a Debug build with exclusivity checking, using the local core.
-
-```sh
-cmake --preset dev
-cmake --build --preset dev
-```
-
-For switching Release between checked and unchecked, and for shell scripts that need no CMake,
-see the [local build instructions](docs/LOCAL_BUILD.md) (in Japanese).
-
-Internal design documents are in a private submodule (`docs/develop`). They are not needed to
-build or run, and are for contributors with access.
-
-```bash
-git submodule update --init docs/develop
-```
-
 ## Credits
 
 - **FM synthesis**: [fmgen](http://retropc.net/cisc/sound/) by cisc — ported to Swift
