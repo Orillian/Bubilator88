@@ -131,8 +131,8 @@
     <p>Choose a setting from <strong>Bubilator88 &gt; Settings &gt; Machine &gt; Monitor</strong>. This corresponds to DIP SW1-8 on real hardware: the monitor's horizontal frequency decides the vertical sync rate. Changes take effect on the next reset.</p>
     <table>
         <tr><th>Setting</th><th>Description</th></tr>
-        <tr><td>24 kHz (Dedicated)</td><td>Matches a dedicated PC-8801 display. 55.4 Hz vertical sync.</td></tr>
-        <tr><td>15 kHz (Standard)</td><td>Matches a standard TV. 62.4 Hz vertical sync. Default.</td></tr>
+        <tr><td>24 kHz (Dedicated)</td><td>Matches a dedicated PC-8801 display. 55.4 Hz vertical sync. Default.</td></tr>
+        <tr><td>15 kHz (Standard)</td><td>Matches a standard TV. 62.4 Hz vertical sync.</td></tr>
     </table>
 
     <h2>Memory Wait</h2>
@@ -142,7 +142,7 @@
     <p>Turn HAL Laboratory's PCG-8800 on or off at <strong>Bubilator88 &gt; Settings &gt; Machine &gt; PCG-8800</strong> (on by default). It lets software redefine the shapes of characters and adds three-voice sound. Turn it off for software that misbehaves with it, or to see a game without its PCG characters. Changes take effect on the next reset.</p>
 
     <h2>Launch Arguments</h2>
-    <p>An external launcher or a terminal can start Bubilator88 with a disk and a boot mode already selected. The argument format matches QUASI88: list options such as <code>-v2</code> / <code>-v1h</code> / <code>-v1s</code> / <code>-n</code> (boot mode), <code>-4mhz</code> / <code>-8mhz</code> (CPU clock), <code>-24k</code> / <code>-15k</code> (monitor type), and <code>-mem_wait</code> / <code>-mem_nowait</code> (memory wait), and <code>-extram 0</code> / <code>1</code> / <code>8</code> (extended RAM: none, 128KB, 1MB), and <code>-pcg</code> / <code>-nopcg</code> (PCG-8800 fitted or not) alongside the path of the disk to open.</p>
+    <p>An external launcher or a terminal can start Bubilator88 with a disk and a boot mode already selected. The argument format matches QUASI88: list options such as <code>-v2</code> / <code>-v1h</code> / <code>-v1s</code> / <code>-n</code> (boot mode), <code>-4mhz</code> / <code>-8mhz</code> (CPU clock), <code>-24k</code> / <code>-15k</code> (monitor type), <code>-mem_wait</code> / <code>-mem_nowait</code> (memory wait), <code>-extram 0</code> / <code>1</code> / <code>8</code> (extended RAM: none, 128KB, 1MB), and <code>-pcg</code> / <code>-nopcg</code> (PCG-8800 fitted or not) alongside the path of the disk to open.</p>
     <p>The disk can also be a ZIP, LZH, CAB, RAR or 7z archive of D88 files. A number picks an image, counted from 1 across the whole archive; with none, the first image goes in drive 1 and the second in drive 2.</p>
     <p>The same arguments can be passed through the URL scheme, one argument per <code>arg</code> item: <code>bubilator88://boot?arg=-v1h&amp;arg=…</code> (paths must be absolute and percent-encoded).</p>
     <p>For the full syntax, run <code>/Applications/Bubilator88.app/Contents/MacOS/Bubilator88 -h</code> in Terminal.</p>

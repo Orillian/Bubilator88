@@ -33,7 +33,7 @@ It aims for a UI and features that feel at home on macOS.
 
 There is also a Windows version.
 
-https://github.com/bubio/Bubilator88/releases/tag/win-v1.4.0
+https://github.com/bubio/Bubilator88/releases/tag/win-v1.5.0
 
 ## Features
 
@@ -86,6 +86,10 @@ Supports 88PAR cheat codes (.pat), with a bundled code list covering 69 games.
 ### Text Copy & Paste
 
 Copy the emulator's screen text to the macOS clipboard, or feed clipboard text in as simulated key presses. BASIC listings with half-width kana and sample code can be transcribed or pasted without typing them by hand.
+
+### Control from AI Tools (MCP)
+
+AI tools that support the [Model Context Protocol](https://modelcontextprotocol.io) can operate and inspect the running emulator. See Settings › Integrations › AI Tool Control (MCP) for how to register it.
 
 ## System Requirements
 
