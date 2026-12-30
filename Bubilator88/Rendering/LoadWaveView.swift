@@ -36,6 +36,10 @@ struct LoadWaveView: View {
     } revealed: {
       screen(wave.after ?? wave.before)
     }
+    // The wave blurs its screens, which draws them past their edges, and its
+    // lens fills that overhang by stretching the outermost pixels: horizontal
+    // stripes in the fullscreen letterbox.
+    .clipped()
     // The wave runs on a change of `isRevealed`, so it has to start false.
     .onAppear { revealed = true }
   }
