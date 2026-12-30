@@ -38,6 +38,15 @@ public class PixelMathTests
         Assert.Equal(0f, y, 0.01f);
     }
 
+    [Theory]
+    [InlineData(40, 50, 100, 40, 50)]    // both fit
+    [InlineData(30, 200, 100, 30, 70)]   // the short one keeps its width
+    [InlineData(200, 30, 100, 70, 30)]
+    [InlineData(200, 300, 100, 50, 50)]
+    [InlineData(200, 300, 0, 0, 0)]
+    public void ShareWidth_ShrinksOnlyWhatDoesNotFit(double a, double b, double room, double wa, double wb)
+        => Assert.Equal((wa, wb), PixelMath.ShareWidth(a, b, room));
+
     [Fact]
     public void ContentRect_BoolOverload_MatchesFitAndInteger()
     {

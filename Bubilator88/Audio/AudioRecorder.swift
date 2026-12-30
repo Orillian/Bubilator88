@@ -142,9 +142,10 @@ final class AudioRecorder {
   /// `AudioChannelLayout` encoded as Data for AVChannelLayoutKey (separated mode).
   @ObservationIgnored
   nonisolated private static let discrete8LayoutData: Data = {
-    var layout = discrete8Layout.layout.pointee
-    return Data(bytes: &layout,
-                count: MemoryLayout<AudioChannelLayout>.size)
+    // `AudioChannelLayout` declares one channel description, but a layout given
+    // by its tag has none and is allocated without room for it.
+    Data(bytes: discrete8Layout.layout,
+         count: MemoryLayout<AudioChannelLayout>.offset(of: \.mChannelDescriptions)!)
   }()
 
   /// Build a Float32 interleaved AVAudioFormat with the requested channel count.

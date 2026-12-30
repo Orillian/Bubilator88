@@ -27,9 +27,12 @@ Rules:
 - **A red `ci-windows.yml` does not block macOS work.** It records that Windows
   broke and which commit did it; fixing it can wait for the next Windows release.
 
-`ci-windows.yml` runs on `main` pushes and PRs that change the core pin
+`ci-windows.yml` runs on pushes and PRs to `main` that change the core pin
 (`Package.resolved`), `windows/**`, `models/onnx/**`, the shared core checkout
 action, the packaging script or the CI workflow itself. See the workflow for
 the exact path filters. `release-windows.yml` builds the distributable on
-`win-v*` tags, independent of the macOS release. Details and the current parity
-gaps: `windows/README.md`, `docs/develop/WINDOWS_PORT.md`.
+`win-v*` tags, independent of the macOS release. The current parity
+gaps are in `FEATURES.md`; building, the code layout, packaging and MCP are in
+`docs/development/windows/`; the design notes are in
+`docs/develop/WINDOWS_PORT.md`. `windows/README.md` is for users: keep
+development details out of it.

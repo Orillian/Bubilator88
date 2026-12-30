@@ -83,6 +83,7 @@ public sealed partial class MainWindow : Window
     private bool _screenshotAutoSave = true;          // matches macOS Settings.screenshotAutoSave default
     private string? _screenshotDirectory;             // null = default (~/Pictures)
     private FullscreenScaling _fullscreenScaling;     // fullscreen layout: fit / integer / 4:3 pixel aspect
+    private bool _followDisplayScale;                 // enlarge the windowed screen by the Windows display scale
     private int _audioBufferMs = 100;                 // adaptive-rate target latency (20–500)
     private string _keyboardLayout = "auto";          // auto/jis/us
     private bool _arrowKeysAsNumpad;
@@ -255,6 +256,7 @@ public sealed partial class MainWindow : Window
             (_windowScale switch { 1 => Scale1, 4 => Scale4, _ => Scale2 }).IsChecked = true;
             (_bootModeIndex switch { 1 => BootN88V1H, 2 => BootN88V1S, 3 => BootNBasic, _ => BootN88V2 }).IsChecked = true;
             (_clock8MHz ? Clock8 : Clock4).IsChecked = true;
+            DisableTextScaling(MainMenu);
             ConfigureFixedSize();
             ApplyWindowScale(_windowScale, persist: false);
             // ApplyWindowScale re-asserts the ctor's size (no SizeChanged fires),
@@ -1214,6 +1216,9 @@ public sealed partial class MainWindow : Window
         // Drive0Label = Drive 1 (index 0).
         Drive1Label.Text = DriveStatusText(1);
         Drive0Label.Text = DriveStatusText(0);
+        // The names are cut short in a narrow window.
+        ToolTipService.SetToolTip(Drive1Label, Drive1Label.Text);
+        ToolTipService.SetToolTip(Drive0Label, Drive0Label.Text);
         Drive1LockIcon.Visibility = _drives[1].Occupied && _drives[1].WriteProtected
             ? Visibility.Visible : Visibility.Collapsed;
         Drive0LockIcon.Visibility = _drives[0].Occupied && _drives[0].WriteProtected
@@ -1304,6 +1309,7 @@ public sealed partial class MainWindow : Window
         public string? RecordingDirectory { get; set; }         // null = default (~/Music)
         public bool FullscreenIntegerScaling { get; set; }       // legacy; read once for migration
         public string? FullscreenScalingMode { get; set; }       // fit/integer/aspect43; null = legacy file
+        public bool FollowDisplayScale { get; set; }             // off = one screen pixel per physical pixel at ×1
         public int AudioBufferMs { get; set; } = 100;            // matches macOS default
         public string KeyboardLayout { get; set; } = "auto";     // auto/jis/us
         public bool ArrowKeysAsNumpad { get; set; }
@@ -1378,6 +1384,7 @@ public sealed partial class MainWindow : Window
                 // Before the 4:3 option existed this was a bool.
                 _ => s.FullscreenIntegerScaling ? FullscreenScaling.Integer : FullscreenScaling.Fit,
             };
+            _followDisplayScale = s.FollowDisplayScale;
             _audioBufferMs = Math.Clamp(s.AudioBufferMs, 20, 500);
             _keyboardLayout = NormalizeKeyboardLayout(s.KeyboardLayout);
             _arrowKeysAsNumpad = s.ArrowKeysAsNumpad;
@@ -1439,6 +1446,7 @@ public sealed partial class MainWindow : Window
                     FullscreenScaling.Aspect43 => "aspect43",
                     _ => "fit",
                 },
+                FollowDisplayScale = _followDisplayScale,
                 AudioBufferMs = _audioBufferMs,
                 KeyboardLayout = _keyboardLayout,
                 ArrowKeysAsNumpad = _arrowKeysAsNumpad,
@@ -1487,11 +1495,19 @@ public sealed partial class MainWindow : Window
         ResizeWindow(_windowScale, Root.XamlRoot?.RasterizationScale ?? 1.0);
     }
 
+    /// The windowed screen's size in physical pixels. The view scale is an exact
+    /// integer multiple at any display scale, unless the user chose to follow it.
+    private (int Width, int Height) WindowedScreenSize(int scale, double rasterScale)
+    {
+        double factor = _followDisplayScale ? scale * rasterScale : scale;
+        return ((int)Math.Round(EmulatorHost.ScreenWidth * factor),
+                (int)Math.Round(EmulatorHost.ScreenHeight * factor));
+    }
+
     private void ResizeWindow(int scale, double rasterScale)
     {
-        int w = (int)(EmulatorHost.ScreenWidth * scale * rasterScale);
-        int h = (int)((EmulatorHost.ScreenHeight * scale + ChromeHeightDip) * rasterScale);
-        AppWindow.Resize(new SizeInt32(w, h));
+        var (w, h) = WindowedScreenSize(scale, rasterScale);
+        AppWindow.Resize(new SizeInt32(w, h + (int)(ChromeHeightDip * rasterScale)));
     }
 
     /// <summary>Restore onto the nearest remaining display, keeping the title bar in its work area.</summary>
@@ -2102,24 +2118,46 @@ public sealed partial class MainWindow : Window
     private void ResizeScreenToPanel()
     {
         if (_screen is null) return;
-        int w = (int)(ScreenPanel.ActualWidth * ScreenPanel.CompositionScaleX);
-        int h = (int)(ScreenPanel.ActualHeight * ScreenPanel.CompositionScaleY);
+        // Round: truncating a DIP size such as 1023.9999 would lose a pixel and
+        // with it the exact integer multiple.
+        int w = (int)Math.Round(ScreenPanel.ActualWidth * ScreenPanel.CompositionScaleX);
+        int h = (int)Math.Round(ScreenPanel.ActualHeight * ScreenPanel.CompositionScaleY);
         _screen.SetCompositionScale(ScreenPanel.CompositionScaleX, ScreenPanel.CompositionScaleY);
         _screen.Resize(w, h);
         _needsRepresent = true;
     }
 
+    /// Keep the menu titles at a fixed size: the window's width is set by the
+    /// view scale, so the Windows "Text size" setting must not widen them.
+    /// The titles are generated inside MenuBarItem's template, out of reach of a
+    /// XAML style. The open menus live in popups and still follow the setting.
+    private static void DisableTextScaling(DependencyObject element)
+    {
+        switch (element)
+        {
+            case TextBlock text: text.IsTextScaleFactorEnabled = false; break;
+            case ContentPresenter presenter: presenter.IsTextScaleFactorEnabled = false; break;
+            case Control control: control.IsTextScaleFactorEnabled = false; break;
+        }
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+            DisableTextScaling(VisualTreeHelper.GetChild(element, i));
+    }
+
     private bool _fitting;
 
-    /// Correct the window size so the screen panel is *exactly* 640×400×scale,
-    /// eliminating the letterbox padding that appears when the actual chrome
+    /// Correct the window size so the screen panel is *exactly* the size
+    /// <see cref="WindowedScreenSize"/> gives, eliminating
+    /// the letterbox padding that appears when the actual chrome
     /// (title bar + menu + status bar) differs from the ChromeHeightDip estimate
     /// used by ResizeWindow. Chrome size is constant, so this converges in one
     /// correction: after the resize the panel matches the target and the next
     /// pass is a no-op.
     private void FitWindowToContent()
     {
-        if (_fullscreen || _fitting) return;
+        // While the window is dragged its size belongs to the move loop;
+        // RefitAfterMove runs when the drag ends.
+        if (_fullscreen || _fitting || _inMoveLoop) return;
+        if (AppWindow.Presenter is OverlappedPresenter { State: not OverlappedPresenterState.Restored }) return;
         double sx = ScreenPanel.CompositionScaleX <= 0 ? 1.0 : ScreenPanel.CompositionScaleX;
         double sy = ScreenPanel.CompositionScaleY <= 0 ? 1.0 : ScreenPanel.CompositionScaleY;
 
@@ -2127,14 +2165,14 @@ public sealed partial class MainWindow : Window
         int panelH = (int)Math.Round(ScreenPanel.ActualHeight * sy);
         if (panelW <= 0 || panelH <= 0) return;
 
-        int targetW = (int)Math.Round(EmulatorHost.ScreenWidth * _windowScale * sx);
-        int targetH = (int)Math.Round(EmulatorHost.ScreenHeight * _windowScale * sy);
+        var (targetW, targetH) = WindowedScreenSize(_windowScale, sx);
 
         // chrome (physical px) = current window outer size − current panel size.
         var size = AppWindow.Size;
         int desiredW = targetW + (size.Width - panelW);
         int desiredH = targetH + (size.Height - panelH);
-        if (Math.Abs(desiredW - size.Width) <= 1 && Math.Abs(desiredH - size.Height) <= 1) return;
+        // No tolerance: one pixel off already resamples the whole image.
+        if (desiredW == size.Width && desiredH == size.Height) return;
 
         _fitting = true;
         try { AppWindow.Resize(new SizeInt32(desiredW, desiredH)); }

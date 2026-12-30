@@ -102,7 +102,7 @@ function Step {
 Step "Swift toolchain を確認"
 $swiftCmd = Get-Command swift.exe -ErrorAction SilentlyContinue
 if (-not $swiftCmd) {
-    throw "swift.exe が見つかりません。Windows 版 Swift toolchain をインストールしてください (windows/README.md 参照)。"
+    throw "swift.exe が見つかりません。Windows 版 Swift toolchain をインストールしてください (docs/development/windows/BUILDING.md 参照)。"
 }
 & swift --version
 

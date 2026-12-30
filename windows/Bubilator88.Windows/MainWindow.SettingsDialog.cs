@@ -259,6 +259,13 @@ public sealed partial class MainWindow
     {
         var panel = NewTabPanel();
 
+        var followScale = Toggle("Enlarge the screen with the Windows display scale", _followDisplayScale, on =>
+        {
+            _followDisplayScale = on;
+            ApplyWindowScale(_windowScale);   // also saves
+        });
+        panel.Children.Add(Section("Window", new[] { (FrameworkElement)followScale }));
+
         var caption = Caption(FullscreenScalingCaption());
         RadioButton ScalingRadio(string label, FullscreenScaling mode)
         {

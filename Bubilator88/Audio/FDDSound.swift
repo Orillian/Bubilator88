@@ -241,7 +241,7 @@ final class FDDSound {
 
     do {
       try engine.start()
-      for node in nodes { node.play() }
+      for node in nodes { try node.startPlaying() }
       engine.mainMixerNode.outputVolume = muted ? 0 : 1
       self.engine = engine
       self.playerNodes = nodes
@@ -250,10 +250,19 @@ final class FDDSound {
       configurationRecovery.observe(engine) { [weak self, weak engine] in
         guard let self, let engine, self.isEnabled, self.engine === engine else { return }
         if !engine.isRunning { try engine.start() }
-        for node in self.playerNodes where !node.isPlaying { node.play() }
+        do {
+          for node in self.playerNodes where !node.isPlaying { try node.startPlaying() }
+        } catch {
+          // Not rethrown: the caller would try again, and each failure blocks
+          // the main thread for seconds.
+          self.logger.warning("drive sounds stopped: \(error.localizedDescription)")
+          self.stop()
+        }
       }
     } catch {
-      // FDD sound init failed — emulator runs without disk sounds
+      // The emulator runs without drive sounds until the next start.
+      logger.warning("drive sounds unavailable: \(error.localizedDescription)")
+      engine.stop()
     }
   }
 
@@ -396,7 +405,7 @@ final class FDDSound {
     let node = playerNodes[Self.tapeNodeIndex]
     // Stopping the node drops whatever is still queued, loop included.
     node.stop()
-    node.play()
+    guard (try? node.startPlaying()) != nil else { return }
     node.scheduleBuffer(click, completionHandler: nil)
     if running {
       node.scheduleBuffer(loop, at: nil, options: .loops, completionHandler: nil)

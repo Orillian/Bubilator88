@@ -26,6 +26,11 @@ xcodebuild -scheme Bubilator88 -configuration Debug build
 # Run Bubilator88Core unit tests (primary test suite; runs in the core clone)
 cd ../Bubilator88Core && swift test
 
+# Run the app's unit tests and the TSan tests from CI. Use this rather than
+# xcodebuild test: the test host writes to the user's save states and settings,
+# and this puts them back.
+scripts/app_tests.sh
+
 # Run app-level tests (UI tests, template test)
 xcodebuild test -scheme Bubilator88 -configuration Debug
 
@@ -66,6 +71,18 @@ the DMG as an artifact without attaching it to a release) and pass that DMG.
 To ask Quick Look for a thumbnail, use `scripts/ql_thumbnail_check.swift`:
 `qlmanage -t` hangs on app thumbnail extensions on macOS 27.
 
+## Branches
+
+- **Develop on `dev`** and push to it directly, without a topic branch or a
+  pull request.
+- **`main` is the release branch.** It takes `dev` through a pull request when a
+  release is made, and nothing else.
+- **CI does not run on `dev`**, neither for pushes nor for pull requests into
+  it. Run the tests locally before pushing. Keep `branches: [main]` on both
+  `push` and `pull_request` in every workflow.
+- The core follows the same rules on its own `dev` and `main`. Merge its `dev`
+  into `main` before tagging a release.
+
 ## The Core Is a Separate Repository
 
 The emulation core is the public Swift package
@@ -89,9 +106,9 @@ core work too.
   app-only work. A Debug build of a tagged core is about ten times slower (tags
   drop the core's Debug `-O`; see the core's README), so use the workspace for
   anything that runs the machine.
-- **Changing both sides**: merge the core change, tag a release with the core's
-  Release Tag workflow (patch for fixes, minor for new API), then update the
-  pin here in the same PR as the app change that needs it — raise
+- **Changing both sides**: merge the core's `dev` into `main`, tag a release
+  with the core's Release Tag workflow (patch for fixes, minor for new API), then update the
+  pin here in the same commit as the app change that needs it — raise
   `minimumVersion` in `project.pbxproj` when the app needs the new version, and
   run `xcodebuild -resolvePackageDependencies` so `Package.resolved` follows.
   Then run `python3 scripts/make_blank_disk_templates.py`: its manifest

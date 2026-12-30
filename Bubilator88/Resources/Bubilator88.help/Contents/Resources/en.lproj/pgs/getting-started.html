@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="AppleTitle" content="Getting Started">
-    <meta name="description" content="Prepare ROM files, boot Bubilator88, show your game in Discord, and use Boot Mode, CPU Clock, Automation and the PCG-8800">
-    <meta name="keywords" content="ROM, pbios, setup, boot, Boot Mode, CPU Clock, N88-BASIC, N80.ROM, DISK.ROM, extended RAM, monitor type, 24kHz, 15kHz, memory wait, PCG-8800, PCG, automation, fast forward, switch mode, swap disks, reset, Power Cycle, launch arguments, command line, URL scheme, archive, Discord, Rich Presence">
+    <meta name="description" content="Prepare ROM files, boot Bubilator88, run it in the background, show your game in Discord, and use Boot Mode, CPU Clock, Automation and the PCG-8800">
+    <meta name="keywords" content="ROM, pbios, setup, boot, Boot Mode, CPU Clock, N88-BASIC, N80.ROM, DISK.ROM, extended RAM, monitor type, 24kHz, 15kHz, memory wait, PCG-8800, PCG, background, automation, fast forward, switch mode, swap disks, reset, Power Cycle, launch arguments, command line, URL scheme, archive, Discord, Rich Presence">
     <meta name="robots" content="index">
     <title>Getting Started</title>
     <link rel="stylesheet" href="../../shrd/helpstyle.css">
@@ -88,6 +88,9 @@
     <h2>Resume Where You Left Off</h2>
     <p>With <strong>Settings &gt; General &gt; Resume where you left off</strong> on, the next launch continues from where you quit. A disk, CD or other file opened at launch takes priority. While it is on, quitting with <kbd>&#8984;Q</kbd> or <kbd>&#8984;W</kbd> does not ask for confirmation.</p>
 
+    <h2>Running in the Background</h2>
+    <p>When the window is fully covered, minimized or on another desktop, emulation stops, and it continues once the window is visible again. To keep it running while hidden, turn on <strong>Settings &gt; General &gt; Keep running in the background</strong> (off by default). To hear it as well, also turn on <strong>Play sound in the background</strong>.</p>
+
     <h2>Checking for Updates</h2>
     <p>With <strong>Settings &gt; General &gt; Check for updates at launch</strong> on (the default), Bubilator88 checks for a newer version at launch, once a day, and lets you know if there is one. <strong>Bubilator88 &gt; Check for Updates…</strong> checks at any time.</p>
 
@@ -131,8 +134,8 @@
     <p>Choose a setting from <strong>Bubilator88 &gt; Settings &gt; Machine &gt; Monitor</strong>. This corresponds to DIP SW1-8 on real hardware: the monitor's horizontal frequency decides the vertical sync rate. Changes take effect on the next reset.</p>
     <table>
         <tr><th>Setting</th><th>Description</th></tr>
-        <tr><td>24 kHz (Dedicated)</td><td>Matches a dedicated PC-8801 display. 55.4 Hz vertical sync.</td></tr>
-        <tr><td>15 kHz (Standard)</td><td>Matches a standard TV. 62.4 Hz vertical sync. Default.</td></tr>
+        <tr><td>24 kHz (Dedicated)</td><td>Matches a dedicated PC-8801 display. 55.4 Hz vertical sync. Default.</td></tr>
+        <tr><td>15 kHz (Standard)</td><td>Matches a standard TV. 62.4 Hz vertical sync.</td></tr>
     </table>
 
     <h2>Memory Wait</h2>
@@ -142,7 +145,7 @@
     <p>Turn HAL Laboratory's PCG-8800 on or off at <strong>Bubilator88 &gt; Settings &gt; Machine &gt; PCG-8800</strong> (on by default). It lets software redefine the shapes of characters and adds three-voice sound. Turn it off for software that misbehaves with it, or to see a game without its PCG characters. Changes take effect on the next reset.</p>
 
     <h2>Launch Arguments</h2>
-    <p>An external launcher or a terminal can start Bubilator88 with a disk and a boot mode already selected. The argument format matches QUASI88: list options such as <code>-v2</code> / <code>-v1h</code> / <code>-v1s</code> / <code>-n</code> (boot mode), <code>-4mhz</code> / <code>-8mhz</code> (CPU clock), <code>-24k</code> / <code>-15k</code> (monitor type), and <code>-mem_wait</code> / <code>-mem_nowait</code> (memory wait), and <code>-extram 0</code> / <code>1</code> / <code>8</code> (extended RAM: none, 128KB, 1MB), and <code>-pcg</code> / <code>-nopcg</code> (PCG-8800 fitted or not) alongside the path of the disk to open.</p>
+    <p>An external launcher or a terminal can start Bubilator88 with a disk and a boot mode already selected. The argument format matches QUASI88: list options such as <code>-v2</code> / <code>-v1h</code> / <code>-v1s</code> / <code>-n</code> (boot mode), <code>-4mhz</code> / <code>-8mhz</code> (CPU clock), <code>-24k</code> / <code>-15k</code> (monitor type), <code>-mem_wait</code> / <code>-mem_nowait</code> (memory wait), <code>-extram 0</code> / <code>1</code> / <code>8</code> (extended RAM: none, 128KB, 1MB), and <code>-pcg</code> / <code>-nopcg</code> (PCG-8800 fitted or not) alongside the path of the disk to open.</p>
     <p>The disk can also be a ZIP, LZH, CAB, RAR or 7z archive of D88 files. A number picks an image, counted from 1 across the whole archive; with none, the first image goes in drive 1 and the second in drive 2.</p>
     <p>The same arguments can be passed through the URL scheme, one argument per <code>arg</code> item: <code>bubilator88://boot?arg=-v1h&amp;arg=…</code> (paths must be absolute and percent-encoded).</p>
     <p>For the full syntax, run <code>/Applications/Bubilator88.app/Contents/MacOS/Bubilator88 -h</code> in Terminal.</p>

@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.21)
 project(Bubilator88LocalBuild LANGUAGES NONE)
 
 if(NOT CMAKE_HOST_APPLE)
-  message(FATAL_ERROR "This entry point builds the macOS app. See windows/README.md for Windows.")
+  message(FATAL_ERROR "This entry point builds the macOS app. See docs/development/windows/BUILDING.md for Windows.")
 endif()
 
 # Xcode remains responsible for Swift, resources, signing and incremental builds.

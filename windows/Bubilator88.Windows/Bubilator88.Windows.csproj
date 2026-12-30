@@ -91,7 +91,7 @@
     </Content>
   </ItemGroup>
 
-  <!-- The Swift core DLL is built separately (see windows/README.md). The
+  <!-- The Swift core DLL is built separately (see docs/development/windows/BUILDING.md). The
        Link metadata places it at the OUTPUT ROOT (next to the exe) so the
        P/Invoke loader finds it — without Link it would land in a native\
        subfolder and fail with ERROR_MOD_NOT_FOUND (0x8007007E). -->

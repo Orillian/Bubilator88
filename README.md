@@ -31,20 +31,24 @@ Bubilator88 は、NEC パーソナルコンピュータ PC-8801 の macOS ネイ
 
 macOSらしいUIと機能を追求しています。
 
-一応、Windows版もあります。
+一応、Windows版もあります。使える機能の違いは[機能一覧](FEATURES.md)にあります。
 
-https://github.com/bubio/Bubilator88/releases/tag/win-v1.4.0
+https://github.com/bubio/Bubilator88/releases/tag/win-v1.5.0
 
-## Features
+## 基本性能
 
-- Z80 CPU エミュレーション（T ステート精度）
-- YM2608 (OPNA) サウンド — FM 6ch、SSG 3ch、リズム、ADPCM
-- uPD765A FDC
-- uPD3301 CRTC + DMA テキスト表示
+- Apple Silicon ネイティブ
+- T ステート精度のエミュレーション
+- N88-BASIC V2 / V1H / V1S、N-BASIC に対応
+- サウンドボード II（YM2608）と PCG-8800 に対応
+- ディスク（D88 / D77 / 2D / 2HD）、テープ（T88 / CMT）、CD-ROM（cue / ccd）に対応
+- ディスクとテープは、圧縮ファイル（ZIP / LZH / CAB / RAR / 7z）のまま開けます
+- 複数枚組のディスクは、プレイリスト（M3U）でまとめて開けます
+- 30 スロットのステートセーブ、録音・録画
 - Metal による高速な画面描画
 - AVAudioEngine による低遅延サウンド出力
-- ゲームコントローラー対応（ハプティックフィードバック）
-- Apple Silicon ネイティブ
+
+## 特長
 
 ### 画面フィルター
 
@@ -79,9 +83,31 @@ Apple Vision OCR + Translation フレームワークを使い、画面上の日�
 
 画面上の領域をクリックすると、登録したキーを入力します。キーボードでしか操作できないゲームを、マウスやゲームコントローラーで遊べます。
 
+### 自動化
+
+ディスクのロード中だけ自動で早送りします。「V2 モードで起動してください」「ドライブ 2 にディスク B を入れてください」といった画面の案内を読み取り、モードやクロックの切り替え、ディスクの交換も自動で行えます。
+
+テープも、開くだけで起動できます。テープ › 自動起動 をオンにすると、V1S モード・4MHz でのリセットから `LOAD "CAS:"` と `RUN` の入力までを自動で行います。
+
+### 巻き戻し
+
+⌘Z を押している間、ゲームが巻き戻ります。直近 30 秒までさかのぼり、キーを離したところから再開できます。
+
+### インスタントリプレイ
+
+直近 30 秒または 60 秒のプレイを残しておき、いい場面のあとで ⌥⌘S を押すと、H.264 の動画として保存できます。設定 › 保存 › インスタントリプレイ でオンにします。
+
 ### チート
 
 88PAR 形式のチートコード（.pat）に対応しています。69 本分のコード集を同梱しています。
+
+### Quick Look
+
+Finder で、ファイルの中身をアプリを開かずに確かめられます。
+
+- **ディスク（.d88）** — 起動画面がアイコンになります（`N88.ROM` が必要）
+- **ステートセーブ（.b88s）** — 保存したときの画面がアイコンになり、スペースキーで詳細を表示します
+- **VGM / VGZ** — スペースキーで開いて、YM2203 / YM2608 の曲を試聴できます
 
 ### テキストのコピー＆ペースト
 
@@ -120,6 +146,10 @@ brew install --cask bubio/bubilator88/bubilator88
 > 2. 「システム設定」→「プライバシーとセキュリティ」を開く
 > 3. 「"Bubilator88"は開発元を確認できないため、使用がブロックされました」の横にある「このまま開く」をクリック
 
+### ソースからビルド
+
+[自分でビルドして開発する](docs/BUILDING.md)を参照してください。
+
 ## ROM Files
 
 PC-8801 の起動には実機の ROM ファイルが必要です（本プロジェクトには含まれていません）。リズム音源用 WAV は無くても代替音で鳴り、漢字 ROM は無くても同梱の代替（[東雲フォント](http://openlab.ring.gr.jp/efont/shinonome/)から作成）で漢字が表示されます。
@@ -152,39 +182,6 @@ PC-8801 の起動には実機の ROM ファイルが必要です（本プロジ�
 cisc 氏が公開している起動専用の代替 BIOS
 [pbios](http://retropc.net/cisc/m88/download.html) の `n88.rom` と `disk.rom` を
 `N88.ROM` と `DISK.ROM` として置くと、BASIC を使わないソフトの一部が起動します。
-
-## Development
-
-エミュレーションコアは別リポジトリの Swift パッケージ
-[Bubilator88Core](https://github.com/bubio/Bubilator88Core) です。
-`Bubilator88.xcodeproj` を開けば、固定されたバージョンのコアを取得してビルドできます。
-
-コアも一緒に編集するときは、このリポジトリと同じ階層にコアを clone し、
-`Bubilator88Dev.xcworkspace` を開きます。手元のコアがリモートより優先されます。
-
-```bash
-git clone https://github.com/bubio/Bubilator88.git
-git clone https://github.com/bubio/Bubilator88Core.git
-open Bubilator88/Bubilator88Dev.xcworkspace
-```
-
-コマンドラインからはCMakeでもビルドできます（CMake 3.21以降）。
-リポジトリ直下で実行すると、手元のコアを使うDebug・排他チェック有効のビルドになります。
-
-```sh
-cmake --preset dev
-cmake --build --preset dev
-```
-
-Releaseのchecked／unchecked切替や、CMake不要のシェルスクリプトは
-[ローカルビルド手順](docs/LOCAL_BUILD.md)を参照してください。
-
-内部設計資料は private submodule (`docs/develop`) にあります。ビルドや実行には不要で、
-アクセス権があるコントリビューター向けです。
-
-```bash
-git submodule update --init docs/develop
-```
 
 ## Credits
 

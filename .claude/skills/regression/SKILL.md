@@ -22,5 +22,6 @@ description: 17 シナリオ (20 枚) の回帰テスト (scripts/regression_com
    - true regression が 1 件もなければマーカーを更新する
 6. 結果は | Game | Diff% | Classification | Notes | の表で報告。
 
-詳細な判定基準は docs/develop/REGRESSION_CHECK.md と .claude/agents/regression-checker.md を参照。
+各シナリオの手順と許容差は docs/develop/REGRESSION_CHECK.md を参照。実行ごとの結果は
+`regression_compare_latest/report.json` にもある。
 rom_sweep.py をこの用途に使わないこと (回帰判定の唯一の基準は regression_compare.py)。

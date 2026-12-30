@@ -31,20 +31,24 @@ A retro PC emulator is specialised software that demands deep expertise and care
 
 It aims for a UI and features that feel at home on macOS.
 
-There is also a Windows version.
+There is also a Windows version. The [feature list](FEATURES.md) (in Japanese) shows how the two differ.
 
-https://github.com/bubio/Bubilator88/releases/tag/win-v1.4.0
+https://github.com/bubio/Bubilator88/releases/tag/win-v1.5.0
 
-## Features
+## Core Features
 
-- Z80 CPU emulation (T-state accurate)
-- YM2608 (OPNA) sound — FM 6ch, SSG 3ch, Rhythm, ADPCM
-- uPD765A FDC
-- uPD3301 CRTC + DMA text display
+- Native on Apple Silicon
+- T-state-accurate emulation
+- N88-BASIC V2 / V1H / V1S and N-BASIC
+- Sound Board II (YM2608) and PCG-8800
+- Disks (D88 / D77 / 2D / 2HD), tapes (T88 / CMT) and CD-ROMs (cue / ccd)
+- Disks and tapes open straight from archives (ZIP / LZH / CAB / RAR / 7z)
+- Multi-disk titles open together from a playlist (M3U)
+- 30 save-state slots, audio and video recording
 - Fast screen rendering with Metal
 - Low-latency sound output with AVAudioEngine
-- Game controller support (with haptic feedback)
-- Native on Apple Silicon
+
+## Special Features
 
 ### Screen Filters
 
@@ -79,13 +83,39 @@ Uses the vibration of game controllers, giving haptic feedback in step with SSG 
 
 Clicking a zone on the screen types the keys registered for it, so keyboard-only games can be played with a mouse or a game controller.
 
+### Automation
+
+Fast-forwards by itself while a disk loads. It can also read on-screen requests such as "Please set V2 mode" or "Insert disk B in drive 2", then switch the mode or clock, or swap the disk, for you.
+
+Tapes can start just by being opened, too. With Tape › Auto Boot on, Bubilator88 resets into V1S mode at 4 MHz, then types `LOAD "CAS:"` and `RUN` for you.
+
+### Rewind
+
+Hold ⌘Z and the game runs backwards, up to the last 30 seconds. Release the key to resume from there.
+
+### Instant Replay
+
+Keeps the last 30 or 60 seconds of play, so you can press ⌥⌘S after a good moment and save it as an H.264 video. Turn it on in Settings › Save › Instant Replay.
+
 ### Cheats
 
 Supports 88PAR cheat codes (.pat), with a bundled code list covering 69 games.
 
+### Quick Look
+
+See what is in a file from Finder, without opening the app.
+
+- **Disks (.d88)** — the icon shows the disk's boot screen (needs `N88.ROM`)
+- **Save states (.b88s)** — the icon shows the screen as it was saved, and the space bar shows the details
+- **VGM / VGZ** — press the space bar to open and play YM2203 / YM2608 music
+
 ### Text Copy & Paste
 
 Copy the emulator's screen text to the macOS clipboard, or feed clipboard text in as simulated key presses. BASIC listings with half-width kana and sample code can be transcribed or pasted without typing them by hand.
+
+### Control from AI Tools (MCP)
+
+AI tools that support the [Model Context Protocol](https://modelcontextprotocol.io) can operate and inspect the running emulator. See Settings › Integrations › AI Tool Control (MCP) for how to register it.
 
 ## System Requirements
 
@@ -115,6 +145,10 @@ Download the latest version from the [Releases](https://github.com/bubio/Bubilat
 > 1. Try to open the app and let it be blocked
 > 2. Open System Settings → Privacy & Security
 > 3. Click "Open Anyway" next to the message saying "Bubilator88" was blocked
+
+### Build from Source
+
+See [the build guide](docs/BUILDING.en.md).
 
 ## ROM Files
 
@@ -148,39 +182,6 @@ Place them in *~/Library/Application Support/Bubilator88/*.
 Place `n88.rom` and `disk.rom` from cisc's boot-only substitute BIOS
 [pbios](http://retropc.net/cisc/m88/download.html) as `N88.ROM` and `DISK.ROM`,
 and some software that does not use BASIC boots.
-
-## Development
-
-The emulation core is a Swift package in a separate repository,
-[Bubilator88Core](https://github.com/bubio/Bubilator88Core).
-Opening `Bubilator88.xcodeproj` fetches the pinned version of the core and builds.
-
-To edit the core as well, clone it next to this repository and open
-`Bubilator88Dev.xcworkspace`. The local core then takes precedence over the remote one.
-
-```bash
-git clone https://github.com/bubio/Bubilator88.git
-git clone https://github.com/bubio/Bubilator88Core.git
-open Bubilator88/Bubilator88Dev.xcworkspace
-```
-
-It also builds from the command line with CMake (3.21 or later).
-Run from the repository root, this is a Debug build with exclusivity checking, using the local core.
-
-```sh
-cmake --preset dev
-cmake --build --preset dev
-```
-
-For switching Release between checked and unchecked, and for shell scripts that need no CMake,
-see the [local build instructions](docs/LOCAL_BUILD.md) (in Japanese).
-
-Internal design documents are in a private submodule (`docs/develop`). They are not needed to
-build or run, and are for contributors with access.
-
-```bash
-git submodule update --init docs/develop
-```
 
 ## Credits
 
