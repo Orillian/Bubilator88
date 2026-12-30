@@ -41,7 +41,7 @@ https://github.com/bubio/Bubilator88/releases/tag/win-v1.5.0
 - T ステート精度のエミュレーション
 - N88-BASIC V2 / V1H / V1S、N-BASIC に対応
 - サウンドボード II（YM2608）と PCG-8800 に対応
-- ディスク（D88）、テープ（T88 / CMT）、CD-ROM（cue / ccd）に対応
+- ディスク（D88 / D77 / 2D / 2HD）、テープ（T88 / CMT）、CD-ROM（cue / ccd）に対応
 - ディスクとテープは、圧縮ファイル（ZIP / LZH / CAB / RAR / 7z）のまま開けます
 - 複数枚組のディスクは、プレイリスト（M3U）でまとめて開けます
 - 30 スロットのステートセーブ、録音・録画

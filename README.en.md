@@ -41,7 +41,7 @@ https://github.com/bubio/Bubilator88/releases/tag/win-v1.5.0
 - T-state-accurate emulation
 - N88-BASIC V2 / V1H / V1S and N-BASIC
 - Sound Board II (YM2608) and PCG-8800
-- Disks (D88), tapes (T88 / CMT) and CD-ROMs (cue / ccd)
+- Disks (D88 / D77 / 2D / 2HD), tapes (T88 / CMT) and CD-ROMs (cue / ccd)
 - Disks and tapes open straight from archives (ZIP / LZH / CAB / RAR / 7z)
 - Multi-disk titles open together from a playlist (M3U)
 - 30 save-state slots, audio and video recording
