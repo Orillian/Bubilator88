@@ -7,7 +7,7 @@ Bubilator88.Launcher/bin/
 Bubilator88.Launcher/obj/
 
 # The Swift core DLL is a build output of the Bubilator88Core package, copied here
-# by hand (see README.md). Don't commit it.
+# by hand (see docs/development/windows/BUILDING.md). Don't commit it.
 Bubilator88.Windows/native/*.dll
 
 # Codex/Claude agent skill installs + dev-session screenshots (not project

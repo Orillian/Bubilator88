@@ -101,10 +101,8 @@ default cassette operations under the machine lock.
 
 ## Validation
 
-Build the modified Core DLL locally before testing the app. A published build
-must first pin a released Core version containing the new session API; 1.10.0
-does not contain it. Follow the repository's Core release workflow rather than
-creating release tags by hand.
+The app needs Core 1.11.0 or later, the first version with the typed session
+API. Build the Core DLL locally before testing the app.
 
 ```powershell
 swift test --package-path ..\Bubilator88Core

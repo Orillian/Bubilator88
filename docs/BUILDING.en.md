@@ -6,7 +6,7 @@ To build from source, clone this repository and run one script. You do not need 
 To change the emulation itself, also clone the core ([Bubilator88Core](https://github.com/bubio/Bubilator88Core)) next to it.
 Before distributing your own app, read [What to Change Before Distributing](#what-to-change-before-distributing) and [License](#license).
 
-This guide covers the macOS version. For Windows, see [windows/README.md](../windows/README.md) (in Japanese).
+This guide covers the macOS version. For Windows, see [the Windows build guide](development/windows/BUILDING.md) (in Japanese).
 
 ## Requirements
 

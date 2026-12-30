@@ -6,7 +6,7 @@
 エミュレーションの中身も変えるなら、コア（[Bubilator88Core](https://github.com/bubio/Bubilator88Core)）を隣に clone します。
 自分のアプリとして配布するときは、[配布する前に変えるところ](#配布する前に変えるところ)と[ライセンス](#ライセンス)を確かめてください。
 
-macOS 版の手順です。Windows 版は [windows/README.md](../windows/README.md) を見てください。
+macOS 版の手順です。Windows 版は [Windows 版のビルド](development/windows/BUILDING.md)を見てください。
 
 ## 必要なもの
 
