@@ -74,9 +74,7 @@
 | ステートセーブ | 30 スロット | 10 スロット | ファイル形式（`.b88s`）は共通 |
 | 終了時の状態から再開 | ○ | — | |
 | スクリーンショット（PNG / JPEG / HEIC） | ○ | ○ | |
-| 録音: WAV / AAC / VGM / VGZ | ○ | ○ | Windows は早送り中も録音できる |
-| 録音: Apple Lossless、8ch 分離 | ○ | — | |
-| 録音: FLAC / MP3 | — | ○ | |
+| 録音 | WAV<br>AAC<br>Apple Lossless<br>VGM / VGZ | WAV<br>AAC<br>FLAC<br>MP3<br>VGM / VGZ | macOS は 8ch 分離でも録音できる。Windows は早送り中も録音できる |
 | 録画、インスタントリプレイ | ○ | — | |
 
 ## 連携・その他
