@@ -532,8 +532,8 @@ internal sealed unsafe class D3DScreen : IDisposable
     {
         _srcWidth = srcWidth;
         _srcHeight = srcHeight;
-        _width = Math.Max(1, (int)(panel.ActualWidth * panel.CompositionScaleX));
-        _height = Math.Max(1, (int)(panel.ActualHeight * panel.CompositionScaleY));
+        _width = Math.Max(1, (int)Math.Round(panel.ActualWidth * panel.CompositionScaleX));
+        _height = Math.Max(1, (int)Math.Round(panel.ActualHeight * panel.CompositionScaleY));
 
         D3D11CreateDevice(
             null, DriverType.Hardware,

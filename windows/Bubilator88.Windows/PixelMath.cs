@@ -48,6 +48,20 @@ internal static class PixelMath
         => ContentRect(panelWidth, panelHeight, srcWidth, srcHeight,
                        integerScaling ? FullscreenScaling.Integer : FullscreenScaling.Fit);
 
+    /// <summary>
+    /// Split <paramref name="room"/> between two items that want widths
+    /// <paramref name="a"/> and <paramref name="b"/>: an item that needs less than
+    /// half keeps its full width and the other takes the rest.
+    /// </summary>
+    public static (double a, double b) ShareWidth(double a, double b, double room)
+    {
+        if (a + b <= room) return (a, b);
+        double half = room / 2;
+        if (a <= half) return (a, room - a);
+        if (b <= half) return (room - b, b);
+        return (half, half);
+    }
+
     /// <summary>Vertical stretch applied on top of the aspect-fit (1.2 for 4:3).</summary>
     public static float VerticalStretch(FullscreenScaling mode)
         => mode == FullscreenScaling.Aspect43 ? 1.2f : 1f;
