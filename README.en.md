@@ -35,16 +35,20 @@ There is also a Windows version.
 
 https://github.com/bubio/Bubilator88/releases/tag/win-v1.5.0
 
-## Features
+## Core Features
 
-- Z80 CPU emulation (T-state accurate)
-- YM2608 (OPNA) sound — FM 6ch, SSG 3ch, Rhythm, ADPCM
-- uPD765A FDC
-- uPD3301 CRTC + DMA text display
+- Native on Apple Silicon
+- T-state-accurate emulation
+- N88-BASIC V2 / V1H / V1S and N-BASIC
+- Sound Board II (YM2608) and PCG-8800
+- Disks (D88), tapes (T88 / CMT) and CD-ROMs (cue / ccd)
+- Disks and tapes open straight from archives (ZIP / LZH / CAB / RAR / 7z)
+- Multi-disk titles open together from a playlist (M3U)
+- 30 save-state slots, audio and video recording
 - Fast screen rendering with Metal
 - Low-latency sound output with AVAudioEngine
-- Game controller support (with haptic feedback)
-- Native on Apple Silicon
+
+## Special Features
 
 ### Screen Filters
 
@@ -78,6 +82,14 @@ Uses the vibration of game controllers, giving haptic feedback in step with SSG 
 ### Control Zones
 
 Clicking a zone on the screen types the keys registered for it, so keyboard-only games can be played with a mouse or a game controller.
+
+### Automation
+
+Fast-forwards by itself while a disk loads. It can also read on-screen requests such as "Please set V2 mode" or "Insert disk B in drive 2", then switch the mode or clock, or swap the disk, for you.
+
+### Rewind
+
+Hold ⌘Z and the game runs backwards, up to the last 30 seconds. Release the key to resume from there.
 
 ### Cheats
 
