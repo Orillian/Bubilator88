@@ -87,6 +87,8 @@ Clicking a zone on the screen types the keys registered for it, so keyboard-only
 
 Fast-forwards by itself while a disk loads. It can also read on-screen requests such as "Please set V2 mode" or "Insert disk B in drive 2", then switch the mode or clock, or swap the disk, for you.
 
+Tapes can start just by being opened, too. With Tape › Auto Boot on, Bubilator88 resets into V1S mode at 4 MHz, then types `LOAD "CAS:"` and `RUN` for you.
+
 ### Rewind
 
 Hold ⌘Z and the game runs backwards, up to the last 30 seconds. Release the key to resume from there.
@@ -98,6 +100,14 @@ Keeps the last 30 or 60 seconds of play, so you can press ⌥⌘S after a good m
 ### Cheats
 
 Supports 88PAR cheat codes (.pat), with a bundled code list covering 69 games.
+
+### Quick Look
+
+See what is in a file from Finder, without opening the app.
+
+- **Disks (.d88)** — the icon shows the disk's boot screen (needs `N88.ROM`)
+- **Save states (.b88s)** — the icon shows the screen as it was saved, and the space bar shows the details
+- **VGM / VGZ** — press the space bar to open and play YM2203 / YM2608 music
 
 ### Text Copy & Paste
 
