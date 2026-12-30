@@ -29,7 +29,9 @@ final class RewindSound {
     player.scheduleBuffer(lb, at: nil,
                           options: [.loops, .interrupts],
                           completionHandler: nil)
-    if !player.isPlaying { player.play() }
+    if !player.isPlaying, (try? player.startPlaying()) == nil {
+      player.stop()  // Drops the loop, so a later start does not play it twice.
+    }
   }
 
   func stop() {

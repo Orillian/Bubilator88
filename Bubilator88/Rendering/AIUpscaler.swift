@@ -30,10 +30,14 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
   private(set) var state: State = .unavailable
   private(set) var inferenceTimeMs: Double = 0
   /// Number of completed inferences
-  private(set) var completedCount: Int = 0
+  var completedCount: Int { lock.withLock { completions } }
   /// Number of frames that reused the previous result because the source was
   /// byte-identical (see `submitFrame`).
-  private(set) var skippedCount: Int = 0
+  var skippedCount: Int { lock.withLock { skips } }
+  /// Behind the two counts above. Guarded by `lock`: use these, not the
+  /// properties, while holding it.
+  private var completions = 0
+  private var skips = 0
 
   /// Frames presented to the display: inferences plus skipped-but-still-correct
   /// frames. This — not `completedCount` — is what the render loop should use to
@@ -41,7 +45,7 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
   var presentedCount: Int {
     lock.lock()
     defer { lock.unlock() }
-    return completedCount + skippedCount
+    return completions + skips
   }
 
   private var model: MLModel?
@@ -179,7 +183,7 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
     // Only a completed frame makes a skip safe — otherwise there is nothing to
     // reuse, and a screen that starts out static would never get upscaled.
     let haveOutput = hasCompletedFrame
-    let completed = completedCount
+    let completed = completions
     isInferring = true
     lock.unlock()
 
@@ -187,7 +191,7 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
     let unchanged = frameIsUnchanged(rgbaData, byteCount: width * height * 4)
     if unchanged && haveOutput && completed >= cachedFrameCompletion {
       lock.lock()
-      skippedCount += 1
+      skips += 1
       outputSubmission = submissionCount
       isInferring = false
       lock.unlock()
@@ -199,8 +203,8 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
     cachedFrameCompletion = completed + 1
     lock.lock()
     inFlightSubmission = submissionCount
-    lock.unlock()
     inferenceCount += 1
+    lock.unlock()
 
     // Ensure input CVPixelBuffer matches dimensions
     ensureInputBuffer(width: width, height: height)
@@ -245,7 +249,7 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
   func hasOutput(for rgbaData: UnsafeBufferPointer<UInt8>) -> Bool {
     lock.lock()
     let settled = !isInferring && hasCompletedFrame
-    let completed = completedCount
+    let completed = completions
     lock.unlock()
     return settled && completed >= cachedFrameCompletion
       && cachedFrameMatches(rgbaData, byteCount: rgbaData.count)
@@ -348,7 +352,7 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
     let dstBytesPerRow = outWidth * 4
     let region = MTLRegion(origin: MTLOrigin(), size: MTLSize(width: outWidth, height: outHeight, depth: 1))
     defer {
-      if inferenceCount <= 5 {
+      if lock.withLock({ inferenceCount }) <= 5 {
         NSLog("[AIUpscaler] MultiArray output: %dx%d, %.1fms", outWidth, outHeight, elapsed)
       }
     }
@@ -415,7 +419,7 @@ nonisolated final class AIUpscaler: @unchecked Sendable {
     writeIndex = 1 - writeIndex
     hasCompletedFrame = true
     inferenceTimeMs = elapsed
-    completedCount += 1
+    completions += 1
     outputSubmission = inFlightSubmission
     isInferring = false
     lock.unlock()
