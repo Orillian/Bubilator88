@@ -91,6 +91,10 @@ Fast-forwards by itself while a disk loads. It can also read on-screen requests 
 
 Hold ⌘Z and the game runs backwards, up to the last 30 seconds. Release the key to resume from there.
 
+### Instant Replay
+
+Keeps the last 30 or 60 seconds of play, so you can press ⌥⌘S after a good moment and save it as an H.264 video. Turn it on in Settings › Save › Instant Replay.
+
 ### Cheats
 
 Supports 88PAR cheat codes (.pat), with a bundled code list covering 69 games.
