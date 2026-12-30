@@ -136,6 +136,10 @@ brew install --cask bubio/bubilator88/bubilator88
 > 2. 「システム設定」→「プライバシーとセキュリティ」を開く
 > 3. 「"Bubilator88"は開発元を確認できないため、使用がブロックされました」の横にある「このまま開く」をクリック
 
+### ソースからビルド
+
+[自分でビルドして開発する](docs/BUILDING.md)を参照してください。
+
 ## ROM Files
 
 PC-8801 の起動には実機の ROM ファイルが必要です（本プロジェクトには含まれていません）。リズム音源用 WAV は無くても代替音で鳴り、漢字 ROM は無くても同梱の代替（[東雲フォント](http://openlab.ring.gr.jp/efont/shinonome/)から作成）で漢字が表示されます。

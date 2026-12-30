@@ -136,6 +136,10 @@ Download the latest version from the [Releases](https://github.com/bubio/Bubilat
 > 2. Open System Settings → Privacy & Security
 > 3. Click "Open Anyway" next to the message saying "Bubilator88" was blocked
 
+### Build from Source
+
+See [the build guide](docs/BUILDING.md) (in Japanese).
+
 ## ROM Files
 
 Booting a PC-8801 needs ROM files from real hardware (they are not included in this project). The rhythm WAV files are optional: without them, bundled substitute sounds play. The kanji ROMs are optional too: without them, bundled substitutes made from the [Shinonome fonts](http://openlab.ring.gr.jp/efont/shinonome/) draw the kanji.
