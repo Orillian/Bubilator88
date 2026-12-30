@@ -27,9 +27,9 @@ Bubilator88 is a native macOS emulator of the NEC PC-8801 personal computer.
 </p>
 
 
-A retro PC emulator is specialised software that demands deep expertise and careful implementation: reproducing undocumented hardware behaviour, T-state-accurate timing, and several LSIs working together. Bubilator88 grew out of one question: can AI build this kind of software from scratch?
+Development began in February 2026, out of curiosity: could AI build an emulator from scratch? Back then, it was still quite a struggle.
 
-It aims for a UI and features that feel at home on macOS.
+AI building an emulator is no longer unusual. The aim now is to keep making the emulation more accurate, by checking it against hardware documentation and testing it over and over, and to make it a pleasure to play on a Mac.
 
 There is also a Windows version. The [feature list](FEATURES.md) (in Japanese) shows how the two differ.
 

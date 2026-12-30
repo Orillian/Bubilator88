@@ -50,3 +50,4 @@ PC-8801 の起動には実機の ROM が必要です。`%LOCALAPPDATA%\Bubilator
 | [ARCHITECTURE.md](../docs/development/windows/ARCHITECTURE.md) | コードの構成、ディスクとステートの保存 |
 | [PACKAGING.md](../docs/development/windows/PACKAGING.md) | 配布パッケージとインストーラー |
 | [MCP.md](../docs/development/windows/MCP.md) | MCP の実装（英語） |
+| [ARCHIVES.md](../docs/development/windows/ARCHIVES.md) | 圧縮ファイルの読み込み（構想、未実装） |

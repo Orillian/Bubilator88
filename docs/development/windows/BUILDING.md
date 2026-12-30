@@ -71,3 +71,27 @@ dotnet test windows\Bubilator88.Windows.Tests                                   
   ```
 
 - **空ディスクのテンプレート:** [Shared/BlankDisks/README.md](../../../Shared/BlankDisks/README.md) を見てください。
+
+## .NET のバージョン
+
+.NET 10（LTS）を使います。.NET 11 には上げず、次の LTS になる .NET 12（2027 年 11 月の見込み）へ直接移る方針です（2026 年 12 月に判断）。
+
+- **サポート期限が延びない:** .NET 11 は STS で、終了日は .NET 10 と同じ 2028 年 11 月 14 日です（[サポートポリシー](https://dotnet.microsoft.com/platform/support/policy/dotnet-core)）。
+- **速くなる見込みが薄い:** 重い処理はコア DLL、ONNX Runtime + DirectML、Direct3D 11 が受け持ち、C# 側は毎フレームの呼び出しが中心です。実測はしていません。
+- **古い CPU で動かなくなる:** .NET 11 は x64 の最低要件が [x86-64-v2 に上がります](https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/minimum-hardware-requirements)。
+- **配布版の確認をやり直す必要がある:** NativeAOT + WinUI 3 + 自己完結型 Windows App SDK の組み合わせが .NET 11 で正式に動くかは、確認できていません。
+
+次のどれかに当てはまれば、.NET 12 を待たずに見直します。
+
+- .NET 10 で直らない不具合が、.NET 11 で直っている
+- Windows App SDK や Vortice などの依存パッケージが .NET 11 を要求する
+- 試しに発行して、サイズか起動時間がはっきり改善する
+
+上げるときに変える場所:
+
+- アプリとテストの `.csproj` の `TargetFramework`
+- `ci-windows.yml` と `release-windows.yml` の `dotnet-version`
+- この文書の .NET SDK のバージョン
+- 配布スクリプトの削除対象（[PACKAGING.md](PACKAGING.md#同梱するファイルの選別)）
+
+変えたら、x64 と arm64 の両方で配布物を作り、起動を確かめます。
