@@ -31,7 +31,7 @@ A retro PC emulator is specialised software that demands deep expertise and care
 
 It aims for a UI and features that feel at home on macOS.
 
-There is also a Windows version.
+There is also a Windows version. The [feature list](FEATURES.md) (in Japanese) shows how the two differ.
 
 https://github.com/bubio/Bubilator88/releases/tag/win-v1.5.0
 

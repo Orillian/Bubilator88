@@ -31,7 +31,7 @@ Bubilator88 は、NEC パーソナルコンピュータ PC-8801 の macOS ネイ
 
 macOSらしいUIと機能を追求しています。
 
-一応、Windows版もあります。
+一応、Windows版もあります。使える機能の違いは[機能一覧](FEATURES.md)にあります。
 
 https://github.com/bubio/Bubilator88/releases/tag/win-v1.5.0
 
